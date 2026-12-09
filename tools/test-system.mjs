@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createPortalServer } from './dev-server.mjs';
+import { pickText } from '../assets/js/i18n.js';
+
+const app = createPortalServer();
+app.server.listen(0, '127.0.0.1');
+await once(app.server, 'listening');
+const address = app.server.address();
+const base = `http://127.0.0.1:${address.port}`;
+
+function applicationForm({ filename = 'work.png', bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]), mime = 'image/png' } = {}) {
+  const body = new FormData();
+  body.append('payload', JSON.stringify({
+    profile: {
+      displayName: { ar: 'فنانة اختبار', en: 'Test Artist' },
+      city: { ar: 'الرياض', en: 'Riyadh' },
+      specialty: { ar: 'رسم معاصر', en: 'Contemporary Drawing' },
+      bio: { ar: 'نبذة اختبارية قصيرة.', en: 'A short test bio.' },
+      portfolioUrl: 'https://example.org/artist',
+      imageField: 'profile-image'
+    },
+    contact: { email: 'artist@example.invalid', phone: '+966 50 123 4567' },
+    works: [
+      { title: { ar: 'تكوين أول', en: 'First Composition' }, year: '2025', medium: { ar: 'ألوان مائية', en: 'Watercolors' }, description: { ar: 'عمل للاختبار', en: 'A test work' }, fileField: 'work-0' },
+      { title: { ar: 'تكوين ثانٍ', en: 'Second Composition' }, year: '2024', medium: { ar: 'ألوان رقمية', en: 'Digital colors' }, description: { ar: 'عمل غير منشور للاختبار', en: 'An unpublished test work' }, fileField: 'work-1' }
+    ],
+    certificates: [{ title: { ar: 'شهادة مشاركة', en: 'Participation Certificate' }, issuer: { ar: 'جهة اختبار', en: 'Test Body' }, year: '2024', fileField: 'certificate-0' }]
+  }));
+  body.append('work-0', new Blob([bytes], { type: mime }), filename);
+  body.append('profile-image', new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x02])], { type: 'image/png' }), 'portrait.png');
+  body.append('work-1', new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01])], { type: 'image/png' }), 'work-2.png');
+  body.append('certificate-0', new Blob([Buffer.from('%PDF-1.4\npreview')], { type: 'application/pdf' }), 'certificate.pdf');
+  return body;
+}
+
+try {
+  for (const route of ['/', '/apply/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg']) {
+    const response = await fetch(`${base}${route}`);
+    assert.equal(response.status, 200, `${route} should serve`);
+    assert.ok(response.headers.get('content-security-policy'));
+    assert.equal(response.headers.get('x-frame-options'), null, 'preview pages must be embeddable in Arena');
+    assert.doesNotMatch(response.headers.get('content-security-policy') || '', /frame-ancestors/i, 'CSP must not block the Arena preview frame');
+    console.log(`OK ${route}`);
+  }
+  const profileHtml = await fetch(`${base}/profile/`).then((response) => response.text());
+  const profileScript = await fetch(`${base}/profile/profile.js`).then((response) => response.text());
+  const profileStyles = await fetch(`${base}/profile/profile.css`).then((response) => response.text());
+  const applyHtml = await fetch(`${base}/apply/`).then((response) => response.text());
+  const applyScript = await fetch(`${base}/apply/apply.js`).then((response) => response.text());
+  const baseStyles = await fetch(`${base}/styles.css`).then((response) => response.text());
+  const adminStyles = await fetch(`${base}/admin/admin.css`).then((response) => response.text());
+  const applyStyles = await fetch(`${base}/apply/apply.css`).then((response) => response.text());
+  assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
+  assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
+  assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
+  assert.doesNotMatch(profileScript, /href=["']\/apply\//i, 'the rendered artist profile must not link to the application');
+  assert.doesNotMatch(profileScript, /تقديم فنان|طلب انضمام فنان/, 'the scanned profile is focused on the artist');
+  assert.match(profileScript, /هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/);
+  assert.match(profileScript, /artist-portrait/, 'the scanned profile should open with the artist photo or logo');
+  assert.ok(profileScript.indexOf('profile-bio') < profileScript.indexOf('profile-specialty'), 'the bio should come before the specialty on the scanned page');
+  assert.match(applyScript, /profile-image/, 'the application form should upload an artist photo or logo');
+  assert.doesNotMatch(profileStyles, /border-inline-start/, 'the privacy note must not use a side line');
+  assert.match(profileHtml, /data-profile-lang="ar"/, 'the artist page should offer an Arabic language button');
+  assert.match(profileHtml, /data-profile-lang="en"/, 'the artist page should offer an English language button');
+  assert.match(profileScript, /pickText/, 'the artist page should read bilingual content with fallback');
+  assert.match(applyHtml, /data-lang="ar"/, 'the application form should offer an Arabic language button');
+  assert.match(applyHtml, /data-lang="en"/, 'the application form should offer an English language button');
+  assert.match(applyScript, /data-lang-field/, 'the application form should keep separate drafts per language');
+  for (const [name, css] of [['styles.css', baseStyles], ['profile.css', profileStyles], ['admin.css', adminStyles], ['apply.css', applyStyles]]) {
+    assert.doesNotMatch(css, /border-(top|bottom)\s*:/, `${name} must not draw horizontal rules`);
+  }
+  assert.doesNotMatch(baseStyles, /\.eyebrow::before/, 'remove the horizontal accent bar before eyebrow labels');
+  assert.doesNotMatch(adminStyles, /box-shadow:\s*inset/, 'remove the selected-row side accent line');
+  for (const html of [profileHtml, applyHtml]) assert.doesNotMatch(html, /<hr[\s>]/i, 'pages must not render horizontal rules');
+  assert.equal(pickText({ ar: '', en: 'Hello' }, 'ar'), 'Hello', 'missing Arabic falls back to English');
+  assert.equal(pickText({ ar: 'مرحبا', en: '' }, 'en'), 'مرحبا', 'missing English falls back to Arabic');
+  assert.equal(pickText('نص قديم', 'en'), 'نص قديم', 'legacy plain strings remain readable');
+  assert.equal((await fetch(`${base}/data/demo-registry.json`)).status, 404, 'the mock store must not be served as a static file');
+
+  const seed = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
+  assert.equal(seed.ok, true);
+  assert.ok(seed.applications.some((item) => item.id === 'REQ-DEMO-001'));
+  assert.equal(seed.artists.length, 1);
+
+  const publicResponse = await fetch(`${base}/api/public-profile?id=AM-ARTIST-2026-0001`);
+  const publicData = await publicResponse.json();
+  assert.equal(publicResponse.status, 200);
+  assert.equal(pickText(publicData.artist.displayName, 'ar'), 'فنان تجريبي');
+  assert.equal(pickText(publicData.artist.displayName, 'en'), 'Demo Artist');
+  assert.equal(pickText(publicData.artist.works[0].title, 'en'), 'Layers of Light');
+  assert.equal('contact' in publicData.artist, false, 'private contact data must not reach the public profile');
+  assert.equal('email' in publicData.artist, false);
+  assert.equal(publicData.artist.works.length, 2);
+  assert.match(publicData.artist.imageUrl, /^\/assets\/demo\/artist-portrait\.svg$/, 'the public profile should expose the artist photo or logo');
+  assert.equal((await fetch(`${base}/api/public-profile?id=unknown`)).status, 404);
+
+  const submitted = await fetch(`${base}/api/applications`, { method: 'POST', body: applicationForm(), headers: { Accept: 'application/json' } });
+  const submittedResult = await submitted.json();
+  assert.equal(submitted.status, 201, JSON.stringify(submittedResult));
+  assert.match(submittedResult.applicationId, /^REQ-\d{4}-\d{4}$/);
+
+  const dashboard = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
+  const request = dashboard.applications.find((item) => item.id === submittedResult.applicationId);
+  assert.ok(request);
+  assert.equal(request.contact.email, 'artist@example.invalid');
+  assert.deepEqual(request.profile.displayName, { ar: 'فنانة اختبار', en: 'Test Artist' });
+  assert.equal(request.works[0].title.en, 'First Composition');
+  assert.equal(request.works[0].medium.ar, 'ألوان مائية');
+  assert.equal(request.profile.image.type, 'image/png', 'the artist photo or logo should be stored with the request');
+  assert.equal(request.certificates[0].issuer.en, 'Test Body');
+  assert.equal(request.works.length, 2);
+  assert.equal(request.works.every((work) => work.public === false), true, 'submitted works must start unpublished');
+  assert.equal(request.certificates.length, 1);
+  assert.equal(request.certificates[0].public, false, 'submitted certificates must start unpublished');
+  const workFileId = request.works[0].file.id;
+  const unpublishedWorkId = request.works[1].id;
+  const unpublishedWorkFileId = request.works[1].file.id;
+  const certificateFileId = request.certificates[0].file.id;
+  const adminFile = await fetch(`${base}/api/admin/media/${workFileId}`);
+  assert.equal(adminFile.status, 200);
+  assert.equal((await fetch(`${base}/api/admin/media/${unpublishedWorkFileId}`)).status, 200, 'admin can review every submitted work');
+  assert.equal(adminFile.headers.get('content-type'), 'image/png');
+
+  const missingPublicWork = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'approve', publishWorkIds: [], publishCertificateIds: [] })
+  });
+  assert.equal(missingPublicWork.status, 400, 'approval requires at least one public work');
+  const duplicateCard = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'approve', cardNumber: 'BM-2026-0001', publishWorkIds: [request.works[0].id], publishCertificateIds: [] })
+  });
+  assert.equal(duplicateCard.status, 409, 'an issued card number cannot be reused');
+
+  const approved = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'approve', reviewNote: 'تمت المراجعة.', cardNumber: 'CARD-TEST-01',
+      publishWorkIds: [request.works[0].id], publishCertificateIds: []
+    })
+  }).then((response) => response.json());
+  assert.equal(approved.ok, true);
+  assert.match(approved.artist.id, /^AM-ARTIST-\d{4}-\d{4}$/);
+  assert.equal(approved.artist.cardNumber, 'CARD-TEST-01');
+  assert.equal(approved.application.status, 'approved');
+  assert.equal(approved.application.works.length, 2, 'approval must preserve all submitted works on the request');
+  assert.equal(approved.application.works.find((work) => work.id === unpublishedWorkId).public, false, 'unchecked work stays unpublished');
+  assert.equal(approved.application.certificates.length, 1);
+  assert.equal(approved.application.certificates[0].public, false, 'unchecked certificate stays unpublished');
+  assert.equal(approved.artist.works.length, 2, 'issued artist record must retain unchecked works for admin review');
+  assert.equal(approved.artist.certificates.length, 1, 'issued artist record must retain unchecked certificates for admin review');
+
+  const approvedProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(approvedProfile.artist.works.length, 1);
+  assert.notEqual(approvedProfile.artist.works[0].id, unpublishedWorkId, 'unchecked work must stay off the public profile');
+  assert.equal(approvedProfile.artist.certificates.length, 0, 'unselected certificates stay private');
+  assert.equal('contact' in approvedProfile.artist, false);
+  assert.match(approvedProfile.artist.imageUrl, /^\/api\/public\/media\//, 'the approved artist photo or logo should be public');
+  const publicFile = await fetch(`${base}/api/public/media/${workFileId}`);
+  assert.equal(publicFile.status, 200, 'approved work file should be public');
+  const portraitFileId = approvedProfile.artist.imageUrl.split('/').pop();
+  assert.equal((await fetch(`${base}/api/public/media/${portraitFileId}`)).status, 200, 'the artist photo or logo should be publicly readable');
+  assert.equal((await fetch(`${base}/api/public/media/${unpublishedWorkFileId}`)).status, 404, 'unchecked work file must remain private');
+  assert.equal((await fetch(`${base}/api/public/media/${certificateFileId}`)).status, 404, 'unpublished certificate must remain private');
+  assert.equal((await fetch(`${base}/api/admin/media/${unpublishedWorkFileId}`)).status, 200, 'admin can still review an unchecked work');
+  assert.equal((await fetch(`${base}/api/admin/media/${certificateFileId}`)).status, 200, 'admin can still review the certificate');
+
+  const disabled = await fetch(`${base}/api/admin/artists/${encodeURIComponent(approved.artist.id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: false })
+  }).then((response) => response.json());
+  assert.equal(disabled.artist.active, false);
+  assert.equal((await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`)).status, 404, 'disabled card should hide its public profile');
+
+  const invalid = await fetch(`${base}/api/applications`, { method: 'POST', body: applicationForm({ filename: 'not-an-image.png', bytes: Buffer.from('not an image') }) });
+  assert.equal(invalid.status, 400, 'uploads are checked by their file signature');
+  const afterInvalid = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
+  assert.equal(afterInvalid.applications.filter((item) => item.status === 'pending').length, 1, 'invalid upload must not create an application');
+  console.log('OK mock submissions, private contact fields, upload validation, review/publish flow, QR profile IDs, and card deactivation');
+} finally {
+  app.server.close();
+  await once(app.server, 'close');
+}

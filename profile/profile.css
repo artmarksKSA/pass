@@ -136,7 +136,7 @@
 .certificate-copy span { display: block; color: var(--muted); font-size: 12px; }
 .certificate-link { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 44px; padding-inline: 4px; color: var(--terracotta-deep); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .certificate-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.empty-message { display: grid; min-height: 140px; place-items: center; margin: 0; padding: 22px; border: 0; border-radius: 20px; color: var(--muted); background: rgba(251, 247, 239, .6); font-size: 14px; text-align: center; }
+.empty-message { grid-column: 1 / -1; display: grid; min-height: 140px; place-items: center; margin: 0; padding: 22px; border: 0; border-radius: 20px; color: var(--muted); background: rgba(251, 247, 239, .6); font-size: 14px; text-align: center; }
 .profile-source-note { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 10px 6px; color: var(--muted); }
 .privacy-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 14px; color: var(--terracotta-deep); background: var(--paper-deep); }
 .privacy-icon svg { width: 21px; height: 21px; }

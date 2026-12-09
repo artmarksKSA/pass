@@ -52,7 +52,20 @@
             <label class="field"><span><span data-i18n="city">المدينة</span> <b aria-hidden="true">*</b></span><input name="city" data-lang-field="city" data-required-lang aria-required="true" maxlength="70" placeholder="مثال: الرياض" data-i18n-placeholder="cityPh" /></label>
             <label class="field field-wide"><span><span data-i18n="specialty">التخصص الفني</span> <b aria-hidden="true">*</b></span><input name="specialty" data-lang-field="specialty" data-required-lang aria-required="true" maxlength="100" placeholder="مثال: رسم، نحت، تصوير" data-i18n-placeholder="specialtyPh" /></label>
             <label class="field field-wide"><span><span data-i18n="bio">نبذة قصيرة</span> <b aria-hidden="true">*</b></span><textarea name="bio" data-lang-field="bio" data-required-lang aria-required="true" maxlength="900" rows="4" placeholder="اكتب نبذة موجزة عن تجربتك الفنية…" data-i18n-placeholder="bioPh"></textarea><small><span id="bio-count">0</span> / 900</small></label>
-            <label class="field field-wide"><span data-i18n="portfolio">رابط موقع أو حساب فني (اختياري)</span><input name="portfolioUrl" type="url" maxlength="240" placeholder="https://" dir="ltr" /></label>
+            <div class="field field-wide socials-field">
+              <span data-i18n="socialsTitle">حسابات التواصل (اختياري)</span>
+              <div class="social-grid">
+                <label class="social-field"><span data-i18n="instagram">إنستغرام</span><input name="social-instagram" type="url" maxlength="240" placeholder="https://instagram.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="x">إكس</span><input name="social-x" type="url" maxlength="240" placeholder="https://x.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="facebook">فيسبوك</span><input name="social-facebook" type="url" maxlength="240" placeholder="https://facebook.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="linkedin">لينكدإن</span><input name="social-linkedin" type="url" maxlength="240" placeholder="https://linkedin.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="youtube">يوتيوب</span><input name="social-youtube" type="url" maxlength="240" placeholder="https://youtube.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="tiktok">تيك توك</span><input name="social-tiktok" type="url" maxlength="240" placeholder="https://tiktok.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="behance">بيهانس</span><input name="social-behance" type="url" maxlength="240" placeholder="https://behance.net/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="snapchat">سناب شات</span><input name="social-snapchat" type="url" maxlength="240" placeholder="https://snapchat.com/…" dir="ltr" /></label>
+                <label class="social-field"><span data-i18n="website">موقع الفنان</span><input name="social-website" type="url" maxlength="240" placeholder="https://…" dir="ltr" /></label>
+              </div>
+            </div>
           </div>
           <div class="private-fields"><div class="private-heading"><span aria-hidden="true">▣</span><div><strong data-i18n="privateTitle">بيانات التواصل — للإدارة فقط</strong><p data-i18n="privateHint">لن تظهر في صفحة الفنان عند مسح البطاقة.</p></div></div>
             <div class="field-grid">

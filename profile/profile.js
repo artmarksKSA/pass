@@ -47,6 +47,15 @@ const strings = {
     artistWebsite: 'موقع الفنان',
     socialFallback: 'رابط الفنان',
     socialLinksLabel: 'روابط الفنان',
+    socialInstagram: 'إنستغرام',
+    socialX: 'إكس',
+    socialFacebook: 'فيسبوك',
+    socialLinkedin: 'لينكدإن',
+    socialYoutube: 'يوتيوب',
+    socialTiktok: 'تيك توك',
+    socialBehance: 'بيهانس',
+    socialSnapchat: 'سناب شات',
+    socialWebsite: 'موقع الفنان',
     socialsKicker: 'تواصل',
     viewCertificate: 'عرض الشهادة',
     copySuccess: 'نُسخ رابط الملف.',
@@ -94,6 +103,15 @@ const strings = {
     artistWebsite: 'Artist website',
     socialFallback: 'Artist link',
     socialLinksLabel: 'Artist links',
+    socialInstagram: 'Instagram',
+    socialX: 'X',
+    socialFacebook: 'Facebook',
+    socialLinkedin: 'LinkedIn',
+    socialYoutube: 'YouTube',
+    socialTiktok: 'TikTok',
+    socialBehance: 'Behance',
+    socialSnapchat: 'Snapchat',
+    socialWebsite: 'Artist website',
     socialsKicker: 'Connect',
     viewCertificate: 'View certificate',
     copySuccess: 'Profile link copied.',
@@ -231,18 +249,20 @@ const socialIcons = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.6 1.6"/><path d="M13.5 10.5a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.6-1.6"/></svg>'
 };
 
-function socialIcon(url) {
-  let host = '';
-  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { host = ''; }
-  const key = Object.keys(socialIcons).find((name) => host.includes(name));
-  return socialIcons[key] || socialIcons.link;
+function socialIcon(platform) {
+  return socialIcons[platform] || socialIcons.link;
+}
+
+function socialLabel(platform) {
+  const key = `social${String(platform).charAt(0).toUpperCase()}${String(platform).slice(1)}`;
+  return t(key);
 }
 
 function renderSocials(socials) {
   if (!Array.isArray(socials)) return '';
   const allowed = socials.filter((item) => item && typeof item.url === 'string' && /^https:\/\//i.test(item.url));
   if (!allowed.length) return '';
-  return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => `<a class="social-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer"><span class="social-icon">${socialIcon(item.url)}</span><span>${escapeHtml(pickText(item.label, currentLang) || t('artistWebsite'))}</span></a>`).join('')}</div>`;
+  return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => `<a class="social-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(socialLabel(item.platform))}" title="${escapeHtml(socialLabel(item.platform))}"><span class="social-icon">${socialIcon(item.platform)}</span></a>`).join('')}</div>`;
 }
 
 function renderProfile(artist) {
@@ -263,7 +283,6 @@ function renderProfile(artist) {
   mount.innerHTML = `
     <div class="profile-layout">
       <div class="profile-slate">
-        <span>${escapeHtml(t('coverIssue'))}</span>
         <span data-cover-year>2026</span>
       </div>
       <section class="artist-hero" aria-labelledby="artist-name">
@@ -276,7 +295,6 @@ function renderProfile(artist) {
           <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
-        <span class="hero-ribbon" aria-hidden="true">${escapeHtml(t('portfolioRibbon'))}</span>
       </section>
       <div class="profile-content-column">
         <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>

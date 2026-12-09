@@ -112,14 +112,31 @@
           "ar": "ملف تجريبي يوضح ما قد يظهر بعد مسح البطاقة. كل البيانات والأعمال والشهادة في هذه المعاينة غير حقيقية.",
           "en": "A demo profile showing what may appear after scanning the card. All data, works, and the certificate in this preview are fictional."
         },
-        "portfolioUrl": "https://example.org",
         "image": {
           "id": "",
           "name": "artist-portrait.svg",
           "type": "image/svg+xml",
           "size": 0,
           "url": "/assets/demo/artist-portrait.svg"
-        }
+        },
+        "socials": [
+          {
+            "platform": "instagram",
+            "url": "https://instagram.com/demo.artist"
+          },
+          {
+            "platform": "facebook",
+            "url": "https://facebook.com/demo.artist"
+          },
+          {
+            "platform": "x",
+            "url": "https://x.com/demoartist"
+          },
+          {
+            "platform": "tiktok",
+            "url": "https://tiktok.com/@demoartist"
+          }
+        ]
       },
       "works": [
         {

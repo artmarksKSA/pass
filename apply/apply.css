@@ -39,6 +39,10 @@
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(142, 47, 43, .1); }
 .field small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .field-wide { grid-column: 1 / -1; }
+.socials-field { gap: 10px; }
+.social-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.social-field { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+.social-field input { min-height: 44px; padding: 9px 12px; font-size: 13.5px; }
 .private-fields { display: grid; gap: 16px; margin-block-start: 24px; padding: 20px; border-radius: var(--r-sm); background: var(--surface-soft); }
 .private-heading { display: flex; align-items: flex-start; gap: 11px; }
 .private-heading > span { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--r-sm); color: var(--petrol-deep); background: var(--paper-deep); font-size: 15px; }
@@ -111,6 +115,7 @@
   .section-heading-with-action > div { flex-basis: calc(100% - 48px); }
   .section-heading-with-action > .button { margin-inline-start: 48px; }
   .field-grid, .repeat-card .field-grid { grid-template-columns: 1fr; gap: 14px; }
+  .social-grid { grid-template-columns: minmax(0, 1fr); }
   .field-wide { grid-column: auto; }
   .field { font-size: 14.5px; }
   .field input, .field select { min-height: 52px; font-size: 15.5px; }

@@ -25,11 +25,20 @@ export const demoProfile = {
   "imageUrl": "/assets/demo/artist-portrait.svg",
   "socials": [
     {
-      "label": {
-        "ar": "موقع الفنان",
-        "en": "Artist website"
-      },
-      "url": "https://example.org"
+      "platform": "instagram",
+      "url": "https://instagram.com/demo.artist"
+    },
+    {
+      "platform": "facebook",
+      "url": "https://facebook.com/demo.artist"
+    },
+    {
+      "platform": "x",
+      "url": "https://x.com/demoartist"
+    },
+    {
+      "platform": "tiktok",
+      "url": "https://tiktok.com/@demoartist"
     }
   ],
   "works": [

@@ -3,3 +3,9 @@ node_modules/
 *.log
 .env
 .env.*
+/var/
+
+# Design skill tooling (restore with: npm run skills:install)
+.claude/
+.agents/
+.taste-skill/

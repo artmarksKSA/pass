@@ -2,79 +2,82 @@
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#06211e" />
-    <meta name="description" content="جواز الفنان الرقمي من بصمات فن — ملف فني، أعمال، وشهادات في بطاقة واحدة." />
-    <meta property="og:title" content="جواز الفنان | بصمات فن" />
-    <meta property="og:description" content="ملف فني موحّد يعرض السيرة والأعمال والشهادات ومصدر كل معلومة." />
-    <link rel="icon" type="image/png" href="./assets/brand/basamat-mark.png" />
-    <link rel="preload" href="./assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css" />
-    <title>جواز الفنان | بصمات فن</title>
-    <script src="./assets/js/qrcode-generator.js"></script>
-    <script type="module" src="./js/app.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#133d39" />
+    <meta name="description" content="نظام بصمات فن لملفات الفنانين، طلبات الانضمام، وبطاقات QR." />
+    <link rel="icon" type="image/png" href="assets/brand/basamat-mark.png" />
+    <link rel="preload" href="assets/fonts/readex-pro-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <title>بصمات فن | نظام الفنانين</title>
+    <script src="assets/js/qrcode-generator.js"></script>
+    <script type="module" src="assets/js/home-preview.js"></script>
+  <script src="assets/js/static-api.js"></script>
   </head>
   <body>
-    <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
-
-    <div class="notice-bar" role="note">
-      <span class="notice-dot" aria-hidden="true"></span>
-      <span>نموذج عرض تجريبي</span>
-      <span class="notice-separator" aria-hidden="true"></span>
-      <span>بيانات الفنان والشهادات في هذه الواجهة أمثلة توضيحية</span>
-    </div>
-
     <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand-lockup" href="./" aria-label="بصمات فن — الصفحة الرئيسية">
-          <span class="brand-mark"><img src="./assets/brand/basamat-mark.png" alt="" /></span>
-          <span class="brand-copy">
-            <strong>بصمات فن</strong>
-            <span>جواز الفنان</span>
-          </span>
-        </a>
-
-        <nav class="primary-nav" id="primary-navigation" aria-label="التنقل الرئيسي">
-          <a href="#works">الأعمال</a>
-          <a href="#profile">عن الفنان</a>
-          <a href="#exhibitions">المعارض</a>
-          <a href="#certificates">الشهادات</a>
-        </nav>
-
-        <div class="header-actions">
-          <span class="header-status"><span aria-hidden="true"></span> ملف عام</span>
-          <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="فتح القائمة">
-            <span></span><span></span>
-          </button>
-        </div>
-      </div>
+      <a class="skip-link" href="#main-content">تجاوز إلى المحتوى</a>
+      <a class="brand" href="./" aria-label="بصمات فن — الرئيسية">
+        <img src="assets/brand/basamat-mark.png" alt="" />
+        <span><strong>بصمات فن</strong><small>ملفات الفنانين والبطاقات</small></span>
+      </a>
+      <span class="mode-badge"><i aria-hidden="true"></i> نموذج أولي ببيانات تجريبية</span>
     </header>
-
-    <main id="main" tabindex="-1">
-      <div class="initial-state" role="status" aria-live="polite">
-        <span class="loading-mark" aria-hidden="true"><img src="./assets/brand/basamat-mark.png" alt="" /></span>
-        <span class="loading-line"></span>
-        <p>يتم تجهيز جواز الفنان…</p>
-      </div>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <a class="footer-brand" href="./" aria-label="بصمات فن">
-          <img src="./assets/brand/basamat-mark.png" alt="" />
-          <span><strong>بصمات فن</strong><small>للمعارض والملتقيات</small></span>
-        </a>
-        <p class="footer-note">منصة فنية تربط المبدعين بالعالم، وتحفظ أثر العمل ومصدر بياناته.</p>
-        <div class="footer-meta">
-          <span>واجهة تجريبية · لا تمثل سجلًا رسميًا</span>
-          <span dir="ltr">© <span id="current-year">2026</span> Art Marks</span>
+    <main id="main-content" class="home-main">
+      <section class="home-hero">
+        <div class="home-hero-copy" data-enter>
+          <span class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>نظام واحد · ثلاثة مسارات واضحة</span>
+          <h1 class="line-mask"><span class="line">من طلب الفنان</span><span class="line"><em>إلى بطاقته الفنية</em></span></h1>
+          <p>يقدّم الفنان أعماله وشهاداته مرة واحدة، تراجعها الإدارة، ثم يرتبط رمز البطاقة بملف عام جاهز للمسح.</p>
+          <div class="home-hero-actions">
+            <a class="button button-primary" href="apply/">ابدأ تقديم الفنان</a>
+            <a class="button button-secondary" href="profile/?id=AM-ARTIST-2026-0001">جرّب مسح البطاقة</a>
+          </div>
         </div>
-      </div>
-    </footer>
-
-    <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="dialog-title">
-      <div class="dialog-frame" id="dialog-content"></div>
-    </dialog>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        <aside class="home-preview" data-enter aria-label="معاينة الملف العام">
+          <span class="home-preview-kicker">ما يظهر عند مسح البطاقة</span>
+          <div class="home-preview-card">
+            <div class="home-preview-top">
+              <img class="home-preview-mark" src="assets/brand/basamat-mark.png" alt="" />
+              <span>بطاقة الفنان</span>
+              <span class="home-preview-live"><i aria-hidden="true"></i> فعّالة</span>
+            </div>
+            <div class="home-preview-body">
+              <img class="home-preview-portrait" src="assets/demo/artist-portrait.svg" alt="صورة الفنان التجريبي" />
+              <div class="home-preview-copy">
+                <strong>فنان تجريبي</strong>
+                <span>فن تجريدي ومواد طبيعية</span>
+                <small>جدة · BM-2026-0001</small>
+              </div>
+              <span class="home-preview-qr" data-preview-qr aria-hidden="true"></span>
+            </div>
+          </div>
+        </aside>
+      </section>
+      <section class="path-grid" aria-label="مسارات النظام">
+        <a class="path-card path-apply" href="apply/">
+          <span class="path-number">01</span>
+          <span class="path-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+          <h2>تقديم الفنان</h2>
+          <p>بيانات بسيطة، أعمال، وشهادات مع معاينة الملفات قبل الإرسال.</p>
+          <span class="path-link">فتح نموذج التقديم <b aria-hidden="true">←</b></span>
+        </a>
+        <a class="path-card path-profile" href="profile/?id=AM-ARTIST-2026-0001">
+          <span class="path-number">02</span>
+          <span class="path-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3z"/><path d="M15 15h3v3h-3zM21 15v3M15 21h6"/></svg></span>
+          <h2>ملف يظهر عند المسح</h2>
+          <p>صفحة عامة للفنان وأعماله المنشورة، بلا بيانات التواصل الخاصة.</p>
+          <span class="path-link">عرض ملف تجريبي <b aria-hidden="true">←</b></span>
+        </a>
+        <a class="path-card path-admin" href="admin/">
+          <span class="path-number">03</span>
+          <span class="path-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 17.5h7M17.5 14v7"/></svg></span>
+          <h2>إدارة البطاقات</h2>
+          <p>مراجعة الطلبات، اعتماد الملف، وإصدار رابط ورمز QR للبطاقة.</p>
+          <span class="path-link">فتح لوحة الإدارة <b aria-hidden="true">←</b></span>
+        </a>
+      </section>
+      <aside class="prototype-note"><span aria-hidden="true">i</span><p><strong>هذه معاينة فقط.</strong> لا يوجد اتصال حي بجدول Google حتى الآن؛ التعديلات والطلبات محفوظة مؤقتًا في ذاكرة خادم المعاينة.</p></aside>
+    </main>
+    <footer class="site-footer"><span>بصمات فن</span><span>الفنان أولًا · النشر بعد المراجعة</span></footer>
   </body>
 </html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#133d39" />
+    <meta name="description" content="نموذج سهل للفنانين لإرسال بياناتهم وأعمالهم وشهاداتهم إلى بصمات فن." />
+    <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
+    <link rel="preload" href="../assets/fonts/readex-pro-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../apply/apply.css" />
+    <title>تقديم الفنان | بصمات فن</title>
+    <script type="module" src="../apply/apply.js"></script>
+  <script src="../assets/js/static-api.js"></script>
+  </head>
+  <body>
+    <header class="site-header apply-header">
+      <a class="skip-link" href="#application-form" data-i18n="skip">انتقل إلى النموذج</a>
+      <a class="brand" href="../" aria-label="بصمات فن — الرئيسية">
+        <img src="../assets/brand/basamat-mark.png" alt="" />
+        <span><strong>بصمات فن</strong><small data-i18n="brandTag">تقديم الفنان</small></span>
+      </a>
+      <div class="header-actions">
+        <div class="language-switch" role="group" aria-label="اللغة" data-i18n-aria-label="languageLabel">
+          <button type="button" data-lang="ar" aria-pressed="true">العربية</button>
+          <button type="button" data-lang="en" aria-pressed="false">English</button>
+        </div>
+        <a class="header-link" href="../profile/?id=AM-ARTIST-2026-0001" data-i18n="viewSample">عرض مثال</a>
+      </div>
+    </header>
+    <main class="apply-main">
+      <div class="apply-layout">
+      <div class="apply-aside">
+      <section class="apply-intro" data-enter>
+        <span class="eyebrow" data-i18n="eyebrow">خطوة واحدة لبداية ملفك الفني</span>
+        <h1 data-i18n="title">قدّم أعمالك<br /><em>ببساطة ووضوح</em></h1>
+        <p data-i18n="intro">أدخل معلوماتك، أضف أعمالك وشهاداتك، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.</p>
+        <ol class="step-list" aria-label="مراحل الطلب" data-i18n-aria-label="stepsLabel">
+          <li><span data-i18n="num1">١</span><strong data-i18n="step1">بياناتك</strong></li><li><span data-i18n="num2">٢</span><strong data-i18n="step2">أعمالك</strong></li><li><span data-i18n="num3">٣</span><strong data-i18n="step3">شهاداتك</strong></li>
+        </ol>
+      </section>
+      <aside class="privacy-callout"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><p><strong data-i18n="privacyStrong">بيانات التواصل خاصة بالإدارة.</strong> <span data-i18n="privacyText">صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.</span></p></aside>
+      </div>
+      <div class="apply-form-column">
+      <form id="application-form" class="application-form" novalidate>
+        <section class="form-section" aria-labelledby="artist-details-title">
+          <div class="section-heading"><span class="section-index" data-i18n="num1">١</span><div><h2 id="artist-details-title" data-i18n="artistDetailsTitle">بيانات الفنان</h2><p data-i18n="artistDetailsHint">هذه المعلومات تكوّن مقدمة ملفك العام.</p></div></div>
+          <div id="artist-image-upload" class="artist-image-upload"></div>
+          <div class="field-grid">
+            <label class="field"><span><span data-i18n="displayName">الاسم الفني</span> <b aria-hidden="true">*</b></span><input name="displayName" data-lang-field="displayName" data-required-lang aria-required="true" maxlength="90" autocomplete="name" placeholder="الاسم الذي تود ظهوره" data-i18n-placeholder="displayNamePh" /></label>
+            <label class="field"><span><span data-i18n="city">المدينة</span> <b aria-hidden="true">*</b></span><input name="city" data-lang-field="city" data-required-lang aria-required="true" maxlength="70" placeholder="مثال: الرياض" data-i18n-placeholder="cityPh" /></label>
+            <label class="field field-wide"><span><span data-i18n="specialty">التخصص الفني</span> <b aria-hidden="true">*</b></span><input name="specialty" data-lang-field="specialty" data-required-lang aria-required="true" maxlength="100" placeholder="مثال: رسم، نحت، تصوير" data-i18n-placeholder="specialtyPh" /></label>
+            <label class="field field-wide"><span><span data-i18n="bio">نبذة قصيرة</span> <b aria-hidden="true">*</b></span><textarea name="bio" data-lang-field="bio" data-required-lang aria-required="true" maxlength="900" rows="4" placeholder="اكتب نبذة موجزة عن تجربتك الفنية…" data-i18n-placeholder="bioPh"></textarea><small><span id="bio-count">0</span> / 900</small></label>
+            <label class="field field-wide"><span data-i18n="portfolio">رابط موقع أو حساب فني (اختياري)</span><input name="portfolioUrl" type="url" maxlength="240" placeholder="https://" dir="ltr" /></label>
+          </div>
+          <div class="private-fields"><div class="private-heading"><span aria-hidden="true">▣</span><div><strong data-i18n="privateTitle">بيانات التواصل — للإدارة فقط</strong><p data-i18n="privateHint">لن تظهر في صفحة الفنان عند مسح البطاقة.</p></div></div>
+            <div class="field-grid">
+              <label class="field"><span><span data-i18n="email">البريد الإلكتروني</span> <b aria-hidden="true">*</b></span><input name="email" type="email" maxlength="140" autocomplete="email" required placeholder="name@example.com" dir="ltr" /></label>
+              <label class="field"><span><span data-i18n="phone">رقم الجوال</span> <b aria-hidden="true">*</b></span><input name="phone" type="tel" maxlength="30" autocomplete="tel" required placeholder="05xxxxxxxx" dir="ltr" /></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="works-title">
+          <div class="section-heading section-heading-with-action"><span class="section-index" data-i18n="num2">٢</span><div><h2 id="works-title" data-i18n="worksTitle">الأعمال الفنية</h2><p data-i18n="worksHint">أضف عملًا واحدًا على الأقل. الصيغ المقبولة: JPG أو PNG أو WebP.</p></div><button id="add-work" class="button button-secondary" type="button" data-i18n="addWork">+ أضف عملًا</button></div>
+          <div id="works-list" class="repeat-list"></div>
+        </section>
+
+        <section class="form-section" aria-labelledby="certificates-title">
+          <div class="section-heading section-heading-with-action"><span class="section-index" data-i18n="num3">٣</span><div><h2 id="certificates-title" data-i18n="certificatesTitle">الشهادات والمستندات</h2><p data-i18n="certificatesHint">اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.</p></div><button id="add-certificate" class="button button-secondary" type="button" data-i18n="addCertificate">+ أضف شهادة</button></div>
+          <div id="certificates-list" class="repeat-list"></div>
+          <p class="section-hint" data-i18n="certificatesHint2">يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.</p>
+        </section>
+
+        <label class="consent-check"><input type="checkbox" name="consent" required /><span data-i18n="consent">أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.</span></label>
+        <div class="form-submit-row"><button id="submit-button" class="button button-primary" type="submit"><span data-i18n="submit">إرسال الطلب</span> <span aria-hidden="true" data-i18n="submitArrow">←</span></button><p id="form-status" class="form-status" role="status" aria-live="polite" tabindex="-1"></p></div>
+      </form>
+      <section id="success-panel" class="success-panel" hidden aria-labelledby="success-title"><span class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span class="eyebrow" data-i18n="successEyebrow">وصل طلبك</span><h2 id="success-title" data-i18n="successTitle">شكرًا لمشاركتنا أعمالك</h2><p data-i18n="successText">استلمنا طلبك للمراجعة. احتفظ برقم الطلب، وسيتواصل معك الفريق عند الحاجة.</p><div class="reference-box"><span data-i18n="referenceLabel">رقم الطلب</span><strong id="reference-number" dir="ltr"></strong></div><a class="button button-secondary" href="../" data-i18n="backHome">العودة للرئيسية</a></section>
+      </div>
+      </div>
+    </main>
+    <footer class="site-footer"><span>بصمات فن</span><span data-i18n="footerNote">نسخة تجريبية — لا تستخدم لإرسال بيانات حقيقية.</span></footer>
+  </body>
+</html>

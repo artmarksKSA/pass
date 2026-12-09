@@ -1,0 +1,620 @@
+const form = document.querySelector('#application-form');
+const worksList = document.querySelector('#works-list');
+const certificatesList = document.querySelector('#certificates-list');
+const addWorkButton = document.querySelector('#add-work');
+const addCertificateButton = document.querySelector('#add-certificate');
+const submitButton = document.querySelector('#submit-button');
+const formStatus = document.querySelector('#form-status');
+const successPanel = document.querySelector('#success-panel');
+const objectUrls = new Set();
+const maxFileSize = 5 * 1024 * 1024;
+const maxWorks = 4;
+const maxCertificates = 4;
+let workSequence = 0;
+let certificateSequence = 0;
+let currentLang = readInitialLanguage();
+
+const contentDrafts = { ar: new Map(), en: new Map() };
+
+const strings = {
+  ar: {
+    docTitle: 'تقديم الفنان | بصمات فن',
+    skip: 'انتقل إلى النموذج',
+    brandTag: 'تقديم الفنان',
+    viewSample: 'عرض مثال',
+    languageLabel: 'اللغة',
+    eyebrow: 'خطوة واحدة لبداية ملفك الفني',
+    title: 'قدّم أعمالك<br /><em>ببساطة ووضوح</em>',
+    intro: 'أدخل معلوماتك، أضف أعمالك وشهاداتك، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.',
+    stepsLabel: 'مراحل الطلب',
+    num1: '١',
+    num2: '٢',
+    num3: '٣',
+    step1: 'بياناتك',
+    step2: 'أعمالك',
+    step3: 'شهاداتك',
+    privacyStrong: 'بيانات التواصل خاصة بالإدارة.',
+    privacyText: 'صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.',
+    artistDetailsTitle: 'بيانات الفنان',
+    artistDetailsHint: 'هذه المعلومات تكوّن مقدمة ملفك العام.',
+    artistImageTitle: 'صورة شخصية أو شعار',
+    artistImageHint: 'JPG أو PNG أو WebP · حتى 5 MB — تظهر أول شيء عند مسح البطاقة.',
+    displayName: 'الاسم الفني',
+    displayNamePh: 'الاسم الذي تود ظهوره',
+    city: 'المدينة',
+    cityPh: 'مثال: الرياض',
+    specialty: 'التخصص الفني',
+    specialtyPh: 'مثال: رسم، نحت، تصوير',
+    bio: 'نبذة قصيرة',
+    bioPh: 'اكتب نبذة موجزة عن تجربتك الفنية…',
+    portfolio: 'رابط موقع أو حساب فني (اختياري)',
+    privateTitle: 'بيانات التواصل — للإدارة فقط',
+    privateHint: 'لن تظهر في صفحة الفنان عند مسح البطاقة.',
+    email: 'البريد الإلكتروني',
+    phone: 'رقم الجوال',
+    worksTitle: 'الأعمال الفنية',
+    worksHint: 'أضف عملًا واحدًا على الأقل. الصيغ المقبولة: JPG أو PNG أو WebP.',
+    addWork: '+ أضف عملًا',
+    certificatesTitle: 'الشهادات والمستندات',
+    certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.',
+    addCertificate: '+ أضف شهادة',
+    certificatesHint2: 'يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.',
+    consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.',
+    submit: 'إرسال الطلب',
+    submitArrow: '←',
+    successEyebrow: 'وصل طلبك',
+    successTitle: 'شكرًا لمشاركتنا أعمالك',
+    successText: 'استلمنا طلبك للمراجعة. احتفظ برقم الطلب، وسيتواصل معك الفريق عند الحاجة.',
+    referenceLabel: 'رقم الطلب',
+    backHome: 'العودة للرئيسية',
+    footerNote: 'نسخة تجريبية — لا تستخدم لإرسال بيانات حقيقية.',
+    workLegend: 'تفاصيل العمل',
+    workTitle: 'اسم العمل',
+    workTitlePh: 'عنوان العمل',
+    workYear: 'سنة الإنجاز',
+    workMedium: 'الخامة أو التقنية',
+    workMediumPh: 'مثال: ألوان أكريليك على قماش',
+    workDescription: 'وصف مختصر (اختياري)',
+    workDescriptionPh: 'ما الفكرة أو القصة خلف هذا العمل؟',
+    certificateLegend: 'تفاصيل الشهادة',
+    certificateTitle: 'اسم الشهادة',
+    certificateTitlePh: 'مثال: شهادة مشاركة',
+    certificateIssuer: 'جهة الإصدار',
+    certificateIssuerPh: 'اسم الجهة',
+    certificateYear: 'سنة الإصدار',
+    removeWork: 'إزالة العمل',
+    removeCertificate: 'إزالة الشهادة',
+    workNumber: (number) => `العمل ${number}`,
+    certificateNumber: (number) => `الشهادة ${number}`,
+    workImageTitle: 'صورة العمل',
+    certificateFileTitle: 'ملف الشهادة',
+    workImageHint: 'JPG أو PNG أو WebP · حتى 5 MB',
+    certificateFileHint: 'صورة أو PDF · حتى 5 MB',
+    chooseFile: 'اختيار ملف',
+    uploadTooLarge: 'حجم الملف أكبر من 5 MB؛ اختر ملفًا أصغر.',
+    uploadInvalidImage: 'اختر صورة JPG أو PNG أو WebP.',
+    uploadInvalidFile: 'اختر صورة أو ملف PDF.',
+    uploadDragError: 'لم نتمكن من قراءة الملف المسحوب؛ استخدم زر اختيار ملف.',
+    removeFile: 'إزالة',
+    sending: 'جارٍ إرسال الطلب والملفات…',
+    completeRequired: 'أكمل الحقول المطلوبة.',
+    completeFiles: 'أكمل اختيار الملفات المطلوبة أو اختر ملفات صالحة.',
+    addOneWork: 'أضف عملًا فنيًا واحدًا على الأقل.',
+    submitError: 'تعذر إرسال الطلب. حاول مرة أخرى.',
+    unexpectedError: 'حدث خطأ غير متوقع.'
+  },
+  en: {
+    docTitle: 'Artist Application | Basamat Fann',
+    skip: 'Skip to the application form',
+    brandTag: 'Artist application',
+    viewSample: 'View sample',
+    languageLabel: 'Language',
+    eyebrow: 'One step to start your artist profile',
+    title: 'Share your work<br /><em>simply and clearly</em>',
+    intro: 'Enter your details, add your works and certificates, and review every file before sending. Your profile will not be public until it has been reviewed and approved.',
+    stepsLabel: 'Application steps',
+    num1: '1',
+    num2: '2',
+    num3: '3',
+    step1: 'Your details',
+    step2: 'Your works',
+    step3: 'Your certificates',
+    privacyStrong: 'Contact details are for the admin team only.',
+    privacyText: 'The scanned page shows only the information and files the admin approves for publication.',
+    artistDetailsTitle: 'Artist details',
+    artistDetailsHint: 'This information introduces your public profile.',
+    artistImageTitle: 'Personal photo or logo',
+    artistImageHint: 'JPG, PNG, or WebP · up to 5 MB — shown first when the card is scanned.',
+    displayName: 'Artist name',
+    displayNamePh: 'The name you want to appear',
+    city: 'City',
+    cityPh: 'Example: Riyadh',
+    specialty: 'Artistic specialty',
+    specialtyPh: 'Example: painting, sculpture, photography',
+    bio: 'Short bio',
+    bioPh: 'Write a brief note about your artistic experience…',
+    portfolio: 'Website or art account link (optional)',
+    privateTitle: 'Contact details — admin only',
+    privateHint: 'They will not appear on the artist page when the card is scanned.',
+    email: 'Email address',
+    phone: 'Mobile number',
+    worksTitle: 'Artworks',
+    worksHint: 'Add at least one work. Accepted formats: JPG, PNG, or WebP.',
+    addWork: '+ Add a work',
+    certificatesTitle: 'Certificates & documents',
+    certificatesHint: 'Optional — add what supports your profile; the admin will review it before publication.',
+    addCertificate: '+ Add a certificate',
+    certificatesHint2: 'You can attach an image or PDF, up to 5 MB per file.',
+    consent: 'I confirm that the information and files are mine or I have the right to share them, and I agree to their review by the Basamat Fann team.',
+    submit: 'Send application',
+    submitArrow: '→',
+    successEyebrow: 'Application received',
+    successTitle: 'Thank you for sharing your work',
+    successText: 'We have received your application for review. Keep the application number; the team will contact you if needed.',
+    referenceLabel: 'Application number',
+    backHome: 'Back to home',
+    footerNote: 'Preview version — do not use it to send real data.',
+    workLegend: 'Work details',
+    workTitle: 'Work title',
+    workTitlePh: 'Work title',
+    workYear: 'Year completed',
+    workMedium: 'Medium or technique',
+    workMediumPh: 'Example: acrylic on canvas',
+    workDescription: 'Short description (optional)',
+    workDescriptionPh: 'What is the idea or story behind this work?',
+    certificateLegend: 'Certificate details',
+    certificateTitle: 'Certificate name',
+    certificateTitlePh: 'Example: participation certificate',
+    certificateIssuer: 'Issuing body',
+    certificateIssuerPh: 'Organization name',
+    certificateYear: 'Year issued',
+    removeWork: 'Remove work',
+    removeCertificate: 'Remove certificate',
+    workNumber: (number) => `Work ${number}`,
+    certificateNumber: (number) => `Certificate ${number}`,
+    workImageTitle: 'Work image',
+    certificateFileTitle: 'Certificate file',
+    workImageHint: 'JPG, PNG, or WebP · up to 5 MB',
+    certificateFileHint: 'Image or PDF · up to 5 MB',
+    chooseFile: 'Choose file',
+    uploadTooLarge: 'The file is larger than 5 MB; choose a smaller file.',
+    uploadInvalidImage: 'Choose a JPG, PNG, or WebP image.',
+    uploadInvalidFile: 'Choose an image or a PDF file.',
+    uploadDragError: 'We could not read the dropped file; use the choose-file button.',
+    removeFile: 'Remove',
+    sending: 'Sending the application and files…',
+    completeRequired: 'Please complete the required fields.',
+    completeFiles: 'Choose the required files or select valid files.',
+    addOneWork: 'Add at least one artwork.',
+    submitError: 'Could not send the application. Please try again.',
+    unexpectedError: 'An unexpected error occurred.'
+  }
+};
+
+function t(key, ...args) {
+  const value = strings[currentLang][key];
+  return typeof value === 'function' ? value(...args) : value;
+}
+
+function readInitialLanguage() {
+  const fromUrl = new URLSearchParams(location.search).get('lang');
+  if (fromUrl === 'ar' || fromUrl === 'en') return fromUrl;
+  try {
+    const stored = localStorage.getItem('basamat-lang');
+    if (stored === 'ar' || stored === 'en') return stored;
+  } catch {
+    /* Storage can be unavailable; Arabic remains the default. */
+  }
+  return 'ar';
+}
+
+function announce(message, isError = false) {
+  formStatus.textContent = message;
+  formStatus.classList.toggle('is-error', isError);
+}
+
+function bytesLabel(size) {
+  return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+function fieldKey(input) {
+  const card = input.closest('[data-work-id], [data-certificate-id]');
+  const cardId = card?.dataset.workId || card?.dataset.certificateId || 'profile';
+  return `${cardId}:${input.dataset.langField}`;
+}
+
+function syncDraftsFromDom() {
+  document.querySelectorAll('[data-lang-field]').forEach((input) => {
+    contentDrafts[currentLang].set(fieldKey(input), input.value);
+  });
+}
+
+function applyDraftsToDom() {
+  document.querySelectorAll('[data-lang-field]').forEach((input) => {
+    input.value = contentDrafts[currentLang].get(fieldKey(input)) ?? '';
+  });
+}
+
+function updateUploadErrors() {
+  document.querySelectorAll('[data-upload-error][data-error-key]').forEach((element) => {
+    const message = t(element.dataset.errorKey);
+    element.textContent = message;
+    const input = element.closest('.upload-field')?.querySelector('input[type=file]');
+    if (input) input.setCustomValidity(message);
+  });
+}
+
+function applyTranslations(root = document) {
+  root.querySelectorAll('[data-i18n]').forEach((element) => {
+    const value = strings[currentLang][element.dataset.i18n];
+    if (value == null) return;
+    element.innerHTML = typeof value === 'function' ? value() : value;
+  });
+  root.querySelectorAll('[data-i18n-placeholder]').forEach((element) => {
+    const value = strings[currentLang][element.dataset.i18nPlaceholder];
+    if (value != null) element.setAttribute('placeholder', value);
+  });
+  root.querySelectorAll('[data-i18n-aria-label]').forEach((element) => {
+    const value = strings[currentLang][element.dataset.i18nAriaLabel];
+    if (value != null) element.setAttribute('aria-label', value);
+  });
+}
+
+function setUploadError(element, key) {
+  element.dataset.errorKey = key;
+  element.textContent = t(key);
+}
+
+function clearUploadError(element) {
+  delete element.dataset.errorKey;
+  element.textContent = '';
+}
+
+function setLanguage(lang) {
+  syncDraftsFromDom();
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('docTitle');
+  document.querySelectorAll('[data-lang]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
+  });
+  applyTranslations(document);
+  applyDraftsToDom();
+  updateRepeatControls();
+  updateBioCount();
+  updateUploadErrors();
+  document.querySelectorAll('[data-remove-file]').forEach((button) => {
+    button.setAttribute('aria-label', `${t('removeFile')} ${button.dataset.removeFile}`);
+  });
+  try {
+    localStorage.setItem('basamat-lang', lang);
+  } catch {
+    /* The choice still applies for this page view. */
+  }
+}
+
+function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'upload-field';
+  wrapper.innerHTML = `
+    <label class="upload-box" for="${id}">
+      <span class="upload-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+      <span class="upload-copy"><strong data-i18n="${titleKey}">${escapeHtml(t(titleKey))}</strong><small data-i18n="${hintKey}">${escapeHtml(t(hintKey))}</small></span>
+      <span class="upload-action" aria-hidden="true" data-i18n="chooseFile">${escapeHtml(t('chooseFile'))}</span>
+      <input class="upload-input" id="${id}" type="file" accept="${accept}" ${kind === 'work' ? 'required' : ''} aria-label="${escapeHtml(t(titleKey))}" data-i18n-aria-label="${titleKey}" />
+    </label>
+    <div class="file-preview-row" data-preview hidden></div>
+    <p class="upload-error" data-upload-error role="status" aria-live="polite"></p>`;
+  const input = wrapper.querySelector('input[type=file]');
+  const preview = wrapper.querySelector('[data-preview]');
+  const error = wrapper.querySelector('[data-upload-error]');
+  const box = wrapper.querySelector('.upload-box');
+
+  function renderFile(file) {
+    const previousUrl = preview.dataset.objectUrl;
+    if (previousUrl) {
+      URL.revokeObjectURL(previousUrl);
+      objectUrls.delete(previousUrl);
+      delete preview.dataset.objectUrl;
+    }
+    preview.replaceChildren();
+    clearUploadError(error);
+    input.setCustomValidity('');
+    preview.hidden = !file;
+    if (!file) return;
+
+    if (file.size > maxFileSize) {
+      setUploadError(error, 'uploadTooLarge');
+      input.setCustomValidity(t('uploadTooLarge'));
+      preview.hidden = true;
+      return;
+    }
+    const imageOnly = kind === 'work' || kind === 'profile';
+    const allowed = imageOnly
+      ? ['image/jpeg', 'image/png', 'image/webp']
+      : ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const allowedExtensions = imageOnly ? ['jpg', 'jpeg', 'png', 'webp'] : ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+    if (!allowed.includes(file.type) && !(file.type === '' && allowedExtensions.includes(extension))) {
+      const messageKey = imageOnly ? 'uploadInvalidImage' : 'uploadInvalidFile';
+      setUploadError(error, messageKey);
+      input.setCustomValidity(t(messageKey));
+      preview.hidden = true;
+      return;
+    }
+
+    if (file.type.startsWith('image/')) {
+      const image = document.createElement('img');
+      const url = URL.createObjectURL(file);
+      objectUrls.add(url);
+      preview.dataset.objectUrl = url;
+      image.className = 'file-preview-image';
+      image.src = url;
+      image.alt = '';
+      preview.append(image);
+    } else {
+      const badge = document.createElement('span');
+      badge.className = 'file-preview-pdf';
+      badge.textContent = 'PDF';
+      preview.append(badge);
+    }
+    const copy = document.createElement('span');
+    copy.className = 'file-preview-name';
+    copy.textContent = file.name;
+    const size = document.createElement('span');
+    size.className = 'file-preview-size';
+    size.textContent = bytesLabel(file.size);
+    copy.append(size);
+    const remove = document.createElement('button');
+    remove.className = 'clear-file';
+    remove.type = 'button';
+    remove.dataset.removeFile = file.name;
+    remove.dataset.i18n = 'removeFile';
+    remove.textContent = t('removeFile');
+    remove.setAttribute('aria-label', `${t('removeFile')} ${file.name}`);
+    remove.addEventListener('click', () => {
+      input.value = '';
+      renderFile(null);
+    });
+    preview.append(copy, remove);
+  }
+
+  input.addEventListener('change', () => {
+    renderFile(input.files?.[0] || null);
+    if (!error.textContent) announce('');
+  });
+  box.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    box.classList.add('is-dragging');
+  });
+  box.addEventListener('dragleave', (event) => {
+    if (!box.contains(event.relatedTarget)) box.classList.remove('is-dragging');
+  });
+  box.addEventListener('drop', (event) => {
+    event.preventDefault();
+    box.classList.remove('is-dragging');
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch {
+      setUploadError(error, 'uploadDragError');
+      input.setCustomValidity(t('uploadDragError'));
+    }
+  });
+  return wrapper;
+}
+
+function createWorkCard() {
+  const id = `work-${workSequence++}`;
+  const card = document.createElement('fieldset');
+  card.className = 'repeat-card work-card-form';
+  card.dataset.workId = id;
+  card.innerHTML = `<legend class="visually-hidden" data-i18n="workLegend">${escapeHtml(t('workLegend'))}</legend>
+    <div class="repeat-card-heading"><strong>${escapeHtml(t('workNumber', 1))}</strong><button class="remove-item" type="button" data-remove data-i18n="removeWork">${escapeHtml(t('removeWork'))}</button></div>
+    <div class="field-grid">
+      <label class="field"><span><span data-i18n="workTitle">${escapeHtml(t('workTitle'))}</span> <b aria-hidden="true">*</b></span><input data-field="title" data-lang-field="title" data-required-lang aria-required="true" maxlength="100" placeholder="${escapeHtml(t('workTitlePh'))}" data-i18n-placeholder="workTitlePh" /></label>
+      <label class="field"><span><span data-i18n="workYear">${escapeHtml(t('workYear'))}</span> <b aria-hidden="true">*</b></span><input data-field="year" type="number" min="1900" max="2100" required placeholder="2025" /></label>
+      <label class="field field-wide"><span><span data-i18n="workMedium">${escapeHtml(t('workMedium'))}</span> <b aria-hidden="true">*</b></span><input data-field="medium" data-lang-field="medium" data-required-lang aria-required="true" maxlength="100" placeholder="${escapeHtml(t('workMediumPh'))}" data-i18n-placeholder="workMediumPh" /></label>
+      <label class="field field-wide"><span data-i18n="workDescription">${escapeHtml(t('workDescription'))}</span><textarea data-field="description" data-lang-field="description" rows="2" maxlength="300" placeholder="${escapeHtml(t('workDescriptionPh'))}" data-i18n-placeholder="workDescriptionPh"></textarea></label>
+    </div>`;
+  card.append(makeUploadField({ id: `file-${id}`, titleKey: 'workImageTitle', hintKey: 'workImageHint', accept: 'image/jpeg,image/png,image/webp', kind: 'work' }));
+  card.querySelector('[data-remove]').addEventListener('click', () => {
+    card.remove();
+    updateRepeatControls();
+  });
+  return card;
+}
+
+function createCertificateCard() {
+  const id = `certificate-${certificateSequence++}`;
+  const card = document.createElement('fieldset');
+  card.className = 'repeat-card certificate-card-form';
+  card.dataset.certificateId = id;
+  card.innerHTML = `<legend class="visually-hidden" data-i18n="certificateLegend">${escapeHtml(t('certificateLegend'))}</legend>
+    <div class="repeat-card-heading"><strong>${escapeHtml(t('certificateNumber', 1))}</strong><button class="remove-item" type="button" data-remove data-i18n="removeCertificate">${escapeHtml(t('removeCertificate'))}</button></div>
+    <div class="field-grid">
+      <label class="field"><span><span data-i18n="certificateTitle">${escapeHtml(t('certificateTitle'))}</span> <b aria-hidden="true">*</b></span><input data-field="title" data-lang-field="title" data-required-lang aria-required="true" maxlength="100" placeholder="${escapeHtml(t('certificateTitlePh'))}" data-i18n-placeholder="certificateTitlePh" /></label>
+      <label class="field"><span><span data-i18n="certificateIssuer">${escapeHtml(t('certificateIssuer'))}</span> <b aria-hidden="true">*</b></span><input data-field="issuer" data-lang-field="issuer" data-required-lang aria-required="true" maxlength="100" placeholder="${escapeHtml(t('certificateIssuerPh'))}" data-i18n-placeholder="certificateIssuerPh" /></label>
+      <label class="field"><span><span data-i18n="certificateYear">${escapeHtml(t('certificateYear'))}</span> <b aria-hidden="true">*</b></span><input data-field="year" type="number" min="1900" max="2100" required placeholder="2025" /></label>
+    </div>`;
+  card.append(makeUploadField({ id: `file-${id}`, titleKey: 'certificateFileTitle', hintKey: 'certificateFileHint', accept: 'image/jpeg,image/png,image/webp,application/pdf', kind: 'certificate' }));
+  card.querySelector('[data-remove]').addEventListener('click', () => {
+    card.remove();
+    updateRepeatControls();
+  });
+  return card;
+}
+
+function updateRepeatControls() {
+  const workCards = [...worksList.querySelectorAll('.work-card-form')];
+  const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
+  addWorkButton.disabled = workCards.length >= maxWorks;
+  addCertificateButton.disabled = certificateCards.length >= maxCertificates;
+  workCards.forEach((card, index) => {
+    card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', index + 1);
+    card.querySelector('[data-remove]').disabled = workCards.length <= 1;
+  });
+  certificateCards.forEach((card, index) => {
+    card.querySelector('.repeat-card-heading strong').textContent = t('certificateNumber', index + 1);
+  });
+}
+
+function addWork() {
+  if (worksList.children.length >= maxWorks) return;
+  worksList.append(createWorkCard());
+  updateRepeatControls();
+}
+
+document.querySelectorAll('[data-lang]').forEach((button) => {
+  button.addEventListener('click', () => setLanguage(button.dataset.lang));
+});
+
+addWorkButton.addEventListener('click', addWork);
+addCertificateButton.addEventListener('click', () => {
+  if (certificatesList.children.length >= maxCertificates) return;
+  certificatesList.append(createCertificateCard());
+  updateRepeatControls();
+});
+addWork();
+
+const artistImageField = makeUploadField({ id: 'artist-image', titleKey: 'artistImageTitle', hintKey: 'artistImageHint', accept: 'image/jpeg,image/png,image/webp', kind: 'profile' });
+document.querySelector('#artist-image-upload').append(artistImageField);
+
+const bioField = form.elements.namedItem('bio');
+const bioCount = document.querySelector('#bio-count');
+
+function updateBioCount() {
+  bioCount.textContent = String(bioField.value.length);
+}
+
+bioField.addEventListener('input', updateBioCount);
+document.addEventListener('input', (event) => {
+  if (event.target.matches('[data-lang-field]')) event.target.removeAttribute('aria-invalid');
+});
+
+function getFiles(card) {
+  return card.querySelector('input[type=file]')?.files?.[0] || null;
+}
+
+function localizedProfileValue(key) {
+  return {
+    ar: contentDrafts.ar.get(`profile:${key}`) || '',
+    en: contentDrafts.en.get(`profile:${key}`) || ''
+  };
+}
+
+function readLocalizedFields(card, fields) {
+  const prefix = card.dataset.workId || card.dataset.certificateId;
+  return Object.fromEntries(fields.map((name) => [name, {
+    ar: contentDrafts.ar.get(`${prefix}:${name}`) || '',
+    en: contentDrafts.en.get(`${prefix}:${name}`) || ''
+  }]));
+}
+
+function validateBilingualFields() {
+  syncDraftsFromDom();
+  const missing = [...document.querySelectorAll('[data-lang-field][data-required-lang]')].filter((input) => {
+    const key = fieldKey(input);
+    return !['ar', 'en'].some((lang) => (contentDrafts[lang].get(key) || '').trim());
+  });
+  document.querySelectorAll('[data-lang-field][aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
+  if (!missing.length) return true;
+  missing.forEach((input) => input.setAttribute('aria-invalid', 'true'));
+  missing[0].focus();
+  announce(t('completeRequired'), true);
+  return false;
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  announce('');
+  syncDraftsFromDom();
+  if (!form.reportValidity()) return;
+  if (!validateBilingualFields()) return;
+  const workCards = [...worksList.querySelectorAll('.work-card-form')];
+  const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
+  if (!workCards.length) {
+    announce(t('addOneWork'), true);
+    addWorkButton.focus();
+    return;
+  }
+  const artistImageInput = artistImageField.querySelector('input[type=file]');
+  const artistImageFile = artistImageInput?.files?.[0] || null;
+  const invalidProfileImage = Boolean(artistImageFile) && !artistImageInput.checkValidity();
+  const invalidFile = invalidProfileImage || [...workCards, ...certificateCards].some((card) => {
+    const input = card.querySelector('input[type=file]');
+    return !input.files?.[0] || !input.checkValidity();
+  });
+  if (invalidFile) {
+    announce(t('completeFiles'), true);
+    formStatus.focus();
+    return;
+  }
+
+  const payload = {
+    profile: {
+      displayName: localizedProfileValue('displayName'),
+      city: localizedProfileValue('city'),
+      specialty: localizedProfileValue('specialty'),
+      bio: localizedProfileValue('bio'),
+      portfolioUrl: form.elements.namedItem('portfolioUrl').value.trim(),
+      imageField: artistImageFile ? 'profile-image' : null
+    },
+    contact: {
+      email: form.elements.namedItem('email').value.trim(),
+      phone: form.elements.namedItem('phone').value.trim()
+    },
+    works: workCards.map((card, index) => ({
+      ...readLocalizedFields(card, ['title', 'medium', 'description']),
+      year: card.querySelector('[data-field="year"]').value.trim(),
+      fileField: `work-${index}`
+    })),
+    certificates: certificateCards.map((card, index) => ({
+      ...readLocalizedFields(card, ['title', 'issuer']),
+      year: card.querySelector('[data-field="year"]').value.trim(),
+      fileField: `certificate-${index}`
+    }))
+  };
+  const data = new FormData();
+  data.append('payload', JSON.stringify(payload));
+  workCards.forEach((card, index) => data.append(`work-${index}`, getFiles(card), getFiles(card).name));
+  certificateCards.forEach((card, index) => data.append(`certificate-${index}`, getFiles(card), getFiles(card).name));
+  if (artistImageFile) data.append('profile-image', artistImageFile, artistImageFile.name);
+
+  submitButton.disabled = true;
+  submitButton.setAttribute('aria-busy', 'true');
+  announce(t('sending'));
+  try {
+    const response = await fetch('/api/applications', { method: 'POST', body: data, headers: { Accept: 'application/json' } });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok) throw new Error(result?.error || t('submitError'));
+    document.querySelector('#reference-number').textContent = result.applicationId;
+    form.hidden = true;
+    successPanel.hidden = false;
+    successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (error) {
+    announce(error instanceof Error ? error.message : t('unexpectedError'), true);
+    formStatus.focus();
+  } finally {
+    submitButton.disabled = false;
+    submitButton.removeAttribute('aria-busy');
+  }
+});
+
+setLanguage(currentLang);
+updateBioCount();
+
+window.addEventListener('pagehide', () => {
+  objectUrls.forEach((url) => URL.revokeObjectURL(url));
+});

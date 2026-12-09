@@ -14,7 +14,8 @@ let currentLang = readInitialLanguage();
 const strings = {
   ar: {
     brandName: 'بصمات فن',
-    docTitle: 'بصمات فن | مساحة الفنان',
+    docTitle: 'مساحة الفنان',
+    profileTitle: 'مساحة الفنان',
     skip: 'انتقل إلى مساحة الفنان',
     languageLabel: 'اللغة',
     loading: 'يتم تجهيز مساحة الفنان…',
@@ -51,7 +52,8 @@ const strings = {
   },
   en: {
     brandName: 'Basamat Fann',
-    docTitle: 'Basamat Fann | Artist Profile',
+    docTitle: 'Artist Profile',
+    profileTitle: 'Artist Profile',
     skip: 'Skip to the artist profile',
     languageLabel: 'Language',
     loading: 'Preparing the artist profile…',
@@ -137,7 +139,10 @@ function applyStaticTranslations() {
 }
 
 function updateLanguageButtons() {
-  languageButtons.forEach((button) => {
+  const footerYear = document.querySelector('[data-footer-year]');
+if (footerYear) footerYear.textContent = String(new Date().getFullYear());
+
+languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.profileLang === currentLang));
   });
 }
@@ -210,7 +215,7 @@ function renderProfile(artist) {
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
     : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="/assets/brand/basamat-mark.png" alt="" /></div>`;
-  document.title = `${displayName} | ${t('brandName')}`;
+  document.title = `${displayName} | ${t('profileTitle')}`;
   const entrance = hasRendered ? '' : ' data-enter';
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
   mount.innerHTML = `

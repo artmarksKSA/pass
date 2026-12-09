@@ -6,20 +6,17 @@
     <meta name="theme-color" content="#133d39" />
     <meta name="description" content="مساحة الفنان وأعماله المنشورة في بصمات فن." />
     <link rel="icon" type="image/png" href="/assets/brand/basamat-mark.png" />
-    <link rel="preload" href="/assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/readex-pro-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/amiri-arabic-700.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/profile/profile.css" />
-    <title>بصمات فن | مساحة الفنان</title>
+    <title>مساحة الفنان</title>
     <script type="module" src="/profile/profile.js"></script>
   </head>
   <body class="artist-profile-page">
-    <header class="site-header profile-site-header">
+    <header class="profile-topbar">
       <a class="skip-link" href="#main" data-i18n="skip">انتقل إلى مساحة الفنان</a>
-      <div class="brand profile-brand" aria-label="بصمات فن">
-        <img src="/assets/brand/basamat-mark.png" alt="شعار بصمات فن" />
-        <span><strong>بصمات فن</strong></span>
-      </div>
-      <div class="language-switch" role="group" aria-label="اللغة" data-i18n-aria-label="languageLabel">
+      <div class="language-switch profile-language-switch" role="group" aria-label="اللغة" data-i18n-aria-label="languageLabel">
         <button type="button" data-profile-lang="ar" aria-pressed="true">العربية</button>
         <button type="button" data-profile-lang="en" aria-pressed="false">English</button>
       </div>
@@ -28,6 +25,10 @@
       <div id="profile-state" class="loading-state" role="status" aria-live="polite" data-i18n="loading">يتم تجهيز مساحة الفنان…</div>
       <div id="profile-content" hidden></div>
     </main>
+    <footer class="profile-footer">
+      <span class="profile-footer-brand"><img src="/assets/brand/basamat-mark.png" alt="" />بصمات فن</span>
+      <span class="profile-footer-year">© <span data-footer-year>2026</span></span>
+    </footer>
     <div id="profile-toast" class="toast" role="status" aria-live="polite"></div>
   </body>
 </html>

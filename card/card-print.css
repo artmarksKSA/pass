@@ -1,0 +1,146 @@
+@font-face {
+  font-family: "Almarai";
+  src: url("../assets/fonts/almarai-arabic-400.woff2") format("woff2");
+  font-style: normal; font-weight: 400; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Almarai";
+  src: url("../assets/fonts/almarai-latin-400.woff2") format("woff2");
+  font-style: normal; font-weight: 400; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Almarai";
+  src: url("../assets/fonts/almarai-arabic-700.woff2") format("woff2");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Almarai";
+  src: url("../assets/fonts/almarai-latin-700.woff2") format("woff2");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root { color-scheme: light; --ink:#06211e; --teal:#035157; --gold:#f0cc98; --sand:#d5ccab; --paper:#f7f4e9; --white:#fffdf7; font-family:"Almarai",Arial,sans-serif; }
+* { box-sizing:border-box; }
+html { min-width:320px; background:var(--paper); }
+body { margin:0; color:var(--ink); background:var(--paper); font-family:"Almarai",Arial,sans-serif; font-size:14px; line-height:1.7; -webkit-font-smoothing:antialiased; }
+a { color:inherit; text-decoration:none; }
+button { font:inherit; }
+
+.print-toolbar { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:76px; padding:12px max(24px, calc((100vw - 1120px)/2)); border-bottom:1px solid rgba(6,33,30,.11); background:rgba(247,244,233,.95); }
+.print-brand { display:flex; align-items:center; gap:9px; }
+.print-brand img { width:30px; height:38px; object-fit:contain; }
+.print-brand span { display:grid; line-height:1.4; }
+.print-brand strong { font-size:14px; font-weight:800; }
+.print-brand small { color:#70807b; font-size:9px; }
+.back-link { color:var(--teal); font-size:11px; font-weight:700; }
+.print-main { width:min(1100px, calc(100% - 44px)); margin:0 auto; padding-block:44px 64px; }
+.print-intro { max-width:680px; margin:0 auto 28px; text-align:center; }
+.print-kicker { display:block; color:var(--teal); font-size:9px; font-weight:700; letter-spacing:.16em; direction:ltr; }
+.print-intro h1, .print-error h1 { margin:9px 0 7px; color:var(--ink); font-size:clamp(28px, 5vw, 42px); font-weight:800; line-height:1.35; letter-spacing:-.04em; }
+.print-intro p, .print-error p { margin:0; color:#677570; font-size:12px; line-height:1.9; }
+.print-disclaimer { display:flex; align-items:flex-start; gap:9px; margin:18px auto 0; padding:10px 13px; border:1px solid rgba(185,128,57,.22); border-radius:11px; background:rgba(240,204,152,.17); color:#766343; font-size:9px; line-height:1.8; text-align:right; }
+.print-disclaimer > span:first-child { display:grid; place-items:center; width:16px; height:16px; flex:none; margin-top:1px; border-radius:50%; background:var(--gold); color:var(--ink); font-weight:800; }
+.card-pair { display:grid; gap:22px; justify-items:center; }
+.card-pair[hidden], .print-actions[hidden], .print-error[hidden] { display:none; }
+.print-card { position:relative; display:flex; flex-direction:column; justify-content:space-between; width:min(100%, 650px); aspect-ratio:85.6 / 54; overflow:hidden; isolation:isolate; padding:clamp(22px, 4vw, 34px); border:1px solid rgba(240,204,152,.65); border-radius:20px; box-shadow:0 22px 55px rgba(6,33,30,.2); color:var(--white); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.card-front { background:radial-gradient(ellipse at 91% 0%, rgba(34,126,126,.68), transparent 42%),linear-gradient(145deg,#064e50 0%,#06211e 84%); }
+.card-front::before, .card-back::before { content:""; position:absolute; z-index:-1; inset:10px; border:1px solid rgba(240,204,152,.32); border-radius:13px; }
+.card-front::after { content:""; position:absolute; z-index:-1; inset-inline-start:-16%; inset-block-end:-57%; width:53%; aspect-ratio:1; border:1px solid rgba(240,204,152,.25); border-radius:50%; box-shadow:0 0 0 22px rgba(240,204,152,.035),0 0 0 44px rgba(240,204,152,.03); }
+.card-watermark { position:absolute; z-index:-1; inset-inline-start:-4%; inset-block-end:-69%; width:46%; height:155%; object-fit:contain; filter:brightness(0) invert(1); opacity:.055; transform:rotate(8deg); }
+.card-face-top { position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-start; }
+.print-brand-inverse { display:flex; align-items:center; gap:9px; }
+.print-brand-inverse img { width:38px; height:44px; object-fit:contain; filter:brightness(0) invert(1); opacity:.94; }
+.print-brand-inverse span { display:grid; line-height:1.35; }
+.print-brand-inverse strong { font-size:clamp(12px, 2vw, 17px); font-weight:800; }
+.print-brand-inverse small { margin-top:2px; color:rgba(255,253,247,.62); font-size:clamp(6px, .9vw, 8px); letter-spacing:.16em; direction:ltr; }
+.nfc-symbol { color:var(--gold); }
+.nfc-symbol svg { width:32px; height:32px; }
+.print-number-block { position:relative; z-index:1; padding-block:clamp(8px, 1.7vw, 14px); border-block:1px solid rgba(240,204,152,.48); }
+.print-number-block span { display:block; margin-bottom:3px; color:rgba(255,253,247,.6); font-size:clamp(6px, .9vw, 8px); letter-spacing:.16em; direction:ltr; }
+.print-number-block strong { display:block; color:var(--gold); font-size:clamp(15px, 2.8vw, 24px); font-weight:800; letter-spacing:.15em; line-height:1.4; white-space:nowrap; direction:ltr; }
+.print-front-bottom { position:relative; z-index:1; display:flex; align-items:flex-end; justify-content:space-between; gap:18px; }
+.print-name-block, .print-member-block { display:grid; gap:3px; }
+.print-name-block span, .print-member-block span { color:rgba(255,253,247,.6); font-size:clamp(7px, 1vw, 9px); }
+.print-name-block strong { color:var(--white); font-size:clamp(16px, 2.7vw, 22px); font-weight:800; }
+.print-member-block { text-align:left; }
+.print-member-block span { letter-spacing:.14em; direction:ltr; }
+.print-member-block strong { color:var(--gold); font-size:clamp(13px, 2vw, 17px); font-weight:700; }
+.print-card-edge { position:relative; z-index:1; display:flex; justify-content:space-between; gap:15px; padding-top:9px; border-top:1px solid rgba(255,255,255,.13); color:rgba(255,253,247,.55); font-size:clamp(6px, .9vw, 8px); letter-spacing:.13em; }
+.print-card-edge span:last-child { direction:ltr; }
+.card-back { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:18px; padding-bottom:clamp(34px, 5vw, 46px); background:linear-gradient(142deg,#035157 0%,#06211e 88%); }
+.card-back::after { content:""; position:absolute; z-index:-1; inset-inline-end:0; inset-block-start:0; width:38%; height:100%; background:linear-gradient(90deg,transparent,rgba(3,81,87,.25)); }
+.back-watermark { inset-inline-start:auto; inset-inline-end:-8%; inset-block-end:-61%; width:45%; opacity:.048; }
+.back-copy { position:relative; z-index:1; max-width:62%; }
+.back-kicker { color:var(--gold); font-size:clamp(6px, .9vw, 8px); font-weight:700; letter-spacing:.14em; direction:ltr; }
+.back-copy h2 { margin:8px 0 6px; color:var(--white); font-size:clamp(18px, 3.2vw, 27px); line-height:1.35; font-weight:800; }
+.back-copy p { max-width:255px; margin:0; color:rgba(255,253,247,.7); font-size:clamp(8px, 1.25vw, 10px); line-height:1.75; }
+.back-url { display:block; margin-top:10px; color:var(--gold); font-size:clamp(6px, .9vw, 8px); letter-spacing:.04em; overflow-wrap:anywhere; }
+.print-qr-frame { position:relative; z-index:1; display:grid; place-items:center; width:clamp(100px, 21vw, 168px); aspect-ratio:1; padding:8px; border:1px solid rgba(240,204,152,.45); border-radius:12px; background:var(--white); box-shadow:0 9px 24px rgba(0,0,0,.2); }
+.print-qr-frame svg { display:block; width:100%; height:100%; }
+.print-qr-frame svg path { fill:var(--ink); }
+.print-qr-frame svg rect { fill:transparent; }
+.back-footer { position:absolute; z-index:1; inset-inline:clamp(22px, 4vw, 34px); inset-block-end:clamp(17px, 3vw, 24px); display:flex; justify-content:space-between; gap:12px; color:rgba(255,253,247,.57); font-size:clamp(6px, .9vw, 8px); }
+.back-footer span:last-child { direction:ltr; letter-spacing:.08em; }
+.print-actions { display:flex; align-items:center; justify-content:space-between; gap:20px; max-width:650px; margin:24px auto 0; padding:15px 18px; border:1px solid rgba(6,33,30,.11); border-radius:13px; background:rgba(255,253,247,.8); }
+.print-actions > div { display:grid; gap:3px; }
+.print-actions strong { font-size:12px; }
+.print-actions span { color:#75817b; font-size:9px; }
+.print-button { display:inline-flex; justify-content:center; align-items:center; gap:9px; min-height:43px; padding:0 16px; border:0; border-radius:999px; background:var(--teal); color:var(--white); cursor:pointer; font-size:10px; font-weight:700; transition:transform .2s ease,background .2s ease; }
+.print-button:hover { transform:translateY(-2px); background:var(--ink); }
+.print-button svg { width:16px; height:16px; }
+.print-error { max-width:600px; margin:40px auto; padding:36px; border:1px solid rgba(6,33,30,.12); border-radius:20px; background:var(--white); text-align:center; }
+.print-error .print-button { margin-top:18px; }
+.print-footer { padding:18px 20px 28px; color:#818d86; font-size:9px; text-align:center; }
+
+@media (max-width:650px) {
+  .print-main { width:calc(100% - 30px); padding-block:34px 48px; }
+  .print-toolbar { min-height:65px; padding-inline:16px; }
+  .print-card { padding:clamp(15px, 4vw, 22px); border-radius:15px; }
+  .card-front::before, .card-back::before { inset:7px; border-radius:10px; }
+  .print-brand-inverse img { width:28px; height:34px; }
+  .nfc-symbol svg { width:23px; height:23px; }
+  .print-number-block { padding-block:7px; }
+  .print-number-block strong { font-size:clamp(11px, 3.4vw, 18px); letter-spacing:.09em; }
+  .print-front-bottom { gap:10px; }
+  .print-name-block strong { font-size:clamp(13px, 4vw, 20px); }
+  .print-card-edge { padding-top:6px; }
+  .card-back { gap:8px; padding-bottom:32px; }
+  .print-qr-frame { width:clamp(80px, 25vw, 120px); padding:6px; border-radius:9px; }
+  .back-copy h2 { margin-block:5px 4px; font-size:clamp(14px, 4.5vw, 22px); }
+  .back-copy p { font-size:clamp(7px, 2vw, 9px); }
+  .back-url { margin-top:6px; font-size:6px; }
+  .back-footer { inset-inline:15px; inset-block-end:12px; font-size:6px; }
+  .print-actions { align-items:stretch; flex-direction:column; }
+}
+
+@media print {
+  @page { size:85.6mm 54mm; margin:0; }
+  html, body { width:85.6mm; min-width:0; margin:0; padding:0; background:#fff; }
+  body { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  .screen-only { display:none !important; }
+  .print-main { display:block; width:85.6mm; margin:0; padding:0; }
+  .card-pair { display:block !important; width:85.6mm; margin:0; padding:0; }
+  .print-card { display:flex; width:85.6mm; height:54mm; max-width:none; aspect-ratio:auto; margin:0; padding:5mm; overflow:hidden; border:0; border-radius:0; box-shadow:none; page-break-after:always; break-after:page; }
+  .print-card:last-child { page-break-after:auto; break-after:auto; }
+  .card-front::before, .card-back::before { inset:2mm; border-radius:2mm; }
+  .print-brand-inverse img { width:8mm; height:9mm; }
+  .nfc-symbol svg { width:7mm; height:7mm; }
+  .print-number-block { padding-block:2.2mm; }
+  .print-number-block span { margin-bottom:.5mm; font-size:1.45mm; }
+  .print-number-block strong { font-size:4mm; letter-spacing:.14em; }
+  .print-name-block span, .print-member-block span { font-size:1.7mm; }
+  .print-name-block strong { font-size:4mm; }
+  .print-member-block strong { font-size:3mm; }
+  .print-card-edge { padding-top:1.7mm; font-size:1.45mm; }
+  .card-back { padding:5mm 5mm 10mm; }
+  .back-kicker { font-size:1.45mm; }
+  .back-copy h2 { margin:1.7mm 0 1.2mm; font-size:4.5mm; }
+  .back-copy p { font-size:1.65mm; }
+  .back-url { margin-top:1.5mm; font-size:1.4mm; }
+  .print-qr-frame { width:24mm; padding:1.3mm; border-radius:2mm; }
+  .back-footer { inset-inline:5mm; inset-block-end:3mm; font-size:1.45mm; }
+}

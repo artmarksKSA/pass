@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-09",
+  "demo": true,
+  "organization": {
+    "name": "بصمات فن",
+    "subtitle": "للمعارض والملتقيات",
+    "logo": "assets/brand/basamat-mark.png",
+    "website": "https://artmarks.net"
+  },
+  "artists": [
+    {
+      "id": "AM-ARTIST-2026-00001",
+      "slug": "ahmed-mawadh",
+      "displayName": "أحمد معوّض",
+      "englishName": "Ahmed Mawadh",
+      "role": "فنان تشكيلي",
+      "location": "جدة، المملكة العربية السعودية",
+      "portrait": "assets/images/artist-ahmed.jpg",
+      "passport": {
+        "number": "AM-ARTIST-2026-00001",
+        "status": "active",
+        "issuedAt": "2026-01-01",
+        "validUntil": "2027-12-31",
+        "validUntilLabel": "12 / 2027"
+      },
+      "bio": "أحمد معوّض فنان تشكيلي يستلهم أعماله من الذاكرة البصرية للمكان؛ من خطوط الساحل إلى طبقات الرمل وأثر الضوء على الجدران القديمة. يمزج الأكريليك بمواد طبيعية وتكوينات هادئة ليمنح التفاصيل اليومية حضورًا جديدًا.",
+      "specialties": ["الرسم التجريدي", "الذاكرة البصرية", "الأكريليك", "المواد الطبيعية"],
+      "works": [
+        {
+          "id": "AM-ART-2026-00001",
+          "title": "أصداء الرمل",
+          "year": 2025,
+          "medium": "أكريليك ومواد رملية على قماش",
+          "dimensions": "80 × 120 سم",
+          "image": "assets/artworks/sand-echoes.svg",
+          "certification": "verified",
+          "certificateNumber": "BF-C-2026-0081",
+          "source": "marks",
+          "status": "available",
+          "description": "طبقات لونية مستوحاة من حركة الكثبان وقت الغروب، تتقاطع فيها آثار الفرشاة مع ملمس الرمل الطبيعي.",
+          "exhibitions": ["ملتقى بصمات فن للفنون المعاصرة", "أطياف من المكان"],
+          "usage": "عرض فني وتصوير للعمل"
+        },
+        {
+          "id": "AM-ART-2026-00002",
+          "title": "ما بين النخلة والبحر",
+          "year": 2024,
+          "medium": "وسائط متعددة على لوح خشبي",
+          "dimensions": "70 × 100 سم",
+          "image": "assets/artworks/palm-and-sea.svg",
+          "certification": "verified",
+          "certificateNumber": "BF-C-2026-0082",
+          "source": "marks",
+          "status": "acquired",
+          "description": "حوار بصري بين إيقاع سعف النخيل واتساع البحر؛ عمل يحتفظ بأثرين متجاورين في ذاكرة واحدة.",
+          "exhibitions": ["مساحة أولى"],
+          "usage": "عرض سجل العمل؛ تفاصيل المالك غير منشورة"
+        },
+        {
+          "id": "AM-ART-2026-00003",
+          "title": "مرايا صامتة",
+          "year": 2024,
+          "medium": "أكريليك وفحم على قماش",
+          "dimensions": "60 × 80 سم",
+          "image": "assets/artworks/silent-mirrors.svg",
+          "certification": "registered",
+          "certificateNumber": null,
+          "source": "artist",
+          "status": "available",
+          "description": "تكوين تجريدي يترك مساحة للصمت بين اللون والخط، ويعيد ترتيب انعكاسات الذاكرة الشخصية.",
+          "exhibitions": [],
+          "usage": "مسجّل في الملف الفني فقط"
+        },
+        {
+          "id": "AM-ART-2026-00004",
+          "title": "لغة الماء",
+          "year": 2023,
+          "medium": "ألوان مائية على ورق قطني",
+          "dimensions": "90 × 90 سم",
+          "image": "assets/artworks/water-language.svg",
+          "certification": "verified",
+          "certificateNumber": "BF-C-2025-0044",
+          "source": "marks",
+          "status": "exhibited",
+          "description": "خطوط مائية شفافة تتكرر كإيقاع هادئ؛ أثر الماء هنا ليس موضوعًا بل طريقة في النظر.",
+          "exhibitions": ["أطياف من المكان"],
+          "usage": "مشاركة في معرض؛ حقوق النشر للفنان"
+        },
+        {
+          "id": "AM-ART-2026-00005",
+          "title": "ظلّ النخيل",
+          "year": 2022,
+          "medium": "أكريليك على قماش",
+          "dimensions": "100 × 140 سم",
+          "image": "assets/artworks/palm-shadow.svg",
+          "certification": "registered",
+          "certificateNumber": null,
+          "source": "artist",
+          "status": "available",
+          "description": "قراءة هندسية لظل النخلة حين يطول على جدارٍ بلون الرمل؛ عمل عن الضوء بقدر ما هو عن المكان.",
+          "exhibitions": ["ملتقى بصمات فن للفنون المعاصرة"],
+          "usage": "مسجّل في الملف الفني فقط"
+        },
+        {
+          "id": "AM-ART-2026-00006",
+          "title": "المدن التي تسكننا",
+          "year": 2021,
+          "medium": "وسائط مختلطة على قماش",
+          "dimensions": "75 × 110 سم",
+          "image": "assets/artworks/cities-within.svg",
+          "certification": "verified",
+          "certificateNumber": "BF-C-2024-0019",
+          "source": "marks",
+          "status": "available",
+          "description": "أقواس وواجهات متخيلة تستحضر طبقات المدن التي نحملها معنا، حتى بعد أن نغادرها.",
+          "exhibitions": ["مساحة أولى"],
+          "usage": "عرض فني وتصوير للعمل"
+        }
+      ],
+      "exhibitions": [
+        {
+          "name": "ملتقى بصمات فن للفنون المعاصرة",
+          "year": 2026,
+          "city": "جدة",
+          "role": "مشاركة فنية",
+          "source": "verified"
+        },
+        {
+          "name": "أطياف من المكان",
+          "year": 2025,
+          "city": "الرياض",
+          "role": "فنان مشارك",
+          "source": "artist"
+        },
+        {
+          "name": "مساحة أولى",
+          "year": 2024,
+          "city": "جدة",
+          "role": "عرض جماعي",
+          "source": "verified"
+        }
+      ],
+      "awards": [
+        {
+          "title": "إشادة لجنة التحكيم",
+          "event": "ملتقى بصمات فن للفنون المعاصرة",
+          "year": 2026,
+          "source": "verified"
+        },
+        {
+          "title": "اختيار الأعمال المميزة",
+          "event": "أطياف من المكان",
+          "year": 2025,
+          "source": "artist"
+        }
+      ],
+      "certificates": [
+        {
+          "id": "BF-C-2026-0081",
+          "kind": "authenticity",
+          "title": "شهادة أصالة",
+          "issuer": "بصمات فن",
+          "issuedAt": "2026-02-18",
+          "workId": "AM-ART-2026-00001",
+          "status": "active"
+        },
+        {
+          "id": "BF-C-2026-0082",
+          "kind": "acquisition",
+          "title": "شهادة اقتناء",
+          "issuer": "بصمات فن",
+          "issuedAt": "2026-04-09",
+          "workId": "AM-ART-2026-00002",
+          "status": "active",
+          "ownerVisible": false
+        },
+        {
+          "id": "BF-C-2025-0044",
+          "kind": "authenticity",
+          "title": "شهادة أصالة",
+          "issuer": "بصمات فن",
+          "issuedAt": "2025-06-07",
+          "workId": "AM-ART-2026-00004",
+          "status": "active"
+        },
+        {
+          "id": "BF-C-2024-0019",
+          "kind": "authenticity",
+          "title": "شهادة أصالة",
+          "issuer": "بصمات فن",
+          "issuedAt": "2024-10-14",
+          "workId": "AM-ART-2026-00006",
+          "status": "active"
+        },
+        {
+          "id": "BF-C-2025-0026",
+          "kind": "appreciation",
+          "title": "شكر وتقدير",
+          "issuer": "ملتقى بصمات فن للفنون المعاصرة",
+          "issuedAt": "2025-11-23",
+          "workId": null,
+          "status": "active"
+        }
+      ],
+      "storeUrl": "https://artmarksgallary.shop",
+      "socials": []
+    }
+  ]
+}

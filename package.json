@@ -1,0 +1,11 @@
+{
+  "name": "basamat-artist-pass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/dev-server.mjs",
+    "check": "node --check js/app.js && node --check card/print.js && node --check tools/dev-server.mjs && node --check tools/export-public.mjs && node --check tools/validate-public.mjs",
+    "test": "node tools/validate-public.mjs"
+  }
+}

@@ -1,4 +1,4 @@
-import { pickText } from '/assets/js/i18n.js';
+import { pickText } from '../assets/js/i18n.js';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -34,12 +34,12 @@ function announce(message, isError = false) {
 }
 
 function publicUrl(id) {
-  return `${location.origin}/profile/?id=${encodeURIComponent(id)}`;
+  return `${location.origin}${window.__SITE_BASE__}profile/?id=${encodeURIComponent(id)}`;
 }
 
 function safeFileUrl(file) {
   if (!file || typeof file.url !== 'string') return '';
-  return file.url.startsWith('/assets/demo/') || file.url.startsWith('/api/admin/media/') ? file.url : '';
+  return file.url.startsWith('data:') || file.url.includes('/assets/demo/') || file.url.startsWith('/api/admin/media/') ? file.url : '';
 }
 
 function makeQr(mount, url, label) {

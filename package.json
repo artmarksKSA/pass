@@ -5,9 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node tools/dev-server.mjs",
-    "check": "node --check tools/dev-server.mjs && node --check tools/mock-store.mjs && node --check assets/js/i18n.js && node --check profile/profile.js && node --check apply/apply.js && node --check admin/admin.js && node --check tools/test-system.mjs && node --check tools/build-pages.mjs && node --check assets/js/static-api.js",
+    "check": "node --check tools/dev-server.mjs && node --check tools/mock-store.mjs && node --check assets/js/i18n.js && node --check profile/profile.js && node --check apply/apply.js && node --check admin/admin.js && node --check tools/test-system.mjs && node --check assets/js/static-api.js",
     "test": "node tools/test-system.mjs",
-    "build:pages": "node tools/build-pages.mjs",
     "skills:install": "npx --yes skills install --agent claude-code -y"
   },
   "dependencies": {

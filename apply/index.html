@@ -5,18 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#133d39" />
     <meta name="description" content="نموذج سهل للفنانين لإرسال بياناتهم وأعمالهم وشهاداتهم إلى بصمات فن." />
-    <link rel="icon" type="image/png" href="/assets/brand/basamat-mark.png" />
-    <link rel="preload" href="/assets/fonts/readex-pro-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/styles.css" />
-    <link rel="stylesheet" href="/apply/apply.css" />
+    <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
+    <link rel="preload" href="../assets/fonts/readex-pro-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../apply/apply.css" />
     <title>تقديم الفنان | بصمات فن</title>
-    <script type="module" src="/apply/apply.js"></script>
+    <script type="module" src="../apply/apply.js"></script>
+  <script src="../assets/js/static-api.js"></script>
   </head>
   <body>
     <header class="site-header apply-header">
       <a class="skip-link" href="#application-form" data-i18n="skip">انتقل إلى النموذج</a>
-      <a class="brand" href="/" aria-label="بصمات فن — الرئيسية">
-        <img src="/assets/brand/basamat-mark.png" alt="" />
+      <a class="brand" href="../" aria-label="بصمات فن — الرئيسية">
+        <img src="../assets/brand/basamat-mark.png" alt="" />
         <span><strong>بصمات فن</strong><small data-i18n="brandTag">تقديم الفنان</small></span>
       </a>
       <div class="header-actions">
@@ -24,7 +25,7 @@
           <button type="button" data-lang="ar" aria-pressed="true">العربية</button>
           <button type="button" data-lang="en" aria-pressed="false">English</button>
         </div>
-        <a class="header-link" href="/profile/?id=AM-ARTIST-2026-0001" data-i18n="viewSample">عرض مثال</a>
+        <a class="header-link" href="../profile/?id=AM-ARTIST-2026-0001" data-i18n="viewSample">عرض مثال</a>
       </div>
     </header>
     <main class="apply-main">
@@ -74,7 +75,7 @@
         <label class="consent-check"><input type="checkbox" name="consent" required /><span data-i18n="consent">أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.</span></label>
         <div class="form-submit-row"><button id="submit-button" class="button button-primary" type="submit"><span data-i18n="submit">إرسال الطلب</span> <span aria-hidden="true" data-i18n="submitArrow">←</span></button><p id="form-status" class="form-status" role="status" aria-live="polite" tabindex="-1"></p></div>
       </form>
-      <section id="success-panel" class="success-panel" hidden aria-labelledby="success-title"><span class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span class="eyebrow" data-i18n="successEyebrow">وصل طلبك</span><h2 id="success-title" data-i18n="successTitle">شكرًا لمشاركتنا أعمالك</h2><p data-i18n="successText">استلمنا طلبك للمراجعة. احتفظ برقم الطلب، وسيتواصل معك الفريق عند الحاجة.</p><div class="reference-box"><span data-i18n="referenceLabel">رقم الطلب</span><strong id="reference-number" dir="ltr"></strong></div><a class="button button-secondary" href="/" data-i18n="backHome">العودة للرئيسية</a></section>
+      <section id="success-panel" class="success-panel" hidden aria-labelledby="success-title"><span class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span class="eyebrow" data-i18n="successEyebrow">وصل طلبك</span><h2 id="success-title" data-i18n="successTitle">شكرًا لمشاركتنا أعمالك</h2><p data-i18n="successText">استلمنا طلبك للمراجعة. احتفظ برقم الطلب، وسيتواصل معك الفريق عند الحاجة.</p><div class="reference-box"><span data-i18n="referenceLabel">رقم الطلب</span><strong id="reference-number" dir="ltr"></strong></div><a class="button button-secondary" href="../" data-i18n="backHome">العودة للرئيسية</a></section>
       </div>
       </div>
     </main>

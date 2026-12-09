@@ -2,7 +2,7 @@ const mount = document.querySelector('[data-preview-qr]');
 
 if (mount && typeof window.qrcode === 'function') {
   try {
-    const url = new URL('/profile/?id=AM-ARTIST-2026-0001', location.origin).href;
+    const url = new URL(`${window.__SITE_BASE__}profile/?id=AM-ARTIST-2026-0001`, location.origin).href;
     const qr = window.qrcode(0, 'M');
     qr.addData(url);
     qr.make();

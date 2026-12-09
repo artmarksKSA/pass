@@ -1,4 +1,4 @@
-import { pickText } from '/assets/js/i18n.js';
+import { pickText } from '../assets/js/i18n.js';
 
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
@@ -115,8 +115,7 @@ function escapeHtml(value) {
 
 function mediaUrl(value) {
   if (typeof value !== 'string') return '';
-  if (value.startsWith('/assets/demo/')) return value;
-  if (value.startsWith('/api/public/media/')) return value;
+  if (value.startsWith('data:') || value.includes('/assets/demo/') || value.startsWith('/api/public/media/')) return value;
   return '';
 }
 
@@ -214,7 +213,7 @@ function renderProfile(artist) {
   const portraitUrl = mediaUrl(artist.imageUrl);
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
-    : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="/assets/brand/basamat-mark.png" alt="" /></div>`;
+    : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="../assets/brand/basamat-mark.png" alt="" /></div>`;
   document.title = `${displayName} | ${t('profileTitle')}`;
   const entrance = hasRendered ? '' : ' data-enter';
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';

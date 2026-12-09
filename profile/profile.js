@@ -53,6 +53,9 @@ const strings = {
     copyFail: 'تعذر مشاركة الرابط؛ انسخه من شريط العنوان.',
     errorKicker: 'تعذر فتح الملف',
     coverIssue: 'بطاقة فنان',
+    aboutKicker: 'عن الفنان',
+    thanks: 'شكرًا.',
+    thanksNote: 'على وقتكم واهتمامكم.',
     errorHeading: 'هذا الرابط غير متاح',
     notFound: 'لا يوجد ملف منشور بهذا الرقم.',
     errorFallback: 'تعذر الاتصال بالخادم.'
@@ -96,6 +99,9 @@ const strings = {
     copyFail: 'Could not share the link; copy it from the address bar.',
     errorKicker: 'Profile unavailable',
     coverIssue: 'Artist card',
+    aboutKicker: 'About the artist',
+    thanks: 'Thank you.',
+    thanksNote: 'For your time and interest.',
     errorHeading: 'This link is not available',
     notFound: 'No published profile with this number.',
     errorFallback: 'Could not reach the server.'
@@ -195,7 +201,7 @@ function renderWork(work, index) {
   const media = imageUrl
     ? `<figure class="work-media"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></figure>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
-  const number = String(index + 1).padStart(2, '0');
+  const number = `${String(index + 1).padStart(2, '0')}.`;
   return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${description ? `<p class="work-description">${escapeHtml(description)}</p>` : ''}</div></article>`;
 }
 
@@ -254,20 +260,21 @@ function renderProfile(artist) {
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
   mount.innerHTML = `
     <div class="profile-layout">
-      <header class="profile-masthead">
-        <span class="masthead-brand"><img src="../assets/brand/basamat-mark.png" alt="" />بصمات فن</span>
-        <span class="masthead-issue">${escapeHtml(t('coverIssue'))} · <span data-cover-year>2026</span></span>
-      </header>
+      <div class="profile-slate">
+        <span>${escapeHtml(t('coverIssue'))}</span>
+        <span data-cover-year>2026</span>
+      </div>
       <section class="artist-hero" aria-labelledby="artist-name">
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
-          <span class="active-mark">${escapeHtml(t('activeCard'))}</span>
+          <span class="about-kicker">${escapeHtml(t('aboutKicker'))}</span>
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio">${escapeHtml(bio)}</p>` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
           <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
+        <span class="hero-ribbon" aria-hidden="true">PORTFOLIO</span>
       </section>
       <div class="profile-content-column">
         <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>
@@ -276,6 +283,7 @@ function renderProfile(artist) {
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('socialsKicker'))}</span><h2 id="socials-heading">${escapeHtml(t('socialLinksLabel'))}</h2></div></div>${renderSocials(artist.socials)}</section>` : ''}
+        <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>`;
   mount.hidden = false;

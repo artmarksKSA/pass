@@ -40,7 +40,7 @@
 .application-list-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; }
 .application-list-top strong { font-size: 16px; }
 .application-list-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 13px; }
-.status-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 27px; padding: 3px 10px; border-radius: 999px; color: #586861; background: #E9E3D6; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.status-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 27px; padding: 3px 10px; border-radius: 999px; color: #3F4A44; background: #E9E3D6; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .status-pill.pending { color: #775620; background: #F1E3C4; }
 .status-pill.in_review { color: #205B76; background: #DDE9ED; }
 .status-pill.needs_info { color: #7A4A20; background: #F3DFCB; }

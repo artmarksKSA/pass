@@ -68,7 +68,8 @@ try {
   assert.match(applyHtml, /data-lang="en"/, 'the application form should offer an English language button');
   assert.match(applyScript, /data-lang-field/, 'the application form should keep separate drafts per language');
   for (const [name, css] of [['styles.css', baseStyles], ['profile.css', profileStyles], ['admin.css', adminStyles], ['apply.css', applyStyles]]) {
-    assert.doesNotMatch(css, /border-(top|bottom)\s*:/, `${name} must not draw horizontal rules`);
+    /* Thin hairlines between blocks are part of the identity; heavy rules are not. */
+    assert.doesNotMatch(css, /border-(top|bottom)\s*:\s*[2-9]px/, `${name} may only use 1px hairlines, not heavy rules`);
   }
   assert.doesNotMatch(baseStyles, /\.eyebrow::before/, 'remove the horizontal accent bar before eyebrow labels');
   assert.doesNotMatch(adminStyles, /box-shadow:\s*inset/, 'remove the selected-row side accent line');

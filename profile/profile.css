@@ -25,8 +25,7 @@
   padding: clamp(22px, 3.4vw, 48px);
 }
 .profile-brandline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block-end: 16px; }
-.active-mark { display: inline-flex; align-items: center; gap: 8px; color: #D8B77A; font-size: 12px; font-weight: 700; }
-.active-mark::before { width: 6px; height: 6px; border-radius: 50%; background: #D8B77A; content: ""; }
+.active-mark { display: inline-flex; align-items: center; color: #D8B77A; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; }
 .profile-name {
   margin: 0;
   color: #F6F1E7;
@@ -50,7 +49,6 @@
   font-size: 12.5px;
   font-weight: 700;
 }
-.profile-location svg { width: 15px; height: 15px; flex: none; color: #D8B77A; }
 .profile-card-number { display: inline-flex; align-items: center; gap: 12px; margin-block-start: 10px; padding: 6px 12px; border-radius: var(--r-sm); background: rgba(242, 237, 226, .07); }
 .profile-card-number span { color: rgba(242, 237, 226, .5); font-size: 10.5px; font-weight: 700; }
 .profile-card-number strong { color: #F2EDE2; font-size: 12.5px; letter-spacing: .06em; }
@@ -77,6 +75,8 @@
 /* Sections */
 .profile-content-column { display: grid; gap: 4px; min-width: 0; }
 .profile-section { min-width: 0; padding: clamp(26px, 3.4vw, 46px) 0; }
+.profile-content-column > .profile-section + .profile-lower-grid,
+.profile-content-column > .profile-section + .profile-section { border-top: 1px solid var(--line); }
 .profile-section-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 8px 18px; margin-block-end: 26px; }
 .section-kicker { display: inline-block; color: var(--petrol); font-size: 11.5px; font-weight: 700; }
 .profile-section-heading h2 { margin: 4px 0 0; color: var(--ink); font-family: var(--font-display); font-size: clamp(26px, 3.2vw, 42px); font-weight: 800; line-height: 1.25; }
@@ -100,23 +100,20 @@
 .public-work-copy .work-description { margin-block-start: 6px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.85; }
 
 /* Certificates and privacy */
-.profile-lower-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: start; gap: 12px; }
-.profile-lower-grid .profile-section { padding: clamp(22px, 3vw, 38px); border-radius: var(--r-lg); background: var(--surface-soft); }
+.profile-lower-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+.profile-lower-grid .profile-section { padding: 0; background: transparent; }
 .certificate-list { display: grid; gap: 2px; }
-.certificate-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; padding: 12px 0; }
-.certificate-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-sm); color: var(--petrol); background: var(--paper-deep); }
-.certificate-icon svg { width: 19px; height: 19px; }
+.certificate-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; min-width: 0; padding: 14px 0; }
+.certificate-item + .certificate-item { border-top: 1px solid var(--line); }
 .certificate-copy { min-width: 0; flex: 1; }
 .certificate-copy strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 17px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
 .certificate-copy span { display: block; color: var(--muted); font-size: 12px; }
 .certificate-link { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 44px; padding-inline: 4px; color: var(--petrol); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .certificate-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .empty-message { grid-column: 1 / -1; display: grid; min-height: 120px; place-items: center; margin: 0; padding: 22px; border-radius: var(--r-md); color: var(--muted); background: var(--surface-soft); font-size: 13.5px; text-align: center; }
-.profile-source-note { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 10px 6px; color: var(--muted); }
-.privacy-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-sm); color: var(--petrol); background: var(--paper-deep); }
-.privacy-icon svg { width: 19px; height: 19px; }
-.profile-source-note strong { display: block; margin-block-end: 4px; color: var(--ink); font-family: var(--font-display); font-size: 17px; font-weight: 800; }
-.profile-source-note p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.85; }
+.profile-source-note { min-width: 0; padding: 18px 0 0; border-top: 1px solid var(--line); color: var(--muted); text-align: start; }
+.profile-source-note strong { display: block; margin-block-end: 6px; color: var(--petrol); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; }
+.profile-source-note p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.9; }
 
 /* Social links at the end of the page */
 .profile-socials { padding-block-start: clamp(14px, 2.4vw, 30px); }
@@ -184,10 +181,10 @@
   .public-work:nth-child(n) { grid-column: auto; }
   .public-work img, .public-file-placeholder { height: auto; aspect-ratio: 4 / 3; }
   .public-work-copy h3 { font-size: 18px; }
-  .certificate-item { grid-template-columns: 40px minmax(0, 1fr); align-items: start; }
+  .certificate-item { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .certificate-link { grid-column: 2; justify-self: start; min-height: 40px; }
   .profile-lower-grid .profile-section { padding: 20px 14px; }
-  .profile-source-note { padding: 14px 4px; }
+  .profile-source-note { padding-top: 16px; }
   .profile-footer { grid-template-columns: auto auto; row-gap: 10px; padding: 16px 0 22px; }
   .profile-footer-year { grid-column: 1 / -1; justify-self: start; }
 }

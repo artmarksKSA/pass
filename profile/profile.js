@@ -196,7 +196,7 @@ function renderCertificate(certificate) {
     : '';
   const title = pickText(certificate.title, currentLang) || t('defaultWorkTitle');
   const issuer = pickText(certificate.issuer, currentLang) || t('unknownIssuer');
-  return `<article class="certificate-item"><span class="certificate-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 13h7M8.5 16.5h5"/></svg></span><div class="certificate-copy"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(issuer)} · ${escapeHtml(certificate.year || '')}</span></div>${fileLink}</article>`;
+  return `<article class="certificate-item"><div class="certificate-copy"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(issuer)} · ${escapeHtml(certificate.year || '')}</span></div>${fileLink}</article>`;
 }
 
 const socialIcons = {
@@ -250,7 +250,7 @@ function renderProfile(artist) {
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio">${escapeHtml(bio)}</p>` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
-          <span class="profile-location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg><span>${escapeHtml(city)}</span></span>
+          <span class="profile-location"><span>${escapeHtml(city)}</span></span>
           <div class="profile-card-number"><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
@@ -259,7 +259,7 @@ function renderProfile(artist) {
         <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map(renderWork).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>
         <div class="profile-lower-grid">
           <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-list">${certificates.length ? certificates.map(renderCertificate).join('') : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div></section>
-          <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><span class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 6v5c0 4.8-3 8-7 10-4-2-7-5.2-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
+          <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('socialsKicker'))}</span><h2 id="socials-heading">${escapeHtml(t('socialLinksLabel'))}</h2></div></div>${renderSocials(artist.socials)}</section>` : ''}
       </div>

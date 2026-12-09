@@ -305,7 +305,6 @@ function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
   wrapper.className = 'upload-field';
   wrapper.innerHTML = `
     <label class="upload-box" for="${id}">
-      <span class="upload-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
       <span class="upload-copy"><strong data-i18n="${titleKey}">${escapeHtml(t(titleKey))}</strong><small data-i18n="${hintKey}">${escapeHtml(t(hintKey))}</small></span>
       <span class="upload-action" aria-hidden="true" data-i18n="chooseFile">${escapeHtml(t('chooseFile'))}</span>
       <input class="upload-input" id="${id}" type="file" accept="${accept}" ${kind === 'work' ? 'required' : ''} aria-label="${escapeHtml(t(titleKey))}" data-i18n-aria-label="${titleKey}" />

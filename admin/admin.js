@@ -137,7 +137,7 @@ function renderIssuedCard(artist) {
 
 function renderDetail(app) {
   if (!app) {
-    detailMount.innerHTML = '<div class="detail-empty"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></span><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div>';
+    detailMount.innerHTML = '<div class="detail-empty"><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div>';
     return;
   }
   const artist = app.artistId ? state.artists.find((entry) => entry.id === app.artistId) : null;

@@ -3,7 +3,7 @@
 .admin-header .header-actions { gap: 10px; }
 .dashboard-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; margin-block-end: 24px; }
 .dashboard-intro h1 { margin-block-end: 10px; font-size: clamp(44px, 6vw, 66px); }
-.dashboard-intro p { max-width: 660px; margin: 0; color: var(--muted); font-size: 18px; }
+.dashboard-intro p { max-width: 660px; margin: 0; color: var(--ink-soft); font-size: 18px; }
 .dashboard-intro > .button { flex: none; }
 .mock-banner { display: flex; align-items: flex-start; gap: 12px; margin-block-end: 20px; padding: 14px 17px; border: 1px solid #E6DCC7; border-radius: 13px; color: #554B3B; background: #F7F2E8; font-size: 14px; line-height: 1.8; }
 .mock-banner > span { display: grid; place-items: center; width: 23px; height: 23px; flex: none; border-radius: 50%; color: #6B5736; background: #EADFCA; font-weight: 700; }

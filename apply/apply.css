@@ -1,7 +1,7 @@
 .apply-main { width: min(1020px, calc(100% - 64px)); margin: 0 auto; padding-block: 56px 35px; }
 .apply-intro { max-width: 770px; margin-block-end: 26px; }
 .apply-intro h1 { margin-block-end: 13px; }
-.apply-intro > p { max-width: 700px; margin: 0; color: var(--muted); font-size: 19px; line-height: 1.9; }
+.apply-intro > p { max-width: 700px; margin: 0; color: var(--ink-soft); font-size: 19px; line-height: 1.9; }
 .step-list { display: flex; flex-wrap: wrap; gap: 10px; margin: 25px 0 0; padding: 0; list-style: none; }
 .step-list li { display: inline-flex; align-items: center; gap: 9px; min-height: 43px; padding: 5px 13px 5px 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); background: var(--surface); font-size: 14px; }
 .step-list li span { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; color: var(--teal-dark); background: var(--sage-pale); font-weight: 700; }
@@ -14,7 +14,7 @@
 .section-heading { display: flex; align-items: flex-start; gap: 14px; margin-block-end: 24px; }
 .section-index { display: grid; place-items: center; width: 45px; height: 45px; flex: none; border-radius: 13px; color: #fff; background: var(--teal); font-size: 18px; font-weight: 700; }
 .section-heading h2 { margin: 0; color: var(--ink); font-size: 26px; line-height: 1.4; }
-.section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.section-heading p { margin: 4px 0 0; color: var(--ink-soft); font-size: 15px; }
 .section-heading-with-action { align-items: center; }
 .section-heading-with-action > div { flex: 1; }
 .section-heading-with-action > .button { min-height: 45px; flex: none; padding-inline: 13px; font-size: 14px; }
@@ -43,7 +43,7 @@
 .repeat-card .field-grid { gap: 14px; }
 .upload-box { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 14px; min-height: 94px; padding: 14px 17px; border: 2px dashed #ABC2B7; border-radius: 14px; background: #F8FBF9; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
 .upload-box:hover, .upload-box.is-dragging { border-color: var(--teal); background: #EEF6F1; }
-.upload-box:focus-within { outline: 3px solid rgba(23,107,99,.18); outline-offset: 2px; }
+.upload-box:focus-within { outline: 3px solid #176B63; outline-offset: 2px; }
 .upload-symbol { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; color: var(--teal-dark); background: var(--sage-pale); font-size: 22px; font-weight: 700; }
 .upload-copy { display: grid; gap: 3px; min-width: 0; }
 .upload-copy strong { font-size: 16px; line-height: 1.5; }

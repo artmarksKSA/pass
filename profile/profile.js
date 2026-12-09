@@ -8,6 +8,7 @@ const languageButtons = [...document.querySelectorAll('[data-profile-lang]')];
 let toastTimer = 0;
 let artistCache = null;
 let errorCache = null;
+let hasRendered = false;
 let currentLang = readInitialLanguage();
 
 const strings = {
@@ -175,7 +176,7 @@ function renderWork(work) {
   const medium = pickText(work.medium, currentLang) || t('defaultMedium');
   const description = pickText(work.description, currentLang);
   const media = imageUrl
-    ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" />`
+    ? `<span class="work-media"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></span>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   return `<article class="public-work">${media}<div class="public-work-copy"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(medium)} · ${escapeHtml(work.year || '')}</p>${description ? `<p class="work-description">${escapeHtml(description)}</p>` : ''}</div></article>`;
 }
@@ -210,11 +211,13 @@ function renderProfile(artist) {
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
     : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="/assets/brand/basamat-mark.png" alt="" /></div>`;
   document.title = `${displayName} | ${t('brandName')}`;
+  const entrance = hasRendered ? '' : ' data-enter';
+  const mediaEntrance = hasRendered ? '' : ' data-enter-media';
   mount.innerHTML = `
     <div class="profile-layout">
       <section class="artist-hero" aria-labelledby="artist-name">
-        <figure class="artist-portrait">${portrait}</figure>
-        <div class="artist-hero-copy">
+        <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
+        <div class="artist-hero-copy"${entrance}>
           <div class="profile-brandline"><span class="active-mark">${escapeHtml(t('activeCard'))}</span></div>
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio">${escapeHtml(bio)}</p>` : ''}
@@ -235,6 +238,7 @@ function renderProfile(artist) {
     </div>`;
   mount.hidden = false;
   state.hidden = true;
+  hasRendered = true;
 }
 
 function showError(message) {

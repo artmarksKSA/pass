@@ -49,6 +49,7 @@ const strings = {
     copySuccess: 'نُسخ رابط الملف.',
     copyFail: 'تعذر مشاركة الرابط؛ انسخه من شريط العنوان.',
     errorKicker: 'تعذر فتح الملف',
+    coverIssue: 'بطاقة فنان',
     errorHeading: 'هذا الرابط غير متاح',
     notFound: 'لا يوجد ملف منشور بهذا الرقم.',
     errorFallback: 'تعذر الاتصال بالخادم.'
@@ -88,6 +89,7 @@ const strings = {
     copySuccess: 'Profile link copied.',
     copyFail: 'Could not share the link; copy it from the address bar.',
     errorKicker: 'Profile unavailable',
+    coverIssue: 'Artist card',
     errorHeading: 'This link is not available',
     notFound: 'No published profile with this number.',
     errorFallback: 'Could not reach the server.'
@@ -144,6 +146,7 @@ function applyStaticTranslations() {
 function updateLanguageButtons() {
   const footerYear = document.querySelector('[data-footer-year]');
 if (footerYear) footerYear.textContent = String(new Date().getFullYear());
+document.querySelectorAll('[data-cover-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });
 
 languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.profileLang === currentLang));
@@ -244,6 +247,10 @@ function renderProfile(artist) {
   mount.innerHTML = `
     <div class="profile-layout">
       <section class="artist-hero" aria-labelledby="artist-name">
+        <div class="profile-cover-head">
+          <span class="cover-brand"><img src="../assets/brand/basamat-mark.png" alt="" />بصمات فن</span>
+          <span class="cover-issue">${escapeHtml(t('coverIssue'))} · <span data-cover-year>2026</span></span>
+        </div>
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
           <div class="profile-brandline"><span class="active-mark">${escapeHtml(t('activeCard'))}</span></div>

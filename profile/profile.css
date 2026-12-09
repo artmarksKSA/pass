@@ -8,14 +8,21 @@
 
 /* Hero: the artist's face or logo first, then the introduction. */
 .artist-hero {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
   gap: clamp(20px, 3.4vw, 48px);
-  padding: clamp(14px, 1.6vw, 22px);
+  padding: clamp(16px, 1.8vw, 26px);
   border-radius: var(--r-lg);
   color: #F2EDE2;
   background: linear-gradient(150deg, #12524B, #08302C 62%);
 }
+/* Printed-cover frame: one hairline inset from the edge. */
+.artist-hero::before { position: absolute; inset: clamp(10px, 1.2vw, 16px); border: 1px solid rgba(242, 237, 226, .14); border-radius: var(--r-md); content: ""; pointer-events: none; }
+.profile-cover-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 2px 14px; border-bottom: 1px solid rgba(242, 237, 226, .16); color: rgba(242, 237, 226, .55); font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.cover-brand { display: inline-flex; align-items: center; gap: 8px; color: rgba(242, 237, 226, .78); }
+.cover-brand img { width: 15px; height: 19px; object-fit: contain; filter: brightness(0) invert(1); opacity: .8; }
+.cover-issue { font-variant-numeric: tabular-nums; }
 .artist-hero-copy {
   display: flex;
   min-width: 0;
@@ -30,9 +37,9 @@
   margin: 0;
   color: #F6F1E7;
   font-family: var(--font-display);
-  font-size: clamp(38px, 5.2vw, 72px);
+  font-size: clamp(40px, 5.4vw, 80px);
   font-weight: 800;
-  line-height: 1.14;
+  line-height: 1.12;
   overflow-wrap: anywhere;
 }
 .profile-bio { max-width: 62ch; margin: 18px 0 0; color: rgba(242, 237, 226, .78); font-size: 16px; line-height: 1.95; white-space: pre-wrap; }
@@ -47,6 +54,7 @@
   width: 100%;
   aspect-ratio: 4 / 5;
   overflow: hidden;
+  border: 1px solid rgba(242, 237, 226, .18);
   border-radius: var(--r-md);
   background: #0A3A34;
 }
@@ -74,16 +82,16 @@
 /* Works */
 .public-work-list { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); counter-reset: work; }
 .public-work { display: flex; min-width: 0; flex-direction: column; gap: 16px; counter-increment: work; }
-.public-work:nth-child(4n + 1) { grid-column: span 6; }
-.public-work:nth-child(4n + 2) { grid-column: span 6; }
-.public-work:nth-child(4n + 3) { grid-column: span 6; }
-.public-work:nth-child(4n + 4) { grid-column: span 6; }
+.public-work:nth-child(4n + 1) { grid-column: span 7; }
+.public-work:nth-child(4n + 2) { grid-column: span 5; }
+.public-work:nth-child(4n + 3) { grid-column: span 5; }
+.public-work:nth-child(4n + 4) { grid-column: span 7; }
 .public-work img, .public-file-placeholder { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--r-md); color: var(--petrol); background: var(--surface-soft); object-fit: cover; font-size: 14px; font-weight: 700; }
 .work-media { display: block; overflow: hidden; border-radius: var(--r-md); }
 .work-media img { display: block; transition: transform .7s cubic-bezier(.22, 1, .36, 1); }
 .public-work:hover .work-media img { transform: scale(1.02); }
-.public-work-copy { min-width: 0; padding: 0 2px; }
-.public-work-copy::before { display: block; margin-block-end: 6px; color: var(--petrol); font-size: 15px; font-weight: 800; line-height: 1; content: counter(work, decimal-leading-zero); }
+.public-work-copy { min-width: 0; padding: 14px 2px 0; border-top: 1px solid var(--line); }
+.public-work-copy::before { display: block; margin-block-end: 8px; color: var(--petrol); font-size: 11px; font-weight: 800; letter-spacing: .12em; line-height: 1; content: counter(work, decimal-leading-zero); }
 .public-work-copy h3 { margin: 0 0 4px; color: var(--ink); font-family: var(--font-display); font-size: 20px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
 .public-work-copy p { margin: 0; color: var(--muted); font-size: 12.5px; }
 .public-work-copy .work-description { margin-block-start: 6px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.85; }
@@ -127,7 +135,7 @@
 .social-icon svg { width: 100%; height: 100%; }
 
 /* Footer: barcode, brand, year */
-.profile-footer { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: clamp(12px, 2.4vw, 26px); width: min(1240px, calc(100% - 64px)); margin: 4px auto 0; padding: 20px 0 30px; color: var(--muted); font-size: 12.5px; }
+.profile-footer { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: clamp(12px, 2.4vw, 26px); width: min(1240px, calc(100% - 64px)); margin: 4px auto 0; padding: 20px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
 .profile-footer-mark { display: grid; gap: 3px; justify-items: start; }
 .profile-footer-barcode { display: block; width: 132px; height: 42px; color: var(--ink); }
 .profile-footer-card { color: var(--ink-soft); font-size: 9.5px; font-weight: 700; letter-spacing: .08em; direction: ltr; }

@@ -5,7 +5,7 @@ node_modules/
 .env.*
 /var/
 
-# Design skill tooling (installed locally, not part of the app)
+# Design skill tooling (restore with: npm run skills:install)
 .claude/
+.agents/
 .taste-skill/
-skills-lock.json

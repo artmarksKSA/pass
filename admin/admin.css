@@ -156,8 +156,4 @@
   .artist-card-actions .button { font-size: 11px; }
   .issued-card-id { grid-template-columns: auto 1fr; }
   .site-footer { margin-block-start: 28px; }
-  .site-footer.site-colophon { grid-template-columns: minmax(0, 1fr) auto; row-gap: 14px; }
-  .site-colophon .footer-brand { grid-row: 1; grid-column: 2; justify-self: end; }
-  .site-colophon .footer-brand img { width: 84px; }
-  .site-colophon .footer-end { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; align-items: flex-start; }
 }

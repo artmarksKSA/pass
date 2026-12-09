@@ -135,8 +135,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .home-hero-copy { display: grid; gap: 0; }
 .home-hero-copy h1 em { display: inline-block; }
 .home-hero-copy .eyebrow { margin-block-end: 22px; }
-.home-hero h1 { font-size: clamp(36px, 4.9vw, 74px); font-weight: 800; line-height: 1.22; letter-spacing: 0; }
-.home-hero h1 em { font-style: normal; color: var(--petrol); }
+.home-hero h1 { font-size: clamp(40px, 6.2vw, 96px); font-weight: 800; line-height: 1.16; letter-spacing: 0; }
+.home-hero h1 em { display: inline-block; font-style: normal; color: var(--petrol); font-size: .58em; line-height: 1.25; }
 .home-hero-copy > p { max-width: 34ch; margin-block-start: 26px; color: var(--ink-soft); font-size: 17px; line-height: 1.95; }
 .home-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 34px; }
 .home-hero-actions .button { min-height: 52px; padding-inline: 30px; }

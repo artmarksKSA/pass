@@ -12,6 +12,10 @@ let artistCache = null;
 let errorCache = null;
 let hasRendered = false;
 let currentLang = readInitialLanguage();
+const WORKS_PREVIEW = 6;
+const CERTIFICATES_PREVIEW = 6;
+const expanded = { works: false, certificates: false, bio: false };
+const expandedDescriptions = new Set();
 
 const strings = {
   ar: {
@@ -37,6 +41,10 @@ const strings = {
     privacyTitle: 'اعتماد وخصوصية',
     privacyText: 'هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة. لا يعرض الملف بيانات الاتصال الخاصة بالفنان.',
     share: 'مشاركة مساحة الفنان',
+    readMore: 'اقرأ المزيد',
+    readLess: 'أقل',
+    showMoreWorks: (count) => `عرض باقي الأعمال (${count})`,
+    showMoreCertificates: (count) => `عرض باقي الشهادات (${count})`,
     portraitAlt: 'صورة الفنان أو شعاره',
     workAlt: (title) => `صورة العمل ${title}`,
     defaultWorkTitle: 'عمل فني',
@@ -222,7 +230,12 @@ function renderWork(work, index) {
     ? `<figure class="work-media"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></figure>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   const number = `${String(index + 1).padStart(2, '0')}.`;
-  return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${description ? `<p class="work-description">${escapeHtml(description)}</p>` : ''}</div></article>`;
+  const descriptionIsLong = description.length > 160;
+  const descriptionIsOpen = expandedDescriptions.has(index);
+  const descriptionBody = description
+    ? `<p class="work-description${descriptionIsLong && !descriptionIsOpen ? ' is-clamped' : ''}">${escapeHtml(description)}</p>${descriptionIsLong ? `<button class="read-more" type="button" data-expand-description="${index}">${escapeHtml(descriptionIsOpen ? t('readLess') : t('readMore'))}</button>` : ''}`
+    : '';
+  return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
 }
 
 function renderCertificate(certificate) {
@@ -273,6 +286,8 @@ function renderProfile(artist) {
   const specialty = pickText(artist.specialty, lang) || t('defaultSpecialty');
   const city = pickText(artist.city, lang) || t('unknownLocation');
   const bio = pickText(artist.bio, lang);
+  const worksShown = expanded.works ? works : works.slice(0, WORKS_PREVIEW);
+  const certificatesShown = expanded.certificates ? certificates : certificates.slice(0, CERTIFICATES_PREVIEW);
   const portraitUrl = mediaUrl(artist.imageUrl);
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
@@ -290,16 +305,16 @@ function renderProfile(artist) {
         <div class="artist-hero-copy"${entrance}>
           <span class="about-kicker">${escapeHtml(t('aboutKicker'))}</span>
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
-          ${bio ? `<p class="profile-bio">${escapeHtml(bio)}</p>` : ''}
+          ${bio ? `<p class="profile-bio${bio.length > 260 && !expanded.bio ? ' is-clamped' : ''}">${escapeHtml(bio)}</p>${bio.length > 260 ? `<button class="read-more" type="button" data-expand="bio">${escapeHtml(expanded.bio ? t('readLess') : t('readMore'))}</button>` : ''}` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
           <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
       </section>
       <div class="profile-content-column">
-        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>
+        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${works.length > worksShown.length ? `<button class="load-more" type="button" data-expand="works">${escapeHtml(t('showMoreWorks', works.length - worksShown.length))}</button>` : ''}</section>
         <div class="profile-lower-grid">
-          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificates.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div></section>
+          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${certificates.length > certificatesShown.length ? `<button class="load-more" type="button" data-expand="certificates">${escapeHtml(t('showMoreCertificates', certificates.length - certificatesShown.length))}</button>` : ''}</section>
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('socialsKicker'))}</span><h2 id="socials-heading">${escapeHtml(t('socialLinksLabel'))}</h2></div></div>${renderSocials(artist.socials)}</section>` : ''}
@@ -320,6 +335,22 @@ function showError(message) {
   mount.hidden = false;
   mount.innerHTML = `<section class="profile-error"><span class="section-kicker">${escapeHtml(t('errorKicker'))}</span><h1>${escapeHtml(t('errorHeading'))}</h1><p>${escapeHtml(message)}</p></section>`;
 }
+
+document.addEventListener('click', (event) => {
+  const expand = event.target.closest('[data-expand]');
+  if (expand) {
+    expanded[expand.dataset.expand] = !expanded[expand.dataset.expand];
+    if (artistCache) renderProfile(artistCache);
+    return;
+  }
+  const description = event.target.closest('[data-expand-description]');
+  if (description) {
+    const index = Number(description.dataset.expandDescription);
+    if (expandedDescriptions.has(index)) expandedDescriptions.delete(index);
+    else expandedDescriptions.add(index);
+    if (artistCache) renderProfile(artistCache);
+  }
+});
 
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-share-profile]');

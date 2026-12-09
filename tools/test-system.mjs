@@ -92,7 +92,8 @@ try {
   assert.equal(pickText(publicData.artist.works[0].title, 'en'), 'Layers of Light');
   assert.equal('contact' in publicData.artist, false, 'private contact data must not reach the public profile');
   assert.equal('email' in publicData.artist, false);
-  assert.equal(publicData.artist.works.length, 2);
+  assert.equal(publicData.artist.works.length, 7);
+  assert.equal(publicData.artist.certificates.length, 7);
   assert.match(publicData.artist.imageUrl, /^\/assets\/demo\/artist-portrait\.svg$/, 'the public profile should expose the artist photo or logo');
   assert.equal((await fetch(`${base}/api/public-profile?id=unknown`)).status, 404);
 

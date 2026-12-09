@@ -57,6 +57,8 @@ npm run dev
 
 ```bash
 npm run skills:install
+# أو مباشرة:
+npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"
 ```
 
 قبل أي تعديل بصري، راجع `SKILL.md` داخل المهارة والمراجع التي يحددها، ثم شغّل فاحصها على الصفحة:

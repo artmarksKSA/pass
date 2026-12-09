@@ -1,5 +1,6 @@
 import { pickText } from '../assets/js/i18n.js';
 import { mountBarcode } from '../assets/js/barcode.js';
+import { demoProfile } from '../assets/js/demo-profile.js';
 
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
@@ -309,8 +310,21 @@ async function loadProfile() {
     artistCache = result.artist;
     renderProfile(artistCache);
   } catch (error) {
+    /* Static fallback: the scanned page must still open when the mock API is
+       unreachable (a static host, or a preview proxy that drops the query string). */
+    const fallback = loadDemoProfile(requestedId);
+    if (fallback) {
+      artistCache = fallback;
+      renderProfile(artistCache);
+      return;
+    }
     showError(error instanceof Error ? error.message : t('errorFallback'));
   }
+}
+
+function loadDemoProfile(id) {
+  if (!id) return demoProfile;
+  return id === demoProfile.id || id === demoProfile.cardNumber ? demoProfile : null;
 }
 
 setLanguage(currentLang);

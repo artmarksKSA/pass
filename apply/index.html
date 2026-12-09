@@ -13,8 +13,8 @@
     <script type="module" src="/apply/apply.js"></script>
   </head>
   <body>
-    <a class="skip-link" href="#application-form" data-i18n="skip">انتقل إلى النموذج</a>
     <header class="site-header apply-header">
+      <a class="skip-link" href="#application-form" data-i18n="skip">انتقل إلى النموذج</a>
       <a class="brand" href="/" aria-label="بصمات فن — الرئيسية">
         <img src="/assets/brand/basamat-mark.png" alt="" />
         <span><strong>بصمات فن</strong><small data-i18n="brandTag">تقديم الفنان</small></span>
@@ -28,6 +28,8 @@
       </div>
     </header>
     <main class="apply-main">
+      <div class="apply-layout">
+      <div class="apply-aside">
       <section class="apply-intro" data-enter>
         <span class="eyebrow" data-i18n="eyebrow">خطوة واحدة لبداية ملفك الفني</span>
         <h1 data-i18n="title">قدّم أعمالك<br /><em>ببساطة ووضوح</em></h1>
@@ -36,7 +38,9 @@
           <li><span data-i18n="num1">١</span><strong data-i18n="step1">بياناتك</strong></li><li><span data-i18n="num2">٢</span><strong data-i18n="step2">أعمالك</strong></li><li><span data-i18n="num3">٣</span><strong data-i18n="step3">شهاداتك</strong></li>
         </ol>
       </section>
-      <aside class="privacy-callout"><span aria-hidden="true">✓</span><p><strong data-i18n="privacyStrong">بيانات التواصل خاصة بالإدارة.</strong> <span data-i18n="privacyText">صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.</span></p></aside>
+      <aside class="privacy-callout"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><p><strong data-i18n="privacyStrong">بيانات التواصل خاصة بالإدارة.</strong> <span data-i18n="privacyText">صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.</span></p></aside>
+      </div>
+      <div class="apply-form-column">
       <form id="application-form" class="application-form" novalidate>
         <section class="form-section" aria-labelledby="artist-details-title">
           <div class="section-heading"><span class="section-index" data-i18n="num1">١</span><div><h2 id="artist-details-title" data-i18n="artistDetailsTitle">بيانات الفنان</h2><p data-i18n="artistDetailsHint">هذه المعلومات تكوّن مقدمة ملفك العام.</p></div></div>
@@ -70,7 +74,9 @@
         <label class="consent-check"><input type="checkbox" name="consent" required /><span data-i18n="consent">أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.</span></label>
         <div class="form-submit-row"><button id="submit-button" class="button button-primary" type="submit"><span data-i18n="submit">إرسال الطلب</span> <span aria-hidden="true" data-i18n="submitArrow">←</span></button><p id="form-status" class="form-status" role="status" aria-live="polite" tabindex="-1"></p></div>
       </form>
-      <section id="success-panel" class="success-panel" hidden aria-labelledby="success-title"><span class="success-mark" aria-hidden="true">✓</span><span class="eyebrow" data-i18n="successEyebrow">وصل طلبك</span><h2 id="success-title" data-i18n="successTitle">شكرًا لمشاركتنا أعمالك</h2><p data-i18n="successText">استلمنا طلبك للمراجعة. احتفظ برقم الطلب، وسيتواصل معك الفريق عند الحاجة.</p><div class="reference-box"><span data-i18n="referenceLabel">رقم الطلب</span><strong id="reference-number" dir="ltr"></strong></div><a class="button button-secondary" href="/" data-i18n="backHome">العودة للرئيسية</a></section>
+      <section id="success-panel" class="success-panel" hidden aria-labelledby="success-title"><span class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span class="eyebrow" data-i18n="successEyebrow">وصل طلبك</span><h2 id="success-title" data-i18n="successTitle">شكرًا لمشاركتنا أعمالك</h2><p data-i18n="successText">استلمنا طلبك للمراجعة. احتفظ برقم الطلب، وسيتواصل معك الفريق عند الحاجة.</p><div class="reference-box"><span data-i18n="referenceLabel">رقم الطلب</span><strong id="reference-number" dir="ltr"></strong></div><a class="button button-secondary" href="/" data-i18n="backHome">العودة للرئيسية</a></section>
+      </div>
+      </div>
     </main>
     <footer class="site-footer"><span>بصمات فن</span><span data-i18n="footerNote">نسخة تجريبية — لا تستخدم لإرسال بيانات حقيقية.</span></footer>
   </body>

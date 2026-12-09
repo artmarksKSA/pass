@@ -14,16 +14,17 @@
   </head>
   <body>
     <header class="site-header">
+      <a class="skip-link" href="#main-content">تجاوز إلى المحتوى</a>
       <a class="brand" href="/" aria-label="بصمات فن — الرئيسية">
         <img src="/assets/brand/basamat-mark.png" alt="" />
         <span><strong>بصمات فن</strong><small>ملفات الفنانين والبطاقات</small></span>
       </a>
       <span class="mode-badge"><i aria-hidden="true"></i> نموذج أولي ببيانات تجريبية</span>
     </header>
-    <main class="home-main">
+    <main id="main-content" class="home-main">
       <section class="home-hero">
         <div class="home-hero-copy" data-enter>
-          <span class="eyebrow">نظام واحد · ثلاثة مسارات واضحة</span>
+          <span class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>نظام واحد · ثلاثة مسارات واضحة</span>
           <h1 class="line-mask"><span class="line">من طلب الفنان</span><span class="line"><em>إلى بطاقته الفنية</em></span></h1>
           <p>يقدّم الفنان أعماله وشهاداته مرة واحدة، تراجعها الإدارة، ثم يرتبط رمز البطاقة بملف عام جاهز للمسح.</p>
           <div class="home-hero-actions">
@@ -34,13 +35,20 @@
         <aside class="home-preview" data-enter aria-label="معاينة الملف العام">
           <span class="home-preview-kicker">ما يظهر عند مسح البطاقة</span>
           <div class="home-preview-card">
-            <img class="home-preview-portrait" src="/assets/demo/artist-portrait.svg" alt="صورة الفنان التجريبي" />
-            <div class="home-preview-copy">
-              <strong>فنان تجريبي</strong>
-              <span>فن تجريدي ومواد طبيعية</span>
-              <small>جدة · BM-2026-0001</small>
+            <div class="home-preview-top">
+              <img class="home-preview-mark" src="/assets/brand/basamat-mark.png" alt="" />
+              <span>بطاقة الفنان</span>
+              <span class="home-preview-live"><i aria-hidden="true"></i> فعّالة</span>
             </div>
-            <span class="home-preview-qr" data-preview-qr aria-hidden="true"></span>
+            <div class="home-preview-body">
+              <img class="home-preview-portrait" src="/assets/demo/artist-portrait.svg" alt="صورة الفنان التجريبي" />
+              <div class="home-preview-copy">
+                <strong>فنان تجريبي</strong>
+                <span>فن تجريدي ومواد طبيعية</span>
+                <small>جدة · BM-2026-0001</small>
+              </div>
+              <span class="home-preview-qr" data-preview-qr aria-hidden="true"></span>
+            </div>
           </div>
         </aside>
       </section>

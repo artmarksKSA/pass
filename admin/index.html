@@ -14,8 +14,8 @@
     <script type="module" src="/admin/admin.js"></script>
   </head>
   <body>
-    <a class="skip-link" href="#dashboard-main">انتقل إلى لوحة الإدارة</a>
     <header class="site-header admin-header">
+      <a class="skip-link" href="#dashboard-main">انتقل إلى لوحة الإدارة</a>
       <a class="brand" href="/" aria-label="بصمات فن — الرئيسية"><img src="/assets/brand/basamat-mark.png" alt="" /><span><strong>بصمات فن</strong><small>إدارة الفنانين والبطاقات</small></span></a>
       <div class="header-actions"><div class="language-switch" role="group" aria-label="لغة المحتوى"><button type="button" data-content-lang="ar" aria-pressed="true">العربية</button><button type="button" data-content-lang="en" aria-pressed="false">English</button></div><span class="mode-badge"><i aria-hidden="true"></i> بيانات تجريبية</span><a class="header-link" href="/apply/">فتح نموذج الفنان</a></div>
     </header>
@@ -26,7 +26,7 @@
       <div class="dashboard-tabs" role="tablist" aria-label="أقسام الإدارة"><button id="tab-applications" class="dashboard-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="applications-view">طلبات التقديم <span id="tab-application-count">0</span></button><button id="tab-cards" class="dashboard-tab" type="button" role="tab" aria-selected="false" aria-controls="cards-view">الفنانون والبطاقات <span id="tab-card-count">0</span></button></div>
       <section id="applications-view" class="dashboard-view" role="tabpanel" aria-labelledby="tab-applications">
         <div class="applications-layout"><section class="application-list-panel" aria-labelledby="requests-title"><div class="panel-heading"><div><span class="eyebrow">الوارد</span><h2 id="requests-title">طلبات الفنانين</h2></div><span id="result-count" class="result-count">0 طلب</span></div><div class="list-controls"><label class="search-field"><span>بحث بالاسم أو رقم الطلب</span><input id="application-search" type="search" autocomplete="off" /></label><label class="filter-field"><span>الحالة</span><select id="status-filter"><option value="all">كل الطلبات</option><option value="pending">جديد</option><option value="in_review">قيد المراجعة</option><option value="needs_info">بحاجة لاستكمال</option><option value="approved">معتمد</option><option value="rejected">معتذر عنه</option></select></label></div><div id="application-list" class="application-list" aria-live="polite"></div></section>
-          <section id="application-detail" class="detail-panel" aria-label="تفاصيل الطلب"><div class="detail-empty"><span aria-hidden="true">←</span><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div></section></div>
+          <section id="application-detail" class="detail-panel" aria-label="تفاصيل الطلب"><div class="detail-empty"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></span><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div></section></div>
       </section>
       <section id="cards-view" class="dashboard-view cards-view" role="tabpanel" aria-labelledby="tab-cards" hidden><div class="panel-heading"><div><span class="eyebrow">روابط المسح</span><h2>الفنانون والبطاقات</h2><p>كل بطاقة ترتبط بملف عام مستقل. أوقف البطاقة إذا لم تعد صالحة.</p></div></div><div id="artist-cards" class="artist-cards-grid"></div></section>
       <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite"></p>

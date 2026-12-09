@@ -189,7 +189,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .site-footer.site-colophon { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .site-colophon .footer-mark { justify-self: start; }
 .site-colophon .footer-brand { display: inline-flex; align-items: center; justify-self: center; }
-.site-colophon .footer-brand img { display: block; width: 132px; height: auto; object-fit: contain; filter: brightness(0); }
+.site-colophon .footer-brand img { display: block; width: 132px; height: auto; object-fit: contain; }
 .site-colophon .footer-legal { display: grid; gap: 5px; justify-items: end; }
 .site-colophon .footer-cr { color: var(--ink-soft); font-size: 11px; font-weight: 700; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
 .site-colophon .footer-year { font-weight: 700; }

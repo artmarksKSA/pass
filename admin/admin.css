@@ -17,11 +17,12 @@
 .stat-card:first-child { background: transparent; }
 .stat-card:first-child span { color: var(--petrol); }
 .stat-card:first-child strong { color: var(--petrol); }
-.dashboard-tabs { display: flex; gap: 6px; width: fit-content; margin-block-end: 20px; padding: 5px; border-radius: 3px; background: var(--paper-deep); }
-.dashboard-tab { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding-inline: 20px; border: 0; border-radius: 3px; color: var(--ink-soft); background: transparent; cursor: pointer; font-size: 15px; font-weight: 700; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
-.dashboard-tab span { display: grid; place-items: center; min-width: 24px; height: 24px; padding-inline: 6px; border-radius: 3px; color: var(--terracotta-deep); background: var(--paper-deep); font-size: 12px; }
+.dashboard-tabs { display: flex; gap: clamp(18px, 2.6vw, 34px); width: fit-content; margin-block-end: 22px; border-bottom: 1px solid var(--line); }
+.dashboard-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 2px 13px; border: 0; border-radius: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 15px; font-weight: 700; transition: color .16s ease; }
+.dashboard-tab span { color: var(--petrol); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dashboard-tab:hover { color: var(--ink); }
-.dashboard-tab.is-active { color: var(--paper); background: var(--ink); }
+.dashboard-tab.is-active { color: var(--ink); }
+.dashboard-tab.is-active::after { position: absolute; inset-inline: 0; bottom: -1px; height: 1px; background: var(--petrol); content: ""; }
 .dashboard-view { min-width: 0; }
 .applications-layout { display: grid; grid-template-columns: minmax(330px, .8fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
 .application-list-panel, .detail-panel, .cards-view { min-width: 0; padding: 22px; border-radius: var(--r-lg); background: var(--surface); box-shadow: none; }

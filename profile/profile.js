@@ -250,8 +250,7 @@ function renderProfile(artist) {
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio">${escapeHtml(bio)}</p>` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
-          <span class="profile-location"><span>${escapeHtml(city)}</span></span>
-          <div class="profile-card-number"><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
+          <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
       </section>

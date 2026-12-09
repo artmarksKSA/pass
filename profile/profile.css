@@ -37,21 +37,10 @@
 }
 .profile-bio { max-width: 62ch; margin: 18px 0 0; color: rgba(242, 237, 226, .78); font-size: 16px; line-height: 1.95; white-space: pre-wrap; }
 .profile-specialty { margin: 14px 0 0; color: #D8B77A; font-size: 16px; font-weight: 700; }
-.profile-location {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-block-start: 20px;
-  padding: 6px 12px;
-  border-radius: var(--r-sm);
-  color: rgba(242, 237, 226, .8);
-  background: rgba(242, 237, 226, .07);
-  font-size: 12.5px;
-  font-weight: 700;
-}
-.profile-card-number { display: inline-flex; align-items: center; gap: 12px; margin-block-start: 10px; padding: 6px 12px; border-radius: var(--r-sm); background: rgba(242, 237, 226, .07); }
-.profile-card-number span { color: rgba(242, 237, 226, .5); font-size: 10.5px; font-weight: 700; }
-.profile-card-number strong { color: #F2EDE2; font-size: 12.5px; letter-spacing: .06em; }
+/* One meta line: city, card label, card number — separated by middots. */
+.profile-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-block-start: 14px; color: rgba(242, 237, 226, .62); font-size: 12px; font-weight: 700; }
+.profile-meta span + span::before { margin-inline-end: 10px; color: rgba(242, 237, 226, .28); content: "·"; }
+.profile-meta strong { color: #F2EDE2; font-size: 12.5px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 
 .artist-portrait {
   position: relative;
@@ -171,7 +160,7 @@
   .profile-brandline { margin-block-end: 10px; }
   .profile-name { font-size: clamp(28px, 9vw, 42px); }
   .profile-specialty { font-size: 15px; }
-  .profile-location { margin-block-start: 16px; font-size: 12px; }
+  .profile-meta { margin-block-start: 12px; font-size: 11.5px; }
   .profile-bio { font-size: 14.5px; }
   .profile-actions .button { width: 100%; }
   .profile-section { padding: 24px 2px; }

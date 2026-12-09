@@ -306,7 +306,7 @@ function serveStatic(request, response, pathname) {
     if (!info.isFile()) throw new Error('not a file');
     const contentType = mimeByExtension.get(extname(target).toLowerCase());
     if (!contentType) return json(response, 404, { ok: false, error: 'نوع الملف غير مسموح.' });
-    response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
+    response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': info.size, 'Cache-Control': 'no-store' });
     if (request.method === 'HEAD') response.end();
     else createReadStream(target).pipe(response);
   } catch {

@@ -43,3 +43,4 @@ node tools/export-public.mjs data/source-private.json data/public.json
 - `tools/export-public.mjs` — إسقاط الحقول المعتمدة إلى ملف عام.
 
 خط Almarai موزّع بموجب SIL Open Font License؛ تفاصيل الترخيص في `assets/fonts/OFL.txt`. مولّد QR من Kazuhiko Arase موزّع بموجب MIT؛ تفاصيل الإشعار في `THIRD-PARTY-NOTICES.md`.
+npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"

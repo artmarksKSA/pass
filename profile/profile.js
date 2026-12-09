@@ -30,6 +30,9 @@ const strings = {
     worksCount: (count) => (count === 1 ? 'عمل واحد' : count === 2 ? 'عملان' : `${count} أعمال`),
     certificatesKicker: 'الإنجازات',
     certificatesTitle: 'الشهادات والاعتمادات',
+    certificateCol: 'الشهادة',
+    issuerCol: 'الجهة',
+    yearCol: 'السنة',
     certificatesCount: (count) => (count === 1 ? 'شهادة واحدة' : count === 2 ? 'شهادتان' : `${count} شهادات`),
     privacyTitle: 'اعتماد وخصوصية',
     privacyText: 'هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة. لا يعرض الملف بيانات الاتصال الخاصة بالفنان.',
@@ -70,6 +73,9 @@ const strings = {
     worksCount: (count) => (count === 1 ? '1 work' : `${count} works`),
     certificatesKicker: 'Achievements',
     certificatesTitle: 'Certificates & credentials',
+    certificateCol: 'Certificate',
+    issuerCol: 'Issuer',
+    yearCol: 'Year',
     certificatesCount: (count) => (count === 1 ? '1 certificate' : `${count} certificates`),
     privacyTitle: 'Verification & privacy',
     privacyText: 'This profile and its visible files are published after admin review. The profile does not show the artist’s private contact details.',
@@ -181,15 +187,16 @@ function setLanguage(lang) {
   }
 }
 
-function renderWork(work) {
+function renderWork(work, index) {
   const imageUrl = mediaUrl(work.imageUrl);
   const title = pickText(work.title, currentLang) || t('defaultWorkTitle');
   const medium = pickText(work.medium, currentLang) || t('defaultMedium');
   const description = pickText(work.description, currentLang);
   const media = imageUrl
-    ? `<span class="work-media"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></span>`
+    ? `<figure class="work-media"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></figure>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
-  return `<article class="public-work">${media}<div class="public-work-copy"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(medium)} · ${escapeHtml(work.year || '')}</p>${description ? `<p class="work-description">${escapeHtml(description)}</p>` : ''}</div></article>`;
+  const number = String(index + 1).padStart(2, '0');
+  return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${description ? `<p class="work-description">${escapeHtml(description)}</p>` : ''}</div></article>`;
 }
 
 function renderCertificate(certificate) {
@@ -199,8 +206,9 @@ function renderCertificate(certificate) {
     : '';
   const title = pickText(certificate.title, currentLang) || t('defaultWorkTitle');
   const issuer = pickText(certificate.issuer, currentLang) || t('unknownIssuer');
-  return `<article class="certificate-item"><div class="certificate-copy"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(issuer)} · ${escapeHtml(certificate.year || '')}</span></div>${fileLink}</article>`;
+  return `<div class="certificate-row" role="row"><strong role="cell">${escapeHtml(title)}</strong><span role="cell">${escapeHtml(issuer)}</span><span role="cell" class="certificate-year">${escapeHtml(certificate.year || '')}</span><span role="cell" class="certificate-cell-link">${fileLink}</span></div>`;
 }
+
 
 const socialIcons = {
   instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -246,14 +254,14 @@ function renderProfile(artist) {
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
   mount.innerHTML = `
     <div class="profile-layout">
+      <header class="profile-masthead">
+        <span class="masthead-brand"><img src="../assets/brand/basamat-mark.png" alt="" />بصمات فن</span>
+        <span class="masthead-issue">${escapeHtml(t('coverIssue'))} · <span data-cover-year>2026</span></span>
+      </header>
       <section class="artist-hero" aria-labelledby="artist-name">
-        <div class="profile-cover-head">
-          <span class="cover-brand"><img src="../assets/brand/basamat-mark.png" alt="" />بصمات فن</span>
-          <span class="cover-issue">${escapeHtml(t('coverIssue'))} · <span data-cover-year>2026</span></span>
-        </div>
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
-          <div class="profile-brandline"><span class="active-mark">${escapeHtml(t('activeCard'))}</span></div>
+          <span class="active-mark">${escapeHtml(t('activeCard'))}</span>
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio">${escapeHtml(bio)}</p>` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
@@ -262,9 +270,9 @@ function renderProfile(artist) {
         </div>
       </section>
       <div class="profile-content-column">
-        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map(renderWork).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>
+        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>
         <div class="profile-lower-grid">
-          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-list">${certificates.length ? certificates.map(renderCertificate).join('') : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div></section>
+          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificates.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div></section>
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('socialsKicker'))}</span><h2 id="socials-heading">${escapeHtml(t('socialLinksLabel'))}</h2></div></div>${renderSocials(artist.socials)}</section>` : ''}

@@ -22,14 +22,23 @@
           "ar": "هذه نبذة توضيحية فقط. يكتب الفنان هنا تعريفًا موجزًا بتجربته وأفكاره الفنية.",
           "en": "This is an illustrative bio only. The artist writes a brief introduction to their experience and artistic ideas here."
         },
-        "portfolioUrl": "https://example.org",
         "image": {
           "id": "",
           "name": "artist-portrait.svg",
           "type": "image/svg+xml",
           "size": 0,
           "url": "/assets/demo/artist-portrait.svg"
-        }
+        },
+        "socials": [
+          {
+            "platform": "instagram",
+            "url": "https://instagram.com/demoartist"
+          },
+          {
+            "platform": "x",
+            "url": "https://x.com/demoartist"
+          }
+        ]
       },
       "contact": {
         "email": "artist@example.invalid",

@@ -108,6 +108,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .language-switch { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--r-sm); background: var(--paper-deep); }
 .language-switch button { min-height: 34px; padding: 4px 14px; border: 0; border-radius: 2px; color: var(--ink-soft); background: transparent; cursor: pointer; font-size: 12.5px; font-weight: 700; transition: background .16s ease, color .16s ease; }
 .language-switch button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+.language-switch button + button { position: relative; }
+.language-switch button + button::before { position: absolute; inset-block: 8px; inset-inline-start: 0; width: 1px; background: var(--line); content: ""; }
 .language-switch button:hover { color: var(--ink); }
 .language-switch button[aria-pressed="true"]:hover { color: var(--paper); }
 .header-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--ink); border-radius: var(--r-sm); color: var(--ink); background: transparent; font-size: 13.5px; font-weight: 700; transition: background .16s ease, color .16s ease; }
@@ -182,6 +184,15 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .barcode-svg { width: 100%; height: 100%; }
 .footer-brand { font-size: 17px; font-weight: 800; }
 .footer-meta { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+
+/* Colophon footer (same block on every page) */
+.site-footer.site-colophon { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.site-colophon .footer-mark { justify-self: start; }
+.site-colophon .footer-brand { display: inline-flex; align-items: center; justify-self: center; }
+.site-colophon .footer-brand img { display: block; width: 132px; height: auto; object-fit: contain; filter: brightness(0); }
+.site-colophon .footer-legal { display: grid; gap: 5px; justify-items: end; }
+.site-colophon .footer-cr { color: var(--ink-soft); font-size: 11px; font-weight: 700; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+.site-colophon .footer-year { font-weight: 700; }
 
 /* Entrance */
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }

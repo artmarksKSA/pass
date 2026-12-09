@@ -111,13 +111,13 @@
 .profile-thanks h2 { margin: 0; color: var(--petrol); font-family: var(--font-display); font-size: clamp(36px, 4.8vw, 68px); font-weight: 800; line-height: 1; }
 
 /* Footer: barcode, brand, year */
-.profile-footer { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 40px); width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding: 18px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-.profile-footer-mark { display: grid; gap: 4px; width: 132px; justify-items: stretch; }
+.profile-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 40px); width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding: 18px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.profile-footer-mark { display: grid; gap: 4px; width: 132px; justify-items: stretch; justify-self: start; }
 .profile-footer-barcode { display: block; width: 132px; height: 42px; color: var(--ink); }
 .profile-footer-card { color: var(--ink-soft); font-size: 8.5px; font-weight: 700; letter-spacing: .14em; text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
-.profile-footer-brand { display: inline-flex; align-items: center; }
+.profile-footer-brand { display: inline-flex; align-items: center; justify-self: center; }
 .profile-footer-brand img { display: block; width: 132px; height: auto; object-fit: contain; filter: brightness(0); }
-.profile-footer-legal { display: grid; gap: 5px; justify-items: start; }
+.profile-footer-legal { display: grid; gap: 5px; justify-items: end; }
 .profile-footer-cr { color: var(--ink-soft); font-size: 11px; font-weight: 700; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
 .profile-footer-year { font-weight: 700; }
 

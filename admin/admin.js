@@ -111,6 +111,14 @@ function renderList() {
   }
 }
 
+const socialNames = { instagram: 'إنستغرام', x: 'إكس', facebook: 'فيسبوك', linkedin: 'لينكدإن', youtube: 'يوتيوب', tiktok: 'تيك توك', behance: 'بيهانس', snapchat: 'سناب شات', website: 'الموقع' };
+
+function renderSocials(socials) {
+  const list = (Array.isArray(socials) ? socials : []).filter((item) => item?.url);
+  if (!list.length) return renderField('روابط الفنان', '—');
+  return `<div class="detail-value detail-socials"><span>روابط الفنان</span><div class="detail-social-links">${list.map((item) => `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(socialNames[item.platform] || item.platform)}</a>`).join('')}</div></div>`;
+}
+
 function renderField(label, value, direction = '') {
   return `<div class="detail-value"><span>${escapeHtml(label)}</span><strong${direction ? ` dir="${direction}"` : ''}>${escapeHtml(value || '—')}</strong></div>`;
 }
@@ -150,7 +158,7 @@ function renderDetail(app) {
   const certificateItems = Array.isArray(app.certificates) ? app.certificates : [];
   detailMount.innerHTML = `<article class="detail-content" data-current-application="${escapeHtml(app.id)}">
     <header class="detail-top"><div><span class="eyebrow">تفاصيل الطلب</span><h2>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</h2><span class="detail-id" dir="ltr">${escapeHtml(app.id)}</span></div>${statusPill(app.status)}</header>
-    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderField('رابط فني', app.profile?.portfolioUrl, 'ltr')}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
+    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
     <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index)).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
     <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index)).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
     ${artist ? renderIssuedCard(artist) : ''}
@@ -320,6 +328,7 @@ function downloadQr(id) {
   announce('تم تنزيل رمز QR بصيغة SVG.');
 }
 
+document.querySelectorAll('[data-footer-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });
 document.querySelector('#tab-applications').addEventListener('click', () => setTab('applications'));
 document.querySelector('#tab-cards').addEventListener('click', () => setTab('cards'));
 document.querySelectorAll('[data-content-lang]').forEach((button) => {

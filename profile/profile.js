@@ -54,6 +54,7 @@ const strings = {
     errorKicker: 'تعذر فتح الملف',
     coverIssue: 'بطاقة فنان',
     aboutKicker: 'عن الفنان',
+    portfolioRibbon: 'بورتفوليو',
     thanks: 'شكرًا.',
     thanksNote: 'على وقتكم واهتمامكم.',
     errorHeading: 'هذا الرابط غير متاح',
@@ -100,6 +101,7 @@ const strings = {
     errorKicker: 'Profile unavailable',
     coverIssue: 'Artist card',
     aboutKicker: 'About the artist',
+    portfolioRibbon: 'PORTFOLIO',
     thanks: 'Thank you.',
     thanksNote: 'For your time and interest.',
     errorHeading: 'This link is not available',
@@ -274,7 +276,7 @@ function renderProfile(artist) {
           <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
-        <span class="hero-ribbon" aria-hidden="true">PORTFOLIO</span>
+        <span class="hero-ribbon" aria-hidden="true">${escapeHtml(t('portfolioRibbon'))}</span>
       </section>
       <div class="profile-content-column">
         <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? works.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div></section>

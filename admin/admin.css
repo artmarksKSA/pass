@@ -2,8 +2,8 @@
 .admin-header { width: min(1360px, calc(100% - 64px)); }
 .admin-header .header-actions { gap: 10px; }
 .dashboard-intro { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin-block-end: 28px; }
-.dashboard-intro h1 { margin-block-end: 12px; font-size: clamp(48px, 5.6vw, 78px); }
-.dashboard-intro p { max-width: 680px; margin: 0; color: var(--ink-soft); font-size: 18px; }
+.dashboard-intro h1 { margin-block-end: 12px; font-size: clamp(32px, 4.4vw, 54px); }
+.dashboard-intro p { max-width: 680px; margin: 0; color: var(--ink-soft); font-size: 16px; }
 .dashboard-intro > .button { flex: none; }
 .mock-banner { display: flex; align-items: flex-start; gap: 12px; margin-block-end: 22px; padding: 15px 20px; border-radius: var(--r-md); color: #5B4A33; background: var(--surface-soft); font-size: 14px; line-height: 1.8; }
 .mock-banner > span { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; color: var(--terracotta-deep); background: #E2D2B6; font-weight: 700; }
@@ -12,7 +12,7 @@
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-block-end: 26px; }
 .stat-card { display: grid; gap: 4px; padding: 22px 24px; border-radius: var(--r-md); background: var(--surface); }
 .stat-card span { color: var(--muted); font-size: 14px; }
-.stat-card strong { color: var(--ink); font-family: var(--font-display); font-size: 46px; line-height: 1.1; letter-spacing: -.01em; }
+.stat-card strong { color: var(--ink); font-family: var(--font-display); font-size: 34px; line-height: 1.15; letter-spacing: -.01em; }
 .stat-card:first-child { background: var(--green); }
 .stat-card:first-child span { color: rgba(247, 240, 227, .62); }
 .stat-card:first-child strong { color: var(--gold); }
@@ -25,7 +25,7 @@
 .applications-layout { display: grid; grid-template-columns: minmax(330px, .8fr) minmax(0, 1.35fr); gap: 18px; align-items: start; }
 .application-list-panel, .detail-panel, .cards-view { min-width: 0; padding: 22px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-soft); }
 .panel-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; margin-block-end: 18px; }
-.panel-heading h2 { margin: 4px 0 0; font-family: var(--font-display); font-size: 29px; letter-spacing: -.01em; }
+.panel-heading h2 { margin: 4px 0 0; font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .panel-heading p { margin: 5px 0 0; color: var(--ink-soft); font-size: 15px; }
 .result-count { flex: none; padding: 6px 12px; border-radius: 999px; color: var(--terracotta-deep); background: var(--paper-deep); font-size: 13px; font-weight: 700; }
 .list-controls { display: grid; gap: 10px; margin-block-end: 14px; }
@@ -50,11 +50,11 @@
 .detail-empty { display: grid; min-height: 480px; align-content: center; justify-items: center; padding: 28px; color: var(--muted); text-align: center; }
 .detail-empty > span { display: grid; place-items: center; width: 62px; height: 62px; margin-block-end: 16px; border-radius: 20px; color: var(--terracotta-deep); background: var(--paper-deep); }
 .detail-empty > span svg { width: 27px; height: 27px; }
-.detail-empty h2 { margin: 0 0 6px; color: var(--ink); font-family: var(--font-display); font-size: 28px; }
+.detail-empty h2 { margin: 0 0 6px; color: var(--ink); font-family: var(--font-display); font-size: 22px; }
 .detail-empty p { max-width: 340px; margin: 0; font-size: 15px; }
 .detail-content { display: grid; gap: 22px; }
 .detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 13px; padding-block-end: 12px; }
-.detail-top h2 { margin: 6px 0 3px; font-family: var(--font-display); font-size: clamp(28px, 3vw, 38px); line-height: 1.25; overflow-wrap: anywhere; letter-spacing: -.01em; }
+.detail-top h2 { margin: 6px 0 3px; font-family: var(--font-display); font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; letter-spacing: -.02em; }
 .detail-id { color: var(--muted); font-size: 13px; direction: ltr; text-align: right; }
 .detail-section { display: grid; gap: 12px; }
 .detail-section h3 { margin: 0; font-family: var(--font-display); font-size: 22px; }

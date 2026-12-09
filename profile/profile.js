@@ -42,6 +42,7 @@ const strings = {
     artistWebsite: 'موقع الفنان',
     socialFallback: 'رابط الفنان',
     socialLinksLabel: 'روابط الفنان',
+    socialsKicker: 'تواصل',
     viewCertificate: 'عرض الشهادة',
     copySuccess: 'نُسخ رابط الملف.',
     copyFail: 'تعذر مشاركة الرابط؛ انسخه من شريط العنوان.',
@@ -80,6 +81,7 @@ const strings = {
     artistWebsite: 'Artist website',
     socialFallback: 'Artist link',
     socialLinksLabel: 'Artist links',
+    socialsKicker: 'Connect',
     viewCertificate: 'View certificate',
     copySuccess: 'Profile link copied.',
     copyFail: 'Could not share the link; copy it from the address bar.',
@@ -195,11 +197,31 @@ function renderCertificate(certificate) {
   return `<article class="certificate-item"><span class="certificate-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M8.5 13h7M8.5 16.5h5"/></svg></span><div class="certificate-copy"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(issuer)} · ${escapeHtml(certificate.year || '')}</span></div>${fileLink}</article>`;
 }
 
+const socialIcons = {
+  instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 3H21l-7.4 8.5L22.3 21h-6.9l-5.4-6.4L3.9 21H.5l8-9.1L-.2 3h7.1l4.9 5.8L17.6 3Zm-1.2 16h1.9L6.4 4.9H4.4L16.4 19Z"/></svg>',
+  twitter: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 3H21l-7.4 8.5L22.3 21h-6.9l-5.4-6.4L3.9 21H.5l8-9.1L-.2 3h7.1l4.9 5.8L17.6 3Zm-1.2 16h1.9L6.4 4.9H4.4L16.4 19Z"/></svg>',
+  linkedin: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.9 3.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM3.2 9h3.4v11.5H3.2V9Zm6 0h3.3v1.6h.1c.5-.9 1.6-1.9 3.4-1.9 3.6 0 4.3 2.4 4.3 5.4v6.4h-3.4v-5.7c0-1.4 0-3.1-1.9-3.1s-2.2 1.5-2.2 3v5.8H9.2V9Z"/></svg>',
+  youtube: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 12s0-3.6-.5-5.2c-.3-.9-1-1.6-1.9-1.9C19 4.4 12 4.4 12 4.4s-7 0-8.6.5c-.9.3-1.6 1-1.9 1.9C1 8.4 1 12 1 12s0 3.6.5 5.2c.3.9 1 1.6 1.9 1.9 1.6.5 8.6.5 8.6.5s7 0 8.6-.5c.9-.3 1.6-1 1.9-1.9.5-1.6.5-5.2.5-5.2ZM9.8 15.5v-7l6 3.5-6 3.5Z"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 3c.4 2.1 1.7 3.5 3.9 3.7v3c-1.5 0-2.8-.4-3.9-1.2v6.6c0 3.4-2.4 5.6-5.5 5.6A5.3 5.3 0 0 1 5.7 15c0-3 2.3-5.2 5.5-5.2.3 0 .7 0 1 .1v3.1a2.4 2.4 0 0 0-1-.2 2.2 2.2 0 0 0-2.3 2.2c0 1.3 1 2.2 2.3 2.2 1.4 0 2.4-1 2.4-2.6V3h3Z"/></svg>',
+  facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.4V2.2H14c-2.9 0-4 2.1-4 4.3v2H7.5V12H10v9.8h4V12h2.9l.4-3.5H14Z"/></svg>',
+  behance: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.6 11.4c1-.5 1.6-1.4 1.6-2.6 0-2.3-1.8-3.1-3.9-3.1H2v12.6h5.5c2.2 0 4.3-1 4.3-3.5 0-1.6-.8-2.9-2.2-3.4ZM4.8 8h2.3c.9 0 1.6.3 1.6 1.3 0 .9-.6 1.3-1.5 1.3h-2.4V8Zm2.6 8H4.8v-3.2h2.7c1.1 0 1.8.5 1.8 1.7 0 1.1-.8 1.5-1.9 1.5ZM21.9 13c0-2.8-1.6-5-4.5-5-2.8 0-4.7 2.1-4.7 4.9 0 2.9 1.8 4.8 4.7 4.8 2.2 0 3.7-1 4.3-3h-2.4c-.3.9-1 1.2-1.9 1.2-1.3 0-2.1-.8-2.2-2.1h6.7V13Zm-6.7-1c.2-1.1.9-1.8 2.1-1.8 1.3 0 1.9.8 2 1.8h-4.1ZM18.6 6.2h-4.4v1.5h4.4V6.2Z"/></svg>',
+  snapchat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c3.2 0 5.4 2.3 5.4 5.6 0 .7 0 1.4-.1 2 .4.2.8.1 1.2-.1.5-.2 1.1 0 1.2.4.2.5-.2.9-.8 1.2-.6.3-1.4.5-1.6 1.2-.1.4 0 .9.4 1.5.7 1.2 1.9 2.2 3.3 2.4-.1.7-1.1 1.1-2.3 1.3-.2.3-.3.8-.5 1-.9-.1-1.8-.3-2.7 0-.9.2-1.6.9-2.5.9s-1.6-.7-2.5-.9c-.9-.3-1.8-.1-2.7 0-.2-.2-.3-.7-.5-1-1.2-.2-2.2-.6-2.3-1.3 1.4-.2 2.6-1.2 3.3-2.4.4-.6.5-1.1.4-1.5-.2-.7-1-.9-1.6-1.2-.6-.3-1-.7-.8-1.2.1-.4.7-.6 1.2-.4.4.2.8.3 1.2.1-.1-.6-.1-1.3-.1-2 0-3.3 2.2-5.6 5.4-5.6Z"/></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.6 1.6"/><path d="M13.5 10.5a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.6-1.6"/></svg>'
+};
+
+function socialIcon(url) {
+  let host = '';
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { host = ''; }
+  const key = Object.keys(socialIcons).find((name) => host.includes(name));
+  return socialIcons[key] || socialIcons.link;
+}
+
 function renderSocials(socials) {
   if (!Array.isArray(socials)) return '';
   const allowed = socials.filter((item) => item && typeof item.url === 'string' && /^https:\/\//i.test(item.url));
   if (!allowed.length) return '';
-  return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => `<a class="social-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(pickText(item.label, currentLang) || t('artistWebsite'))} ↗</a>`).join('')}</div>`;
+  return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => `<a class="social-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer"><span class="social-icon">${socialIcon(item.url)}</span><span>${escapeHtml(pickText(item.label, currentLang) || t('artistWebsite'))}</span></a>`).join('')}</div>`;
 }
 
 function renderProfile(artist) {
@@ -228,7 +250,6 @@ function renderProfile(artist) {
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
           <span class="profile-location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg><span>${escapeHtml(city)}</span></span>
           <div class="profile-card-number"><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
-          ${renderSocials(artist.socials)}
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>
         </div>
       </section>
@@ -238,6 +259,7 @@ function renderProfile(artist) {
           <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-list">${certificates.length ? certificates.map(renderCertificate).join('') : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div></section>
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><span class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 6v5c0 4.8-3 8-7 10-4-2-7-5.2-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
+        ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('socialsKicker'))}</span><h2 id="socials-heading">${escapeHtml(t('socialLinksLabel'))}</h2></div></div>${renderSocials(artist.socials)}</section>` : ''}
       </div>
     </div>`;
   mount.hidden = false;

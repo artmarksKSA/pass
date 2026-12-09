@@ -1,4 +1,5 @@
 import { pickText } from '../assets/js/i18n.js';
+import { mountBarcode } from '../assets/js/barcode.js';
 
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
@@ -265,6 +266,9 @@ function renderProfile(artist) {
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
+  mountBarcode(document.querySelector('[data-profile-barcode]'), artist.cardNumber || '', { height: 44 });
+  const cardLabel = document.querySelector('[data-profile-card-number]');
+  if (cardLabel) cardLabel.textContent = artist.cardNumber || '';
 }
 
 function showError(message) {

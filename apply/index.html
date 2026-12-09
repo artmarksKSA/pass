@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#133d39" />
+    <meta name="theme-color" content="#0E4A45" />
     <meta name="description" content="نموذج سهل للفنانين لإرسال بياناتهم وأعمالهم وشهاداتهم إلى بصمات فن." />
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css" />
     <link rel="stylesheet" href="../apply/apply.css" />
+    <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
     <script type="module" src="../apply/apply.js"></script>
   <script src="../assets/js/static-api.js"></script>
@@ -79,6 +80,6 @@
       </div>
       </div>
     </main>
-    <footer class="site-footer"><span>بصمات فن</span><span data-i18n="footerNote">نسخة تجريبية — لا تستخدم لإرسال بيانات حقيقية.</span></footer>
+    <footer class="site-footer"><span class="footer-mark"><span class="footer-barcode" data-barcode="BM-REQ-2026" aria-hidden="true"></span><span class="footer-card">BM-REQ-2026</span></span><span class="footer-brand">بصمات فن</span><span class="footer-meta" data-i18n="footerNote">نسخة تجريبية — لا تستخدم لإرسال بيانات حقيقية.</span></footer>
   </body>
 </html>

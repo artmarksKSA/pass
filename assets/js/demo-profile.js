@@ -6,6 +6,8 @@
 export const demoProfile = {
   "id": "AM-ARTIST-2026-0001",
   "cardNumber": "BM-2026-0001",
+  "approvedAt": "2026-12-01T12:00:00.000Z",
+  "expiresAt": "2027-12-01T12:00:00.000Z",
   "displayName": {
     "ar": "فنان تجريبي",
     "en": "Demo Artist"

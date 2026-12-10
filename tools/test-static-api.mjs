@@ -101,6 +101,7 @@ assert.equal((await post('/api/artist-edits', {
 }).then((response) => response.json())).ok, true);
 const beforeApproval = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(beforeApproval.artist.displayName.en, 'Demo Artist');
+assert.equal(beforeApproval.artist.expiresAt, '2027-12-01T12:00:00.000Z');
 assert.equal(beforeApproval.artist.stats.exhibitions, 4);
 assert.equal(beforeApproval.artist.works.length, 7);
 assert.equal((await post('/api/artist-edits', {
@@ -113,6 +114,7 @@ assert.equal(dashboard.pendingEdits[0].certificates[0].file.url.startsWith('data
 const approved = await patch(`/api/admin/artist-edits/${encodeURIComponent(changeId)}`, { decision: 'approve' }).then((response) => response.json());
 assert.equal(approved.ok, true);
 const afterApproval = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
+assert.equal(afterApproval.artist.expiresAt, beforeApproval.artist.expiresAt, 'approved artist edits must not renew the validity term');
 assert.equal(afterApproval.artist.displayName.en, 'Demo Artist', 'artist-edit proposals cannot change identity fields');
 assert.equal(afterApproval.artist.stats.works, 8);
 assert.equal(afterApproval.artist.stats.certificates, 8);

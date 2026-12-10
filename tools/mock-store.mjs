@@ -12,6 +12,19 @@ function safeCount(value) {
   return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
 }
 
+function addOneCalendarYear(value) {
+  const source = new Date(value);
+  if (Number.isNaN(source.getTime())) return '';
+  const year = source.getUTCFullYear() + 1;
+  const month = source.getUTCMonth();
+  const day = source.getUTCDate();
+  const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(
+    year, month, Math.min(day, lastDayOfTargetMonth),
+    source.getUTCHours(), source.getUTCMinutes(), source.getUTCSeconds(), source.getUTCMilliseconds()
+  )).toISOString();
+}
+
 function cleanSocials(value) {
   const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
   if (!Array.isArray(value)) return [];
@@ -138,9 +151,10 @@ export function createMockStore(seed = seedData) {
     }
     if (action !== 'approve') return null;
 
-    const approvedAt = new Date().toISOString();
-    const year = new Date(approvedAt).getUTCFullYear();
     let artist = application.artistId ? state.artists.find((entry) => entry.id === application.artistId) : null;
+    const approvedAt = application.approvedAt || artist?.approvedAt || new Date().toISOString();
+    const expiresAt = application.expiresAt || artist?.expiresAt || addOneCalendarYear(approvedAt);
+    const year = new Date(approvedAt).getUTCFullYear();
     if (!artist) {
       const sequence = state.artists.filter((entry) => entry.id.startsWith(`AM-ARTIST-${year}-`)).length + 1;
       artist = {
@@ -161,6 +175,7 @@ export function createMockStore(seed = seedData) {
     artist.cardNumber = String(cardNumber || application.cardNumber || artist.cardNumber || `BM-${year}-${suffix}`).trim().slice(0, 40);
     artist.active = true;
     artist.approvedAt = approvedAt;
+    artist.expiresAt = expiresAt;
     artist.applicationId = application.id;
     artist.profile = {
       displayName: application.profile.displayName,
@@ -180,6 +195,7 @@ export function createMockStore(seed = seedData) {
     application.status = 'approved';
     application.cardNumber = artist.cardNumber;
     application.approvedAt = approvedAt;
+    application.expiresAt = expiresAt;
     return { application: clone(application), artist: clone(artist) };
   }
 
@@ -442,6 +458,8 @@ export function createMockStore(seed = seedData) {
     return {
       id: artist.id,
       cardNumber: artist.cardNumber,
+      approvedAt: artist.approvedAt || '',
+      expiresAt: artist.expiresAt || (artist.approvedAt ? addOneCalendarYear(artist.approvedAt) : ''),
       displayName: artist.profile.displayName,
       city: artist.profile.city,
       specialty: artist.profile.specialty,

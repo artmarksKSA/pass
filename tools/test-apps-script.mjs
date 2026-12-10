@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { addOneCalendarYear } from '../assets/js/artist-validity.js';
 
 const source = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
 const sheets = new Map();
@@ -315,6 +316,17 @@ assert.equal(approval.ok, true);
 const publicProfiles = getJsonp({ action: 'profiles' }, 'publicProfilesCallback');
 const publicArtist = publicProfiles.artists.find((artist) => artist.id === requestId);
 assert.ok(publicArtist, 'approved artists should appear in the public profile list');
+assert.equal(publicArtist.expiresAt, addOneCalendarYear(publicArtist.approvedAt), 'the public profile should expose a one-year expiry from first approval');
+const approvedRequestRow = sheets.get('الطلبات').rows.find((row) => row[0] === requestId);
+assert.equal(approvedRequestRow[20], publicArtist.approvedAt, 'approval time should be stored in the request sheet');
+assert.equal(approvedRequestRow[21], publicArtist.expiresAt, 'expiry should be stored in the request sheet');
+const repeatedApproval = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', cardNumber: 'BM-2026-0001'
+}, 'repeatedApprovalCallback');
+assert.equal(repeatedApproval.ok, true);
+const profileAfterRepeatedApproval = getJsonp({ action: 'profiles' }, 'profileAfterRepeatedApprovalCallback').artists.find((artist) => artist.id === requestId);
+assert.equal(profileAfterRepeatedApproval.approvedAt, publicArtist.approvedAt, 'repeated approval writes must not renew the validity period');
+assert.equal(profileAfterRepeatedApproval.expiresAt, publicArtist.expiresAt, 'repeated approval writes must preserve the original expiry');
 assert.equal(publicArtist.stats.certificates, 500);
 assert.equal(publicArtist.certificates.length, publicArtist.stats.certificates, 'the visible certificate list should match the public counter');
 assert.deepEqual(publicArtist.certificates[0], {

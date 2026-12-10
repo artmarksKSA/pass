@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createPortalServer } from './dev-server.mjs';
 import { pickText } from '../assets/js/i18n.js';
+import { addOneCalendarYear } from '../assets/js/artist-validity.js';
 import { mapPendingArtistEdits, mapSheetData, toSheetStatus } from '../assets/js/sheets-admin.js';
 
 const app = createPortalServer();
@@ -89,10 +90,13 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209ab/);
-  assert.match(profileHtml, /profile\.js\?v=20261209ac/);
+  assert.match(profileHtml, /profile\.css\?v=20261209aj/);
+  assert.match(profileHtml, /profile\.js\?v=20261209aj/);
+  assert.match(profileHtml, /static-api\.js\?v=20261209aj/);
+  assert.match(profileHtml, /data-validity-date/);
+  assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209ad/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ai/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ak/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
   assert.match(applyHtml, /apply\.css\?v=20261209ad/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209ad/);
@@ -101,6 +105,7 @@ try {
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /searchParams\.delete\('token'\)/, 'the artist edit token should be removed from the address bar');
   assert.match(applyScript, /if \(invalidLink\) clearArtistEditSession\(\)/, 'invalid artist links should clear their stale session token');
+  assert.match(applyScript, /بعد الموافقة ستظهر صفحة ملفك/);
   assert.match(applyHtml, /data-i18n="translationNotice"/);
   assert.match(applyStyles, /\.translation-disclosure/);
   assert.match(profileScript, /translateProfileContent/);
@@ -264,6 +269,8 @@ try {
   assert.match(approved.artist.id, /^AM-ARTIST-\d{4}-\d{4}$/);
   assert.equal(approved.artist.cardNumber, 'CARD-TEST-01');
   assert.equal(approved.application.status, 'approved');
+  assert.equal(approved.artist.expiresAt, addOneCalendarYear(approved.artist.approvedAt));
+  assert.equal(approved.application.expiresAt, approved.artist.expiresAt);
   assert.equal(approved.application.works.length, 2, 'approval must preserve all submitted works on the request');
   assert.equal(approved.application.works.find((work) => work.id === unpublishedWorkId).public, false, 'unchecked work stays unpublished');
   assert.equal(approved.application.certificates.length, 1);
@@ -272,6 +279,7 @@ try {
   assert.equal(approved.artist.certificates.length, 1, 'issued artist record must retain unchecked certificates for admin review');
 
   const approvedProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(approvedProfile.artist.expiresAt, approved.artist.expiresAt, 'public artist pages should expose the approval expiry');
   assert.equal(approvedProfile.artist.works.length, 1);
   assert.notEqual(approvedProfile.artist.works[0].id, unpublishedWorkId, 'unchecked work must stay off the public profile');
   assert.equal(approvedProfile.artist.certificates.length, 0, 'unselected certificates stay private');
@@ -351,6 +359,7 @@ try {
   }).then((response) => response.json());
   assert.equal(editApproval.ok, true);
   const updatedPublicProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(updatedPublicProfile.artist.expiresAt, approvedProfile.artist.expiresAt, 'approved artist edits must not renew the original validity term');
   assert.equal(updatedPublicProfile.artist.displayName.en, 'Test Artist', 'an edit proposal cannot change identity fields');
   assert.equal(updatedPublicProfile.artist.stats.exhibitions, 9);
   assert.equal(updatedPublicProfile.artist.works.length, 2);

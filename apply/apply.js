@@ -63,10 +63,10 @@ const strings = {
     phone: 'رقم الجوال',
     worksTitle: 'الأعمال الفنية',
     worksHint: 'أضف عملًا واحدًا على الأقل. الصيغ المقبولة: JPG أو PNG أو WebP.',
-    addWork: '+ أضف عملًا',
+    addWork: '+ أضف عملًا آخر',
     certificatesTitle: 'الشهادات والمستندات',
     certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.',
-    addCertificate: '+ أضف شهادة',
+    addCertificate: '+ أضف شهادة أخرى',
     certificatesHint2: 'يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.',
     consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.',
     submit: 'إرسال الطلب',
@@ -158,10 +158,10 @@ const strings = {
     phone: 'Mobile number',
     worksTitle: 'Artworks',
     worksHint: 'Add at least one work. Accepted formats: JPG, PNG, or WebP.',
-    addWork: '+ Add a work',
+    addWork: '+ Add another work',
     certificatesTitle: 'Certificates & documents',
     certificatesHint: 'Optional — add what supports your profile; the admin will review it before publication.',
-    addCertificate: '+ Add a certificate',
+    addCertificate: '+ Add another certificate',
     certificatesHint2: 'You can attach an image or PDF, up to 5 MB per file.',
     consent: 'I confirm that the information and files are mine or I have the right to share them, and I agree to their review by the Basamat Fann team.',
     submit: 'Send application',
@@ -487,10 +487,18 @@ function updateRepeatControls() {
   });
 }
 
+function revealCard(card) {
+  card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const first = card.querySelector('input:not([type=file])');
+  if (first) first.focus({ preventScroll: true });
+}
+
 function addWork() {
   if (worksList.children.length >= maxWorks) return;
-  worksList.append(createWorkCard());
+  const card = createWorkCard();
+  worksList.append(card);
   updateRepeatControls();
+  revealCard(card);
 }
 
 document.querySelectorAll('[data-lang]').forEach((button) => {
@@ -500,8 +508,10 @@ document.querySelectorAll('[data-lang]').forEach((button) => {
 addWorkButton.addEventListener('click', addWork);
 addCertificateButton.addEventListener('click', () => {
   if (certificatesList.children.length >= maxCertificates) return;
-  certificatesList.append(createCertificateCard());
+  const card = createCertificateCard();
+  certificatesList.append(card);
   updateRepeatControls();
+  revealCard(card);
 });
 addWork();
 

@@ -14,4 +14,4 @@
  * While this is empty the form keeps using the local /api/applications route
  * (the development server, or the browser storage fallback on static hosting).
  */
-window.SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwU-icwlXOmqOEZFhmfynQtLLbQwaGj0-1tEIf2ep7nNRACPrOLM0mihOiM8vm7tKZ0/exec';
+window.SHEETS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxBXazEfxmnSmdowY1zYUOLJr3b-J8wSSj2aKMQotPdRvkbA9OqVKWvxwXSxZaAPCrU/exec';

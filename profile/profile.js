@@ -47,7 +47,7 @@ const strings = {
     yearCol: 'السنة',
     certificatesCount: (count) => (count === 1 ? 'شهادة واحدة' : count === 2 ? 'شهادتان' : `${count} شهادات`),
     privacyTitle: 'اعتماد وخصوصية',
-    privacyText: 'هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة. لا يعرض الملف بيانات الاتصال الخاصة بالفنان.',
+    privacyText: 'هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة. لا يعرض الملف بيانات الاتصال الخاصة بالفنان، ولا تُنشر ملفات الشهادات المرفقة تلقائيًا.',
     translationLoading: 'جارٍ ترجمة المعلومات الناقصة…',
     translationReview: 'هذه ترجمة آلية؛ قد لا تعبّر تمامًا عن المقصود.',
     translationUnavailable: 'تعذرت الترجمة الآن؛ يُعرض النص المتاح كما هو.',
@@ -58,7 +58,12 @@ const strings = {
     showMoreCertificates: (count) => `عرض باقي الشهادات (${count})`,
     portraitAlt: 'صورة الفنان أو شعاره',
     workAlt: (title) => `صورة العمل ${title}`,
+    openWorkPreview: 'فتح معاينة كاملة للعمل',
+    closeWorkPreview: 'إغلاق المعاينة',
+    previewDialogLabel: 'معاينة كاملة للعمل',
+    previewUnavailable: 'تعذر تحميل المعاينة.',
     defaultWorkTitle: 'عمل فني',
+    defaultCertificateTitle: 'شهادة',
     defaultMedium: 'عمل فني',
     unknownIssuer: 'جهة الإصدار غير محددة',
     emptyWorks: 'لا توجد أعمال منشورة حتى الآن.',
@@ -114,14 +119,19 @@ const strings = {
     yearCol: 'Year',
     certificatesCount: (count) => (count === 1 ? '1 certificate' : `${count} certificates`),
     privacyTitle: 'Verification & privacy',
-    privacyText: 'This profile and its visible files are published after admin review. The profile does not show the artist’s private contact details.',
+    privacyText: 'This profile and its visible files are published after admin review. It does not show private contact details, and uploaded certificate files are not published automatically.',
     translationLoading: 'Translating missing information…',
     translationReview: 'This is machine-translated text; some wording may not fully reflect the artist’s intent.',
     translationUnavailable: 'Translation is unavailable right now; available text is shown as-is.',
     share: 'Share artist profile',
     portraitAlt: 'Artist photo or logo',
     workAlt: (title) => `Artwork image: ${title}`,
+    openWorkPreview: 'Open full artwork preview',
+    closeWorkPreview: 'Close preview',
+    previewDialogLabel: 'Full artwork preview',
+    previewUnavailable: 'Could not load the preview.',
     defaultWorkTitle: 'Artwork',
+    defaultCertificateTitle: 'Certificate',
     defaultMedium: 'Artwork',
     unknownIssuer: 'Issuer not specified',
     emptyWorks: 'No published works yet.',
@@ -277,7 +287,7 @@ function renderWork(work, index) {
   const medium = pickText(work.medium, currentLang) || t('defaultMedium');
   const description = pickText(work.description, currentLang);
   const media = imageUrl
-    ? `<figure class="work-media"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></figure>`
+    ? `<figure class="work-media"><button class="work-preview-trigger" type="button" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(title)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></button></figure>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   const number = `${String(index + 1).padStart(2, '0')}.`;
   const descriptionIsLong = description.length > 160;
@@ -293,7 +303,7 @@ function renderCertificate(certificate) {
   const fileLink = fileUrl
     ? `<a class="certificate-link" href="${escapeHtml(fileUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('viewCertificate'))}</a>`
     : '';
-  const title = pickText(certificate.title, currentLang) || t('defaultWorkTitle');
+  const title = pickText(certificate.title, currentLang) || t('defaultCertificateTitle');
   const issuer = pickText(certificate.issuer, currentLang) || t('unknownIssuer');
   return `<div class="certificate-row" role="row"><strong role="cell">${escapeHtml(title)}</strong><span role="cell">${escapeHtml(issuer)}</span><span role="cell" class="certificate-year">${escapeHtml(certificate.year || '')}</span><span role="cell" class="certificate-cell-link">${fileLink}</span></div>`;
 }
@@ -334,7 +344,7 @@ function renderProfile(artist) {
   const certificates = Array.isArray(artist.certificates) ? artist.certificates : [];
   const stats = artist.stats && typeof artist.stats === 'object' ? artist.stats : {};
   const worksCount = safeProfileCount(stats.works, works.length);
-  const certificatesCount = safeProfileCount(stats.certificates, certificates.length);
+  const certificatesCount = certificates.length;
   const achievementsCount = certificatesCount;
   const exhibitionsCount = safeProfileCount(stats.exhibitions, safeProfileCount(artist.exhibitionCount));
   const formatCount = (count) => new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en').format(count);
@@ -373,7 +383,14 @@ function renderProfile(artist) {
         <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
-    </div>`;
+    </div>
+    <dialog class="artwork-preview-dialog" data-artwork-dialog aria-label="${escapeHtml(t('previewDialogLabel'))}">
+      <div class="artwork-preview-content">
+        <button class="artwork-preview-close" type="button" data-close-artwork-preview aria-label="${escapeHtml(t('closeWorkPreview'))}"><span aria-hidden="true">×</span></button>
+        <img class="artwork-preview-image" data-artwork-preview-image alt="" />
+        <p class="artwork-preview-caption" data-artwork-preview-caption></p>
+      </div>
+    </dialog>`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
@@ -390,6 +407,30 @@ function showError(message) {
 }
 
 document.addEventListener('click', (event) => {
+  const previewTrigger = event.target.closest('[data-work-preview]');
+  if (previewTrigger) {
+    const dialog = mount.querySelector('[data-artwork-dialog]');
+    const image = dialog?.querySelector('[data-artwork-preview-image]');
+    const caption = dialog?.querySelector('[data-artwork-preview-caption]');
+    if (dialog && image && caption) {
+      image.hidden = false;
+      image.src = previewTrigger.dataset.previewSrc || '';
+      image.alt = previewTrigger.dataset.previewAlt || '';
+      caption.textContent = previewTrigger.dataset.previewCaption || '';
+      dialog.showModal();
+    }
+    return;
+  }
+  const closePreview = event.target.closest('[data-close-artwork-preview]');
+  if (closePreview) {
+    closePreview.closest('[data-artwork-dialog]')?.close();
+    return;
+  }
+  const backdrop = event.target.closest('[data-artwork-dialog]');
+  if (backdrop && event.target === backdrop) {
+    backdrop.close();
+    return;
+  }
   const expand = event.target.closest('[data-expand]');
   if (expand) {
     expanded[expand.dataset.expand] = !expanded[expand.dataset.expand];
@@ -472,6 +513,12 @@ function loadDemoProfile(id) {
 mount.addEventListener('error', (event) => {
   const image = event.target;
   if (!(image instanceof HTMLImageElement)) return;
+  if (image.matches('[data-artwork-preview-image]')) {
+    image.hidden = true;
+    const caption = image.closest('[data-artwork-dialog]')?.querySelector('[data-artwork-preview-caption]');
+    if (caption) caption.textContent = t('previewUnavailable');
+    return;
+  }
   if (image.closest('.artist-portrait')) {
     const holder = document.createElement('div');
     holder.className = 'artist-portrait-placeholder';

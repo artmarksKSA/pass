@@ -3,8 +3,9 @@
  *
  * This is the public side of the bridge: no admin key, and the script only
  * answers with requests that were approved, without contact details or
- * certificate files. Public summary counts are returned separately. The
- * profile page falls back to the local registry when the sheet is unreachable.
+ * uploaded certificate files. Approved certificate details are included in the
+ * public profile, alongside summary counts. The profile page falls back to the
+ * local registry when the sheet is unreachable.
  */
 
 const CALLBACK_PREFIX = '__basamatPublic';

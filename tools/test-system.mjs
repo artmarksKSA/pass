@@ -89,8 +89,8 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209aa/);
-  assert.match(profileHtml, /profile\.js\?v=20261209ab/);
+  assert.match(profileHtml, /profile\.css\?v=20261209ab/);
+  assert.match(profileHtml, /profile\.js\?v=20261209ac/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209ab/);
   assert.match(applyHtml, /apply\.js\?v=20261209ab/);
   assert.match(applyHtml, /apply\.css\?v=20261209r/);
@@ -107,6 +107,10 @@ try {
   assert.doesNotMatch(profileScript, /تقديم فنان|طلب انضمام فنان/, 'the scanned profile is focused on the artist');
   assert.match(profileScript, /هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/);
   assert.match(profileScript, /artist-portrait/, 'the scanned profile should open with the artist photo or logo');
+  assert.match(profileScript, /data-work-preview/, 'artwork images should open a full-size preview');
+  assert.match(profileScript, /dialog\.showModal\(\)/, 'the artwork preview should open as an accessible modal');
+  assert.match(profileStyles, /\.artwork-preview-image \{[^}]*object-fit: contain;/, 'the preview should show the entire artwork without cropping');
+  assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');
   assert.doesNotMatch(profileScript, /aboutKicker|عن الفنان|About the artist/, 'the scanned profile should begin with the artist name, not an about label');
   assert.match(profileStyles, /\.profile-thanks h2 \{ order: -1; width: 100%; text-align: left; \}/, 'on mobile, thank you should appear first and align left');
   assert.match(profileStyles, /grid-template-areas: "platform brand gallery" "mark mark mark" "legal legal legal"/, 'the mobile footer should center the brand between the two QR codes');
@@ -119,6 +123,7 @@ try {
   assert.match(applyHtml, /name="exhibitionCount" type="number" min="0"/, 'the application form should collect an independent exhibition count');
   assert.match(applyScript, /exhibitionCount: Number\(form\.elements\.namedItem\('exhibitionCount'\)\.value\)/, 'the exhibition count should be included in the application payload');
   assert.ok(profileScript.indexOf('class="profile-stats"') < profileScript.indexOf('class="profile-thanks"'), 'the profile summary should appear before the thank-you note');
+  assert.match(profileScript, /const certificatesCount = certificates\.length;/, 'the certificate counter should match the certificates displayed on the page');
   assert.match(profileScript, /const achievementsCount = certificatesCount;/, 'achievements should be counted from certificates');
   assert.match(profileStyles, /\.profile-stats-grid \{ display: flex; width: fit-content; max-width: 100%; margin-inline: auto; align-items: center; justify-content: center; gap: 10px; \}/, 'the profile counters should form a tight centered row like the QR marks');
   assert.doesNotMatch(profileStyles, /\.profile-stats-grid \{[^}]*\b(?:border|background|padding):/, 'the counter row should not have a surrounding box');

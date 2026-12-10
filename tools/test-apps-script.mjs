@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const source = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
 const sheets = new Map();
 const driveFiles = [];
+const sharedDriveFiles = new Set();
 const scriptProperties = new Map();
 const translationCache = new Map();
 let translationCalls = 0;
@@ -142,7 +143,7 @@ const context = {
       };
       return uploadFolder;
     },
-    getFileById() { return { setSharing() {} }; },
+    getFileById(id) { return { setSharing() { sharedDriveFiles.add(id); } }; },
     Access: { ANYONE_WITH_LINK: 'anyone' },
     Permission: { VIEW: 'view' }
   },
@@ -288,4 +289,21 @@ assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === reque
 assert.equal(adminList.requests.find((row) => row['رقم الطلب'] === requestId)['عدد المعارض'], '400');
 assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === pendingId), false, 'unfinished uploads must stay out of the admin queue');
 assert.equal(post({ action: 'complete', requestId: pendingId }).ok, false, 'an incomplete request cannot be finalized');
-console.log('OK Apps Script accepts 500 works and 500 certificates, verifies completion, resumes duplicate batches, and hides unfinished uploads');
+const approval = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', cardNumber: 'BM-2026-0001'
+}, 'approvalCallback');
+assert.equal(approval.ok, true);
+const publicProfiles = getJsonp({ action: 'profiles' }, 'publicProfilesCallback');
+const publicArtist = publicProfiles.artists.find((artist) => artist.id === requestId);
+assert.ok(publicArtist, 'approved artists should appear in the public profile list');
+assert.equal(publicArtist.stats.certificates, 500);
+assert.equal(publicArtist.certificates.length, publicArtist.stats.certificates, 'the visible certificate list should match the public counter');
+assert.deepEqual(publicArtist.certificates[0], {
+  title: { ar: 'شهادة 1', en: 'Certificate 1' },
+  issuer: { ar: 'جهة اختبار', en: 'Test Body' },
+  year: '2025'
+});
+assert.equal('fileUrl' in publicArtist.certificates[0], false, 'uploaded certificate documents should stay private by default');
+assert.equal(sharedDriveFiles.has('mock-file-1'), true, 'approved artwork images remain publicly readable');
+assert.equal(sharedDriveFiles.has('mock-file-501'), false, 'certificate documents must not be shared automatically');
+console.log('OK Apps Script accepts 500 works and 500 certificates, exposes certificate details that match the public counter without sharing uploaded certificate files, verifies completion, resumes duplicate batches, and hides unfinished uploads');

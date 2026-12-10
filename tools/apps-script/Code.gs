@@ -302,7 +302,11 @@ function publicProfiles_(params) {
           description: bilingual_(work['الوصف (عربي)'], work['الوصف (إنجليزي)']),
           imageUrl: driveThumb_(work['رابط الصورة'], 1400)
         })),
-        certificates: []
+        certificates: (certificatesByRequest[id] || []).map((certificate) => ({
+          title: bilingual_(certificate['العنوان (عربي)'], certificate['العنوان (إنجليزي)']),
+          issuer: bilingual_(certificate['الجهة (عربي)'], certificate['الجهة (إنجليزي)']),
+          year: String(certificate['السنة'] || '')
+        }))
       };
     });
     return reply_(params, { ok: true, artists });
@@ -342,8 +346,9 @@ function driveThumb_(url, size) {
   return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + size : '';
 }
 
-/* Approval publishes the portrait and work images (anyone with the link);
-   certificates and contact details stay private. */
+/* Approval publishes the portrait and work images (anyone with the link).
+   Public profiles include certificate details, but uploaded certificate files
+   and contact details remain private. */
 function publishRequestFiles_(requestId, sheet, row) {
   const values = sheet.getRange(row, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
   shareDriveFile_(values[14]);

@@ -26,7 +26,7 @@ const strings = {
     viewSample: 'عرض مثال',
     languageLabel: 'اللغة',
     eyebrow: 'خطوة واحدة لبداية ملفك الفني',
-    title: 'قدّم أعمالك<br /><em>ببساطة ووضوح</em>',
+    title: 'قدّم أعمالك<br /><em>بثقة واحترافية</em>',
     intro: 'أدخل معلوماتك، أضف أعمالك وشهاداتك، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.',
     stepsLabel: 'مراحل الطلب',
     num1: '١',
@@ -64,7 +64,7 @@ const strings = {
     email: 'البريد الإلكتروني',
     phone: 'رقم الجوال',
     worksTitle: 'الأعمال الفنية',
-    worksHint: 'أضف عملًا واحدًا على الأقل. الصيغ المقبولة: JPG أو PNG أو WebP.',
+    worksHint: 'حقل رفع واحد لكل عمل. الصيغ المقبولة: JPG أو PNG أو WebP، وأضف عملًا آخر عند الحاجة.',
     addWork: '+ أضف عملًا آخر',
     certificatesTitle: 'الشهادات والمستندات',
     certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.',
@@ -122,7 +122,7 @@ const strings = {
     viewSample: 'View sample',
     languageLabel: 'Language',
     eyebrow: 'One step to start your artist profile',
-    title: 'Share your work<br /><em>simply and clearly</em>',
+    title: 'Share your work<br /><em>with confidence</em>',
     intro: 'Enter your details, add your works and certificates, and review every file before sending. Your profile will not be public until it has been reviewed and approved.',
     stepsLabel: 'Application steps',
     num1: '1',
@@ -160,7 +160,7 @@ const strings = {
     email: 'Email address',
     phone: 'Mobile number',
     worksTitle: 'Artworks',
-    worksHint: 'Add at least one work. Accepted formats: JPG, PNG, or WebP.',
+    worksHint: 'One upload field per work. Accepted formats: JPG, PNG, or WebP; add another work when needed.',
     addWork: '+ Add another work',
     certificatesTitle: 'Certificates & documents',
     certificatesHint: 'Optional — add what supports your profile; the admin will review it before publication.',
@@ -556,12 +556,14 @@ function revealCard(card) {
   if (first) first.focus({ preventScroll: true });
 }
 
-function addWork() {
+function addWork({ reveal = true } = {}) {
   if (worksList.children.length >= maxWorks) return;
   const card = createWorkCard();
   worksList.append(card);
   updateRepeatControls();
-  revealCard(card);
+  /* The first card is part of the page: revealing it would scroll the form
+     to the middle on every load. Only cards the artist adds are revealed. */
+  if (reveal) revealCard(card);
 }
 
 document.querySelectorAll('[data-lang]').forEach((button) => {
@@ -576,7 +578,7 @@ addCertificateButton.addEventListener('click', () => {
   updateRepeatControls();
   revealCard(card);
 });
-addWork();
+addWork({ reveal: false });
 
 const artistImageField = makeUploadField({ id: 'artist-image', titleKey: 'artistImageTitle', hintKey: 'artistImageHint', accept: 'image/jpeg,image/png,image/webp', kind: 'profile' });
 document.querySelector('#artist-image-upload').append(artistImageField);

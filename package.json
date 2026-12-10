@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node tools/dev-server.mjs",
-    "check": "node --check tools/dev-server.mjs && node --check tools/mock-store.mjs && node --check assets/js/i18n.js && node --check assets/js/sheets-admin.js && node --check assets/js/sheets-config.js && node --check assets/js/sheets-public.js && node --check assets/js/sheets-submit.js && node --check profile/profile.js && node --check apply/apply.js && node --check admin/admin.js && node --check tools/test-system.mjs && node --check tools/test-upload-protocol.mjs && node --check tools/test-apps-script.mjs && node --check assets/js/static-api.js && node --check < tools/apps-script/Code.gs",
-    "test": "node tools/test-system.mjs && node tools/test-upload-protocol.mjs && node tools/test-apps-script.mjs",
+    "check": "node --check tools/dev-server.mjs && node --check tools/mock-store.mjs && node --check assets/js/i18n.js && node --check assets/js/translation.js && node --check assets/js/sheets-admin.js && node --check assets/js/sheets-config.js && node --check assets/js/sheets-public.js && node --check assets/js/sheets-submit.js && node --check profile/profile.js && node --check apply/apply.js && node --check admin/admin.js && node --check tools/test-system.mjs && node --check tools/test-translation.mjs && node --check tools/test-upload-protocol.mjs && node --check tools/test-apps-script.mjs && node --check assets/js/static-api.js && node --check < tools/apps-script/Code.gs",
+    "test": "node tools/test-system.mjs && node tools/test-translation.mjs && node tools/test-upload-protocol.mjs && node tools/test-apps-script.mjs",
     "skills:install": "npx --yes skills install --agent claude-code -y"
   },
   "dependencies": {

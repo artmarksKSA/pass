@@ -1,10 +1,13 @@
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209ac';
-import { readSheet, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209s';
+import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ag';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
 const cardsMount = document.querySelector('#artist-cards');
+const artistEditsNotice = document.querySelector('#artist-edits-notice');
+const artistEditsMount = document.querySelector('#artist-edits-list');
+const artistEditCount = document.querySelector('#artist-edit-count');
 const statusMount = document.querySelector('#dashboard-status');
 const gate = document.querySelector('#admin-gate');
 const gateForm = document.querySelector('#gate-form');
@@ -18,7 +21,7 @@ const KEY_SESSION = 'basamat.admin.key';
 const KEY_PERSISTENT = 'basamat.admin.key.persistent';
 const searchInput = document.querySelector('#application-search');
 const filterInput = document.querySelector('#status-filter');
-const state = { applications: [], artists: [], selectedId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar' };
+const state = { applications: [], artists: [], pendingEdits: [], selectedId: null, selectedEditId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar', mode: 'sheets' };
 const statusLabels = { pending: 'جديد', in_review: 'قيد المراجعة', needs_info: 'بحاجة لاستكمال', approved: 'معتمد', rejected: 'معتذر عنه' };
 const contentLabels = {
   ar: {
@@ -143,10 +146,10 @@ function showGate(message = '') {
 function hideGate() {
   if (gate) gate.hidden = true;
   if (dashboardMain) dashboardMain.hidden = false;
-  if (signOutButton) signOutButton.hidden = false;
+  if (signOutButton) signOutButton.hidden = state.mode === 'mock' || state.mode === 'static';
   if (modeBadge) {
-    modeBadge.textContent = 'متصل بالشيت';
-    modeBadge.classList.add('is-live');
+    modeBadge.textContent = state.mode === 'mock' || state.mode === 'static' ? 'وضع المعاينة' : 'متصل بالشيت';
+    modeBadge.classList.toggle('is-live', state.mode === 'sheets');
   }
 }
 
@@ -185,6 +188,24 @@ function updateSummary() {
   document.querySelector('#count-active').textContent = String(active);
   document.querySelector('#tab-application-count').textContent = String(state.applications.length);
   document.querySelector('#tab-card-count').textContent = String(state.artists.length);
+}
+
+function renderArtistEditsNotice() {
+  if (!artistEditsNotice || !artistEditsMount) return;
+  const edits = Array.isArray(state.pendingEdits) ? state.pendingEdits : [];
+  artistEditCount.textContent = String(edits.length);
+  artistEditsNotice.hidden = edits.length === 0;
+  artistEditsMount.innerHTML = edits.map((edit) => {
+    const app = state.applications.find((entry) => entry.id === edit.requestId);
+    const artistName = pick(app?.profile?.displayName || edit.profile?.displayName) || contentLabel('artist');
+    const additions = [
+      edit.works?.length ? `${edit.works.length} عمل جديد` : '',
+      edit.certificates?.length ? `${edit.certificates.length} شهادة جديدة` : '',
+      'تحديث عدد المعارض'
+    ].filter(Boolean).join(' · ');
+    const reviewState = edit.status === 'approving' ? 'اعتماد غير مكتمل — أعد المحاولة' : 'بانتظار المراجعة';
+    return `<article class="artist-edit-notice-item"><div><strong>${escapeHtml(artistName)}</strong><span dir="ltr">${escapeHtml(edit.requestId || '')}</span><small>${escapeHtml(reviewState)} · ${escapeHtml(additions)}${edit.submittedAt ? ` · ${escapeHtml(edit.submittedAt)}` : ''}</small></div><button class="button button-secondary" type="button" data-open-artist-edit="${escapeHtml(edit.changeId || edit.id)}">مراجعة التعديل</button></article>`;
+  }).join('');
 }
 
 function filteredApplications() {
@@ -246,6 +267,39 @@ function renderReviewItem(item, kind, index, { publishable = true } = {}) {
   return `<article class="review-item" data-review-item data-item-kind="${kind}" data-item-id="${escapeHtml(item.id)}">${thumbnail}<div class="review-copy"><strong>${escapeHtml(pick(item.title) || contentLabel(kind === 'work' ? 'work' : 'certificate'))}</strong><span>${escapeHtml(detail)}</span>${toggle}</div>${link}</article>`;
 }
 
+function renderEditComparison(label, currentValue, proposedValue) {
+  return `<div class="artist-edit-compare"><span>${escapeHtml(label)}</span><div><small>المنشور حاليًا</small><strong>${escapeHtml(currentValue || '—')}</strong></div><div><small>المقترح</small><strong>${escapeHtml(proposedValue || '—')}</strong></div></div>`;
+}
+
+function renderArtistEditReview(edit, app) {
+  const current = app?.profile || {};
+  const proposed = edit.profile || {};
+  const editWorks = Array.isArray(edit.works) ? edit.works : [];
+  const editCertificates = Array.isArray(edit.certificates) ? edit.certificates : [];
+  const workMarkup = editWorks.length
+    ? editWorks.map((item, index) => renderReviewItem(item, 'work', `edit-${index}`, { publishable: false })).join('')
+    : '<p class="empty-review">لا توجد أعمال جديدة ضمن هذا التعديل.</p>';
+  const certificateMarkup = editCertificates.length
+    ? editCertificates.map((item, index) => renderReviewItem(item, 'certificate', `edit-${index}`, { publishable: false })).join('')
+    : '<p class="empty-review">لا توجد شهادات جديدة ضمن هذا التعديل.</p>';
+  const approvalInterrupted = edit.status === 'approving';
+  const reviewActions = `<button class="button button-primary" type="button" data-review-artist-edit="approve" data-change-id="${escapeHtml(edit.changeId || edit.id)}">${approvalInterrupted ? 'إعادة محاولة الاعتماد' : 'اعتماد التعديلات'}</button>${approvalInterrupted ? '' : `<button class="button button-danger" type="button" data-review-artist-edit="reject" data-change-id="${escapeHtml(edit.changeId || edit.id)}">رفض التعديل</button>`}`;
+  return `<section class="artist-edit-review" aria-labelledby="artist-edit-review-title" data-current-edit="${escapeHtml(edit.changeId || edit.id)}">
+    <header class="artist-edit-review-heading"><div><span class="eyebrow">${approvalInterrupted ? 'اعتماد غير مكتمل' : 'مقترح غير منشور'}</span><h3 id="artist-edit-review-title">مراجعة تعديل الفنان</h3><p>${approvalInterrupted ? 'توقّف الاعتماد قبل اكتماله. أعد المحاولة؛ ستظل الإضافات خاصة حتى يكتمل الاعتماد.' : 'لن تتغير بيانات الملف العام أو تُنشر الإضافات قبل اعتمادك.'}</p></div><span class="edit-id" dir="ltr">${escapeHtml(edit.changeId || edit.id)}</span></header>
+    <div class="artist-edit-profile-changes">
+      ${renderEditComparison('عدد المعارض', String(edit.currentExhibitionCount ?? edit.baseExhibitionCount ?? current.exhibitionCount ?? 0), String(proposed.exhibitionCount ?? 0))}
+    </div>
+    <div class="detail-section"><h4>الأعمال الجديدة (${editWorks.length})</h4><div class="review-items">${workMarkup}</div></div>
+    <div class="detail-section"><h4>الشهادات الجديدة (${editCertificates.length})</h4><div class="review-items">${certificateMarkup}</div><p class="edit-private-note">ستظهر بيانات الشهادات الوصفية بعد الاعتماد، أما الملفات المرفوعة فتبقى خاصة ولا تُنشر تلقائيًا.</p></div>
+    <label class="card-number-field"><span>ملاحظة داخلية (اختياري)</span><textarea data-artist-edit-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(edit.reviewNote || '')}</textarea></label>
+    <div class="review-actions">${reviewActions}</div>
+  </section>`;
+}
+
+function renderArtistEditLinkPanel(requestId) {
+  return `<section class="artist-edit-link-panel" aria-label="رابط تعديل الفنان"><div><span class="eyebrow">دخول الفنان</span><h3>رابط إرسال التعديلات</h3><p>أنشئ الرابط ثم انسخه وأرسله للفنان يدويًا. إنشاء رابط جديد يُبطل الرابط السابق.</p><button class="button button-secondary" type="button" data-create-artist-edit-link data-request-id="${escapeHtml(requestId)}">إنشاء رابط الفنان</button></div><div class="artist-edit-link-result" data-artist-edit-link-result hidden><label><span>الرابط الخاص — لا تنشره للعامة</span><input type="url" readonly dir="ltr" data-artist-edit-link-value /></label><button class="button button-secondary" type="button" data-copy-artist-edit-link>نسخ الرابط</button></div></section>`;
+}
+
 function renderIssuedCard(artist) {
   /* Printed cards carry the card number, so the QR opens the number. */
   const url = publicUrl(artist.cardNumber || artist.id);
@@ -271,12 +325,21 @@ function renderDetail(app) {
     : '';
   const workItems = Array.isArray(app.works) ? app.works : [];
   const certificateItems = Array.isArray(app.certificates) ? app.certificates : [];
+  const pendingEditsForApp = state.pendingEdits.filter((edit) => edit.requestId === app.id);
+  const pendingEdit = pendingEditsForApp.find((edit) => edit.changeId === state.selectedEditId)
+    || pendingEditsForApp[0];
+  const publishedExhibitionCount = pendingEdit?.currentExhibitionCount
+    ?? pendingEdit?.baseExhibitionCount
+    ?? app.profile?.exhibitionCount
+    ?? 0;
   detailMount.innerHTML = `<article class="detail-content" data-current-application="${escapeHtml(app.id)}">
     <header class="detail-top"><div><span class="eyebrow">تفاصيل الطلب</span><h2>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</h2><span class="detail-id" dir="ltr">${escapeHtml(app.id)}</span></div>${statusPill(app.status)}</header>
-    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('عدد المعارض', String(app.profile?.exhibitionCount ?? 0))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
+    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('عدد المعارض', String(publishedExhibitionCount))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
     <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
     <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
     ${issued ? renderIssuedCard(issued) : ''}
+    ${pendingEdit ? renderArtistEditReview(pendingEdit, app) : ''}
+    ${issued ? renderArtistEditLinkPanel(app.id) : ''}
     <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${artist || app.status === 'approved' ? `<button class="button button-secondary" type="button" data-save-note>حفظ رقم البطاقة والملاحظة</button>` : `<button class="button button-secondary" type="button" data-review-action="in_review">بدء المراجعة</button><button class="button button-secondary" type="button" data-review-action="needs_info">طلب استكمال</button><button class="button button-primary" type="button" data-review-action="approve">اعتماد وإنشاء بطاقة</button><button class="button button-danger" type="button" data-review-action="rejected">اعتذار</button>`}</div></section>
     ${issued ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
   </article>`;
@@ -287,7 +350,8 @@ function renderDetail(app) {
 function renderCards() {
   cardsMount.innerHTML = state.artists.map((artist) => {
     const url = publicUrl(artist.cardNumber || artist.id);
-    return `<article class="artist-card"><div><span class="eyebrow">${artist.active ? 'بطاقة فعّالة' : 'بطاقة موقوفة'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${artist.active ? '' : ' is-inactive'}">${artist.active ? 'الرابط يعمل' : 'الملف مخفي مؤقتًا'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button>${artist.source === 'sheet' ? '' : `<button class="button ${artist.active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-next-active="${artist.active ? 'false' : 'true'}">${artist.active ? 'إيقاف البطاقة' : 'إعادة التفعيل'}</button>`}</div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
+    const requestId = artist.source === 'sheet' ? artist.id : (artist.applicationId || artist.id);
+    return `<article class="artist-card"><div><span class="eyebrow">${artist.active ? 'بطاقة فعّالة' : 'بطاقة موقوفة'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${artist.active ? '' : ' is-inactive'}">${artist.active ? 'الرابط يعمل' : 'الملف مخفي مؤقتًا'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button>${artist.active ? `<button class="button button-secondary" type="button" data-create-artist-edit-link data-request-id="${escapeHtml(requestId)}">إنشاء رابط تعديل</button>` : ''}${artist.source === 'sheet' ? '' : `<button class="button ${artist.active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-next-active="${artist.active ? 'false' : 'true'}">${artist.active ? 'إيقاف البطاقة' : 'إعادة التفعيل'}</button>`}</div><div class="artist-edit-link-result" data-artist-edit-link-result hidden><label><span>الرابط الخاص — أرسله يدويًا</span><input type="url" readonly dir="ltr" data-artist-edit-link-value /></label><button class="button button-secondary" type="button" data-copy-artist-edit-link>نسخ الرابط</button></div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
   }).join('') || '<p class="empty-review">لا توجد بطاقات صادرة بعد.</p>';
   cardsMount.querySelectorAll('[data-qr-for]').forEach((mount) => {
     const artist = state.artists.find((entry) => entry.id === mount.dataset.qrFor);
@@ -326,6 +390,7 @@ function setContentLanguage(lang) {
   document.querySelectorAll('[data-content-lang]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.contentLang === lang));
   });
+  renderArtistEditsNotice();
   renderList();
   restoreDetailFormState(saved);
   renderCards();
@@ -333,13 +398,14 @@ function setContentLanguage(lang) {
 }
 
 async function translateAdminContent(lang, requestId) {
-  const content = { applications: state.applications, artists: state.artists };
+  const content = { applications: state.applications, artists: state.artists, pendingEdits: state.pendingEdits };
   const options = { skipKeys: ['displayName'] };
   if (!countMissingBilingualFields(content, lang, options)) return;
   announce(contentLabel('translating'));
   const result = await translateMissingBilingualFields(content, lang, options);
   if (requestId !== contentTranslationSequence || state.contentLang !== lang) return;
   const saved = state.selectedId ? captureDetailFormState() : null;
+  renderArtistEditsNotice();
   renderList();
   restoreDetailFormState(saved);
   renderCards();
@@ -383,17 +449,20 @@ function sheetBanner(payload) {
   if (!title || !copy) return;
   const time = payload?.generatedAt ? new Date(payload.generatedAt) : new Date();
   const clock = Number.isNaN(time.getTime()) ? '' : time.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' });
-  title.textContent = 'متصل بالشيت.';
-  copy.textContent = `${state.applications.length} طلبًا في السجل${clock ? ` · آخر قراءة ${clock}` : ''}.`;
+  title.textContent = state.mode === 'mock' || state.mode === 'static' ? 'معاينة محلية.' : 'متصل بالشيت.';
+  copy.textContent = state.mode === 'mock' || state.mode === 'static'
+    ? 'الطلبات والتعديلات هنا تجريبية وتُحفظ في الذاكرة أو هذا المتصفح فقط.'
+    : `${state.applications.length} طلبًا في السجل${clock ? ` · آخر قراءة ${clock}` : ''}.`;
 }
 
 async function loadDashboard({ keepSelection = true, preloaded = null } = {}) {
   const key = storedKey();
-  if (!key) {
+  const localMode = !window.SHEETS_WEB_APP_URL;
+  if (!key && !localMode) {
     showGate();
     return;
   }
-  announce(preloaded ? 'جارٍ تجهيز اللوحة…' : 'جارٍ قراءة الطلبات من الشيت…');
+  announce(preloaded ? 'جارٍ تجهيز اللوحة…' : localMode ? 'جارٍ تجهيز بيانات المعاينة…' : 'جارٍ قراءة الطلبات من الشيت…');
   try {
     const payload = preloaded || await readSheet({ key });
     if (!payload?.ok) {
@@ -406,16 +475,31 @@ async function loadDashboard({ keepSelection = true, preloaded = null } = {}) {
       }
       throw new Error(error);
     }
-    state.applications = mapSheetData(payload);
-    state.artists = await liveArtists(state.applications);
+    if (payload.mode === 'mock' || payload.mode === 'static') {
+      state.mode = payload.mode;
+      state.applications = (Array.isArray(payload.applications) ? payload.applications : [])
+        .map((app) => ({ ...app, source: app.source || payload.mode }));
+      state.artists = (Array.isArray(payload.artists) ? payload.artists : [])
+        .map((artist) => ({ ...artist, source: artist.source || payload.mode }));
+      state.pendingEdits = Array.isArray(payload.pendingEdits) ? payload.pendingEdits : [];
+    } else {
+      state.mode = 'sheets';
+      state.applications = mapSheetData(payload);
+      state.artists = await liveArtists(state.applications);
+      state.pendingEdits = mapPendingArtistEdits(payload);
+    }
     if (!keepSelection) state.selectedId = null;
     if (state.selectedId && !state.applications.some((app) => app.id === state.selectedId)) state.selectedId = null;
+    if (state.selectedEditId && !state.pendingEdits.some((edit) => (edit.changeId || edit.id) === state.selectedEditId)) state.selectedEditId = null;
     updateSummary();
+    renderArtistEditsNotice();
     renderList();
     renderCards();
     sheetBanner(payload);
     hideGate();
-    announce(`تم تحديث ${state.applications.length} طلبًا من الشيت.`);
+    announce(state.mode === 'mock' || state.mode === 'static'
+      ? 'تم تحديث بيانات المعاينة.'
+      : `تم تحديث ${state.applications.length} طلبًا من الشيت.`);
   } catch (error) {
     showGate(gateMessage(error instanceof Error ? error.message : ''));
     announce(error instanceof Error ? error.message : 'تعذر الاتصال بالشيت.', true);
@@ -558,6 +642,81 @@ async function copyUrl(url) {
   }
 }
 
+async function createArtistEditLinkFromButton(button) {
+  const requestId = button.dataset.requestId;
+  if (!requestId) return;
+  button.disabled = true;
+  try {
+    const result = await createArtistEditLink({ key: storedKey(), requestId });
+    if (!result?.ok || !result.token) throw new Error(result?.error || 'تعذر إنشاء رابط الفنان.');
+    const link = new URL('../apply/', window.location.href);
+    link.searchParams.set('edit', result.requestId || requestId);
+    link.searchParams.set('token', result.token);
+    const panel = button.closest('.artist-edit-link-panel') || button.closest('.artist-card');
+    const resultMount = panel?.querySelector('[data-artist-edit-link-result]');
+    const input = resultMount?.querySelector('[data-artist-edit-link-value]');
+    if (!resultMount || !input) throw new Error('تعذر عرض الرابط؛ أعد المحاولة.');
+    input.value = link.toString();
+    resultMount.hidden = false;
+    announce('تم إنشاء رابط الدخول. انسخه وأرسله للفنان يدويًا؛ لم يُرسل تلقائيًا.');
+  } catch (error) {
+    announce(error instanceof Error ? error.message : 'تعذر إنشاء رابط الفنان.', true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function copyArtistEditLink(button) {
+  const input = button.closest('.artist-edit-link-result')?.querySelector('[data-artist-edit-link-value]');
+  if (!input?.value) return;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    announce('تم نسخ رابط الفنان. أرسله يدويًا إلى الفنان المقصود.');
+  } catch {
+    input.focus();
+    input.select();
+    announce('حدّد الرابط الظاهر وانسخه يدويًا.');
+  }
+}
+
+async function reviewPendingArtistEdit(button) {
+  const changeId = button.dataset.changeId;
+  const decision = button.dataset.reviewArtistEdit;
+  const section = button.closest('[data-current-edit]');
+  if (!changeId || !['approve', 'reject'].includes(decision) || !section) return;
+  if (decision === 'reject' && !window.confirm('هل تريد رفض هذا التعديل؟ ستبقى بيانات الملف العام كما هي.')) return;
+  const buttons = section.querySelectorAll('button');
+  buttons.forEach((item) => { item.disabled = true; });
+  try {
+    const result = await reviewArtistEdit({
+      key: storedKey(),
+      changeId,
+      decision,
+      note: section.querySelector('[data-artist-edit-note]')?.value.trim() || ''
+    });
+    if (!result?.ok) throw new Error(result?.error || 'تعذر حفظ قرار التعديل.');
+    await loadDashboard();
+    announce(decision === 'approve'
+      ? 'اعتُمد التعديل ونُشرت بياناته. بقيت ملفات الشهادات خاصة.'
+      : 'رُفض التعديل؛ لم تتغير البيانات المنشورة.');
+  } catch (error) {
+    announce(error instanceof Error ? error.message : 'تعذر حفظ قرار التعديل.', true);
+    buttons.forEach((item) => { item.disabled = false; });
+  }
+}
+
+function openArtistEdit(changeId) {
+  const edit = state.pendingEdits.find((item) => (item.changeId || item.id) === changeId);
+  if (!edit) return;
+  state.selectedId = edit.requestId;
+  state.selectedEditId = changeId;
+  state.filter = 'all';
+  filterInput.value = 'all';
+  setTab('applications');
+  renderList();
+  detailMount.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function downloadQr(id) {
   const mount = document.querySelector(`[data-qr-for="${CSS.escape(id)}"]`);
   const svg = mount?.querySelector('svg');
@@ -589,6 +748,26 @@ searchInput.addEventListener('input', () => { state.query = searchInput.value; r
 filterInput.addEventListener('change', () => { state.filter = filterInput.value; renderList(); });
 
 document.addEventListener('click', (event) => {
+  const openEdit = event.target.closest('[data-open-artist-edit]');
+  if (openEdit) {
+    openArtistEdit(openEdit.dataset.openArtistEdit);
+    return;
+  }
+  const createEditLink = event.target.closest('[data-create-artist-edit-link]');
+  if (createEditLink) {
+    createArtistEditLinkFromButton(createEditLink);
+    return;
+  }
+  const copyEditLink = event.target.closest('[data-copy-artist-edit-link]');
+  if (copyEditLink) {
+    copyArtistEditLink(copyEditLink);
+    return;
+  }
+  const reviewEdit = event.target.closest('[data-review-artist-edit]');
+  if (reviewEdit) {
+    reviewPendingArtistEdit(reviewEdit);
+    return;
+  }
   const select = event.target.closest('[data-select-application]');
   if (select) {
     state.selectedId = select.dataset.selectApplication;
@@ -619,5 +798,5 @@ document.addEventListener('click', (event) => {
   if (download) downloadQr(download.dataset.downloadQr);
 });
 
-if (storedKey()) loadDashboard({ keepSelection: false });
+if (storedKey() || !window.SHEETS_WEB_APP_URL) loadDashboard({ keepSelection: false });
 else showGate();

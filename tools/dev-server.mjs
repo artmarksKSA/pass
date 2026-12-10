@@ -285,6 +285,26 @@ function normalizeApplication(payload, uploadedFiles) {
   };
 }
 
+function normalizeEditUpload(file, kind) {
+  if (!file || typeof file !== 'object' || typeof file.base64 !== 'string') throw new HttpError(400, 'تعذر قراءة أحد ملفات التعديل.');
+  const base64 = file.base64.replace(/^data:[^;]+;base64,/, '');
+  if (!base64 || base64.length > 4 * Math.ceil(maxFileSize / 3) || base64.length % 4 !== 0
+    || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new HttpError(400, 'حجم ملف التعديل أو ترميزه غير صالح.');
+  const buffer = Buffer.from(base64, 'base64');
+  if (!buffer.length || buffer.length > maxFileSize) throw new HttpError(413, 'حجم الملف يتجاوز 5 MB.');
+  const mime = sniffMime(buffer);
+  const isImage = ['image/jpeg', 'image/png', 'image/webp'].includes(mime);
+  if (!mime || (kind === 'works' && !isImage)) throw new HttpError(400, 'صيغة ملف التعديل غير مدعومة.');
+  const declared = String(file.type || '').split(';')[0].trim().toLowerCase();
+  if (declared && declared !== mime) throw new HttpError(400, 'امتداد الملف لا يطابق محتواه.');
+  const id = randomUUID();
+  const name = cleanFilename(file.name);
+  return {
+    record: { id, name, type: mime, size: buffer.length, url: `/api/admin/media/${encodeURIComponent(id)}` },
+    stored: { id, name, type: mime, buffer }
+  };
+}
+
 function sendFile(response, file, download = false) {
   const safeName = file.name.replace(/[\r\n"\\]/g, '_');
   response.writeHead(200, {
@@ -336,6 +356,18 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
       if (request.method === 'GET' && pathname === '/api/admin/dashboard') {
         return json(response, 200, { ok: true, ...store.getDashboard() });
       }
+      if (request.method === 'GET' && pathname === '/api/artist-editor') {
+        const result = store.getArtistEditor(url.searchParams.get('requestId') || '', url.searchParams.get('token') || '');
+        return json(response, result.ok ? 200 : 403, result);
+      }
+      if (request.method === 'GET' && pathname === '/api/artist-edit-status') {
+        const result = store.getArtistEditStatus(
+          url.searchParams.get('requestId') || '',
+          url.searchParams.get('token') || '',
+          url.searchParams.get('changeId') || ''
+        );
+        return json(response, result.ok ? 200 : 403, result);
+      }
       if (request.method === 'GET' && pathname === '/api/public-profile') {
         const id = url.searchParams.get('id') || '';
         const artist = store.getPublicProfile(id);
@@ -362,6 +394,35 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         const application = store.addApplication(applicationData);
         for (const file of applicationData.buffers) files.set(file.id, { ...file, buffer: file.buffer });
         return json(response, 201, { ok: true, applicationId: application.id });
+      }
+      if (request.method === 'POST' && pathname === '/api/admin/artist-edit-link') {
+        const body = await readJson(request);
+        const result = store.createArtistEditLink(String(body.requestId || ''));
+        return json(response, result.ok ? 200 : 400, result);
+      }
+      if (request.method === 'POST' && pathname === '/api/artist-edits') {
+        const body = await readJson(request, 32 * 1024 * 1024);
+        let result;
+        if (body.action === 'artist-edit-start') {
+          result = store.startArtistEdit(body);
+        } else if (body.action === 'artist-edit-append') {
+          const kind = String(body.kind || '');
+          if (!['works', 'certificates'].includes(kind) || !Array.isArray(body.items)) throw new HttpError(400, 'دفعة التعديل غير صالحة.');
+          const storedFiles = [];
+          const items = body.items.map((item) => {
+            const fileKey = kind === 'works' ? 'image' : 'file';
+            const uploaded = normalizeEditUpload(item[fileKey], kind);
+            storedFiles.push(uploaded.stored);
+            return { ...item, [fileKey]: uploaded.record };
+          });
+          result = store.appendArtistEditItems({ ...body, items });
+          if (result.ok) storedFiles.forEach((file) => files.set(file.id, file));
+        } else if (body.action === 'artist-edit-complete') {
+          result = store.completeArtistEdit(body);
+        } else {
+          throw new HttpError(400, 'إجراء التعديل غير معروف.');
+        }
+        return json(response, result.ok ? 200 : 400, result);
       }
       const reviewMatch = pathname.match(/^\/api\/admin\/applications\/([^/]+)$/);
       if (request.method === 'PATCH' && reviewMatch) {
@@ -394,6 +455,16 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         });
         if (!result) return json(response, 404, { ok: false, error: 'الطلب غير موجود.' });
         return json(response, 200, { ok: true, ...result });
+      }
+      const editReviewMatch = pathname.match(/^\/api\/admin\/artist-edits\/([^/]+)$/);
+      if (request.method === 'PATCH' && editReviewMatch) {
+        const changeId = decodeURIComponent(editReviewMatch[1]);
+        const body = await readJson(request);
+        const result = store.reviewArtistEdit(changeId, {
+          decision: String(body.decision || ''),
+          note: safeText(body.note || '', 'ملاحظة التعديل', 600, { required: false })
+        });
+        return json(response, result.ok ? 200 : 400, result);
       }
       const artistMatch = pathname.match(/^\/api\/admin\/artists\/([^/]+)$/);
       if (request.method === 'PATCH' && artistMatch) {

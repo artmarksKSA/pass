@@ -33,6 +33,16 @@ function scriptUrl() {
   return new URL(url);
 }
 
+async function localAdminRequest(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { Accept: 'application/json', ...(options.headers || {}) }
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok && payload?.ok !== false) throw new Error(payload?.error || 'admin-api-unavailable');
+  return payload || { ok: false, error: 'admin-api-unavailable' };
+}
+
 export function sheetRequest(params, { timeout = 25000 } = {}) {
   const callbackName = `${CALLBACK_PREFIX}${Date.now().toString(36)}${callbackSequence++}`;
   const url = scriptUrl();
@@ -78,10 +88,24 @@ export function sheetRequest(params, { timeout = 25000 } = {}) {
 }
 
 export function readSheet({ key }) {
+  if (!window.SHEETS_WEB_APP_URL) return localAdminRequest('/api/admin/dashboard');
   return sheetRequest({ action: 'list', key });
 }
 
-export function writeSheet({ key, requestId, status, note, cardNumber }) {
+export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], saveNote = false }) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localAdminRequest(`/api/admin/applications/${encodeURIComponent(requestId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: saveNote ? 'save_note' : status,
+        reviewNote: note,
+        cardNumber,
+        publishWorkIds,
+        publishCertificateIds
+      })
+    });
+  }
   return sheetRequest({
     action: 'update',
     key,
@@ -90,6 +114,28 @@ export function writeSheet({ key, requestId, status, note, cardNumber }) {
     note,
     cardNumber
   });
+}
+
+export function createArtistEditLink({ key, requestId }) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localAdminRequest('/api/admin/artist-edit-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestId })
+    });
+  }
+  return sheetRequest({ action: 'artist-edit-link', key, requestId });
+}
+
+export function reviewArtistEdit({ key, changeId, decision, note }) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localAdminRequest(`/api/admin/artist-edits/${encodeURIComponent(changeId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision, note })
+    });
+  }
+  return sheetRequest({ action: 'review-artist-edit', key, changeId, decision, note });
 }
 
 function bilingual(arabic, english) {
@@ -130,6 +176,53 @@ function safeCount(value) {
 }
 
 /* Sheet rows become the same shape the dashboard already renders. */
+export function mapPendingArtistEdits(data) {
+  const edits = Array.isArray(data?.edits) ? data.edits : [];
+  const works = Array.isArray(data?.editWorks) ? data.editWorks : [];
+  const certificates = Array.isArray(data?.editCertificates) ? data.editCertificates : [];
+  const reviewableStatuses = new Set(['بانتظار الموافقة', 'جارٍ الاعتماد']);
+  return edits.filter((edit) => reviewableStatuses.has(edit['الحالة'])).map((edit) => {
+    const changeId = String(edit['رقم التعديل'] || '');
+    let profile = {};
+    try { profile = JSON.parse(edit['بيانات الملف المقترحة'] || '{}'); } catch { profile = {}; }
+    const editWorks = works.filter((work) => work['رقم التعديل'] === changeId).map((work, index) => ({
+      id: `${changeId}-work-${index + 1}`,
+      title: bilingual(work['العنوان (عربي)'], work['العنوان (إنجليزي)']),
+      year: String(work['السنة'] || ''),
+      medium: bilingual(work['الوسيط (عربي)'], work['الوسيط (إنجليزي)']),
+      description: bilingual(work['الوصف (عربي)'], work['الوصف (إنجليزي)']),
+      image: driveFile(work['رابط الصورة'], work['العنوان (عربي)'] || `عمل ${index + 1}`)
+    }));
+    const editCertificates = certificates.filter((certificate) => certificate['رقم التعديل'] === changeId).map((certificate, index) => ({
+      id: `${changeId}-certificate-${index + 1}`,
+      title: bilingual(certificate['العنوان (عربي)'], certificate['العنوان (إنجليزي)']),
+      issuer: bilingual(certificate['الجهة (عربي)'], certificate['الجهة (إنجليزي)']),
+      year: String(certificate['السنة'] || ''),
+      file: driveFile(certificate['رابط الملف'], certificate['العنوان (عربي)'] || `شهادة ${index + 1}`)
+    }));
+    const rawCurrentExhibitions = edit['عدد المعارض قبل التعديل'];
+    const currentExhibitionCount = rawCurrentExhibitions == null || String(rawCurrentExhibitions).trim() === ''
+      ? null
+      : safeCount(rawCurrentExhibitions);
+    return {
+      id: changeId,
+      changeId,
+      requestId: String(edit['رقم الطلب'] || ''),
+      status: edit['الحالة'] === 'جارٍ الاعتماد' ? 'approving' : 'pending',
+      submittedAt: edit['تاريخ الإرسال'] || '',
+      profile,
+      works: editWorks,
+      certificates: editCertificates,
+      currentExhibitionCount,
+      currentCounts: {
+        works: safeCount(edit['عدد الأعمال الحالية']),
+        certificates: safeCount(edit['عدد الشهادات الحالية'])
+      },
+      reviewNote: edit['ملاحظات الإدارة'] || ''
+    };
+  });
+}
+
 export function mapSheetData(data) {
   const requests = Array.isArray(data?.requests) ? data.requests : [];
   const works = Array.isArray(data?.works) ? data.works : [];

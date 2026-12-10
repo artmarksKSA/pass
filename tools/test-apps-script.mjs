@@ -11,6 +11,9 @@ const scriptProperties = new Map();
 const translationCache = new Map();
 let translationCalls = 0;
 let uploadFolder = null;
+let uuidSequence = 0;
+let failAfterNextAppendOnSheet = '';
+let failAfterNextEditStatusValue = '';
 
 class MockRange {
   constructor(sheet, row, column, rowCount = 1, columnCount = 1) {
@@ -29,6 +32,12 @@ class MockRange {
       }));
   }
 
+  getValues() {
+    return Array.from({ length: this.rowCount }, (_, rowOffset) =>
+      Array.from({ length: this.columnCount }, (_, columnOffset) =>
+        this.sheet.rows[this.row + rowOffset - 1]?.[this.column + columnOffset - 1] ?? ''));
+  }
+
   getValue() {
     return this.sheet.rows[this.row - 1]?.[this.column - 1] ?? '';
   }
@@ -41,6 +50,11 @@ class MockRange {
   setValue(value) {
     this.sheet.ensureRow(this.row);
     this.sheet.rows[this.row - 1][this.column - 1] = value;
+    if (this.sheet.name === 'تعديلات الفنانين' && this.column === 4
+      && String(value) === failAfterNextEditStatusValue) {
+      failAfterNextEditStatusValue = '';
+      throw new Error('simulated failure after the edit status was saved');
+    }
     return this;
   }
 
@@ -93,6 +107,10 @@ class MockSheet {
 
   appendRow(values) {
     this.rows.push([...values]);
+    if (failAfterNextAppendOnSheet === this.name) {
+      failAfterNextAppendOnSheet = '';
+      throw new Error('simulated failure after the row was saved');
+    }
   }
 
   getRange(...args) {
@@ -151,6 +169,7 @@ const context = {
     DigestAlgorithm: { SHA_256: 'SHA_256' },
     Charset: { UTF_8: 'UTF-8' },
     base64Decode: (value) => Buffer.from(value, 'base64'),
+    getUuid: () => `00000000-0000-4000-8000-${String(++uuidSequence).padStart(12, '0')}`,
     computeDigest: (_algorithm, value) => createHash('sha256').update(String(value)).digest(),
     base64EncodeWebSafe: (value) => Buffer.from(value).toString('base64url'),
     newBlob: (bytes, type, name) => ({ bytes, type, name })
@@ -306,4 +325,170 @@ assert.deepEqual(publicArtist.certificates[0], {
 assert.equal('fileUrl' in publicArtist.certificates[0], false, 'uploaded certificate documents should stay private by default');
 assert.equal(sharedDriveFiles.has('mock-file-1'), true, 'approved artwork images remain publicly readable');
 assert.equal(sharedDriveFiles.has('mock-file-501'), false, 'certificate documents must not be shared automatically');
-console.log('OK Apps Script accepts 500 works and 500 certificates, exposes certificate details that match the public counter without sharing uploaded certificate files, verifies completion, resumes duplicate batches, and hides unfinished uploads');
+
+const editRequestId = 'REQ-2026-EDIT000000000001';
+assert.equal(post({
+  action: 'start', requestId: editRequestId, worksCount: 1, certificatesCount: 1,
+  profile: {
+    displayName: { ar: 'فنان تعديل', en: 'Artist Edit Test' },
+    city: { ar: 'وارسو', en: 'Warsaw' },
+    specialty: { ar: 'رسم', en: 'Drawing' },
+    bio: { ar: 'نبذة أصلية', en: 'Original bio' },
+    exhibitionCount: 2,
+    socials: [{ platform: 'website', url: 'https://example.org/artist' }]
+  },
+  contact: { email: 'edit@example.invalid', phone: '+48 987 654 321' },
+  profileImage: null
+}).ok, true);
+assert.equal(post({ action: 'append', requestId: editRequestId, kind: 'works', items: [makeWork(0)] }).ok, true);
+assert.equal(post({ action: 'append', requestId: editRequestId, kind: 'certificates', items: [makeCertificate(0)] }).ok, true);
+assert.equal(post({ action: 'complete', requestId: editRequestId }).ok, true);
+assert.equal(getJsonp({ action: 'update', key: 'test-admin-key', requestId: editRequestId, status: 'معتمد', cardNumber: 'BM-2026-0002' }, 'editRequestApprovalCallback').ok, true);
+const wrongAdminLink = getJsonp({ action: 'artist-edit-link', key: 'wrong', requestId: editRequestId }, 'wrongAdminLinkCallback');
+assert.equal(wrongAdminLink.error, 'admin-key-invalid', 'only the admin key can create an artist-edit link');
+const editLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId: editRequestId }, 'artistEditLinkCallback');
+assert.equal(editLink.ok, true);
+assert.match(editLink.token, /^[A-Fa-f0-9]{64}$/);
+assert.notEqual(scriptProperties.get(`ARTIST_EDIT_TOKEN_HASH_${editRequestId}`), editLink.token, 'only a token hash, not the token itself, should be stored');
+const invalidEditor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: '0'.repeat(64) }, 'invalidArtistEditorCallback');
+assert.equal(invalidEditor.error, 'artist-edit-link-invalid');
+const editor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'artistEditorCallback');
+assert.equal(editor.ok, true);
+assert.equal(editor.counts.works, 1);
+assert.equal(editor.counts.certificates, 1);
+assert.equal(editor.limits.maxNewWorks, 499);
+assert.equal('contact' in editor, false, 'the artist editor must not expose contact details');
+const fullProfile = {
+  exhibitionCount: 7,
+  displayName: { ar: 'اسم لا يسمح بتغييره', en: 'Name must stay unchanged' },
+  socials: [{ platform: 'website', url: 'https://example.org/not-allowed' }]
+};
+const editChangeId = 'EDIT-APPS-SCRIPT-0001';
+assert.equal(post({
+  action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: editChangeId,
+  profile: fullProfile, worksCount: 1, certificatesCount: 1
+}).ok, true);
+const appendedEditWork = post({
+  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: editChangeId, kind: 'works', items: [makeWork(0)]
+});
+assert.equal(appendedEditWork.ok, true, JSON.stringify(appendedEditWork));
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: editChangeId, kind: 'certificates', items: [makeCertificate(0)]
+}).ok, true);
+assert.equal(getJsonp({ action: 'profiles' }, 'profilesBeforeEditApprovalCallback').artists.find((artist) => artist.id === editRequestId).displayName.en, 'Artist Edit Test', 'staged profile changes stay unpublished');
+assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: editChangeId }).ok, true);
+const editStatus = getJsonp({ action: 'artist-edit-status', requestId: editRequestId, token: editLink.token, changeId: editChangeId }, 'artistEditStatusCallback');
+assert.equal(editStatus.status, 'بانتظار الموافقة');
+assert.equal(editStatus.savedWorks, 1);
+const editsList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'artistEditsListCallback');
+assert.equal(editsList.edits.length, 1, 'the admin list should include a pending artist edit');
+assert.equal(editsList.edits[0]['عدد المعارض قبل التعديل'], '2', 'each proposal should persist its pre-approval exhibition count for recovery');
+assert.equal(editsList.editWorks.length, 1);
+assert.equal(editsList.editCertificates.length, 1);
+const rejectedAdminDecision = getJsonp({ action: 'review-artist-edit', key: 'wrong', changeId: editChangeId, decision: 'approve' }, 'wrongEditReviewCallback');
+assert.equal(rejectedAdminDecision.error, 'admin-key-invalid');
+const approvedEdit = getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: editChangeId, decision: 'approve', note: 'تمت المراجعة' }, 'approveArtistEditCallback');
+assert.equal(approvedEdit.ok, true, JSON.stringify(approvedEdit));
+const updatedArtist = getJsonp({ action: 'profiles' }, 'profilesAfterEditApprovalCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(updatedArtist.displayName.en, 'Artist Edit Test', 'artist-edit proposals must not change name or other identity fields');
+assert.equal(updatedArtist.stats.exhibitions, 7);
+assert.deepEqual(updatedArtist.socials, [{ platform: 'website', url: 'https://example.org/artist' }]);
+assert.equal(updatedArtist.works.length, 2);
+assert.equal(updatedArtist.certificates.length, 2, 'approved certificate details should be included in the public counter');
+assert.equal('fileUrl' in updatedArtist.certificates[1], false, 'certificate file URLs must remain private');
+const addedImageId = new URL(updatedArtist.works[1].imageUrl).searchParams.get('id');
+const approvedEditList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'approvedEditListCallback');
+const addedCertificateRow = approvedEditList.certificates.find((row) => row['مصدر التعديل'] === `${editChangeId}:1`);
+const addedCertificateId = addedCertificateRow['رابط الملف'].match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1];
+assert.ok(addedImageId && sharedDriveFiles.has(addedImageId), 'the new artwork image should become public only after approval');
+assert.equal(sharedDriveFiles.has(addedCertificateId), false, 'the approved certificate file should still remain private');
+
+const interruptedChangeId = 'EDIT-APPS-RETRY-0001';
+assert.equal(post({
+  action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId,
+  profile: { exhibitionCount: 8 }, worksCount: 1, certificatesCount: 0
+}).ok, true);
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId,
+  kind: 'works', items: [makeWork(0)]
+}).ok, true);
+assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId }).ok, true);
+failAfterNextAppendOnSheet = 'الأعمال';
+const failedApproval = getJsonp({
+  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve'
+}, 'interruptedArtistEditApprovalCallback');
+assert.equal(failedApproval.ok, false, 'the simulated spreadsheet error should interrupt approval');
+const recoveredStatus = getJsonp({
+  action: 'artist-edit-status', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId
+}, 'recoveredArtistEditStatusCallback');
+assert.equal(recoveredStatus.status, 'بانتظار الموافقة', 'a failed approval should roll back to a reviewable state');
+const afterFailureProfile = getJsonp({ action: 'profiles' }, 'profileAfterInterruptedApprovalCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(afterFailureProfile.stats.exhibitions, 7, 'failed approval must roll back the exhibition count');
+assert.equal(afterFailureProfile.works.length, 2, 'partially saved work rows must stay private');
+
+/* Simulate a hard Apps Script stop after it wrote the in-progress state. */
+const editsSheetForRecovery = sheets.get('تعديلات الفنانين');
+const interruptedRow = editsSheetForRecovery.rows.findIndex((row) => row[0] === interruptedChangeId) + 1;
+assert.ok(interruptedRow > 0);
+editsSheetForRecovery.getRange(interruptedRow, 4).setValue('جارٍ الاعتماد');
+const requestSheetForRecovery = sheets.get('الطلبات');
+const requestRowForRecovery = requestSheetForRecovery.rows.findIndex((row) => row[0] === editRequestId) + 1;
+assert.ok(requestRowForRecovery > 0);
+requestSheetForRecovery.getRange(requestRowForRecovery, 16).setValue(3);
+requestSheetForRecovery.getRange(requestRowForRecovery, 17).setValue(2);
+requestSheetForRecovery.getRange(requestRowForRecovery, 20).setValue(8);
+const publicDuringInterruptedApproval = getJsonp({ action: 'profiles' }, 'publicDuringInterruptedApprovalCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(publicDuringInterruptedApproval.stats.exhibitions, 7, 'a partially written exhibition count must stay unpublished while approval is interrupted');
+assert.equal(publicDuringInterruptedApproval.works.length, 2, 'the partially written work row must remain private until approval succeeds');
+const editorDuringInterruptedApproval = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'editorDuringInterruptedApprovalCallback');
+assert.equal(editorDuringInterruptedApproval.profile.exhibitionCount, 7, 'the private editor should show the persisted baseline during recovery');
+const recoverableList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'recoverableArtistEditsCallback');
+const recoverableEdit = recoverableList.edits.find((row) => row['رقم التعديل'] === interruptedChangeId);
+assert.equal(recoverableEdit?.['الحالة'], 'جارٍ الاعتماد', 'the admin endpoint must return interrupted approvals');
+assert.equal(recoverableList.editWorks.some((row) => row['رقم التعديل'] === interruptedChangeId), true);
+failAfterNextEditStatusValue = 'معتمد';
+const failedRetry = getJsonp({
+  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve'
+}, 'failedRetryArtistEditApprovalCallback');
+assert.equal(failedRetry.ok, false, 'a retry that fails after writing the profile must remain recoverable');
+const rolledBackCounts = requestSheetForRecovery.getRange(requestRowForRecovery, 16, 1, 5).getValues()[0];
+assert.equal(rolledBackCounts[0], 2, 'retry failure must restore the original work count');
+assert.equal(rolledBackCounts[1], 2, 'retry failure must restore the original certificate count');
+assert.equal(rolledBackCounts[4], 7, 'retry failure must restore the original exhibition count, not the interrupted values');
+assert.equal(editsSheetForRecovery.getRange(interruptedRow, 4).getDisplayValue(), 'بانتظار الموافقة');
+const stillPrivateAfterRetryFailure = getJsonp({ action: 'profiles' }, 'profileAfterFailedRetryCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(stillPrivateAfterRetryFailure.stats.exhibitions, 7);
+assert.equal(stillPrivateAfterRetryFailure.works.length, 2);
+const retriedApproval = getJsonp({
+  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve'
+}, 'retriedArtistEditApprovalCallback');
+assert.equal(retriedApproval.ok, true, JSON.stringify(retriedApproval));
+const afterRetryProfile = getJsonp({ action: 'profiles' }, 'profileAfterApprovalRetryCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(afterRetryProfile.stats.exhibitions, 8, 'retry should apply the proposed exhibition count');
+assert.equal(afterRetryProfile.works.length, 3, 'retry should publish the staged work exactly once');
+const retryWorkRows = getJsonp({ action: 'list', key: 'test-admin-key' }, 'retryApprovalAdminListCallback').works
+  .filter((row) => row['مصدر التعديل'] === `${interruptedChangeId}:1`);
+assert.equal(retryWorkRows.length, 1, 'retry should not duplicate a row saved before the failure');
+
+const rejectedChangeId = 'EDIT-APPS-SCRIPT-REJECT1';
+assert.equal(post({
+  action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: rejectedChangeId,
+  profile: { ...fullProfile, exhibitionCount: 12 }, worksCount: 0, certificatesCount: 0
+}).ok, true);
+assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: rejectedChangeId }).ok, true);
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: rejectedChangeId, decision: 'reject' }, 'rejectArtistEditCallback').ok, true);
+const afterReject = getJsonp({ action: 'profiles' }, 'profilesAfterRejectCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(afterReject.stats.exhibitions, 8, 'rejected edits must not modify published profile data');
+assert.equal(afterReject.works.length, 3);
+
+const rotatedLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId: editRequestId }, 'rotatedArtistEditLinkCallback');
+assert.notEqual(rotatedLink.token, editLink.token);
+assert.equal(getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'expiredArtistEditLinkCallback').error, 'artist-edit-link-invalid', 'generating a replacement link should invalidate the old one');
+const fullPortfolioLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId }, 'fullPortfolioEditLinkCallback');
+const fullPortfolioEditor = getJsonp({ action: 'artist-editor', requestId, token: fullPortfolioLink.token }, 'fullPortfolioEditorCallback');
+assert.equal(fullPortfolioEditor.limits.maxNewWorks, 0, 'the 500-item work limit applies to approved artists');
+assert.equal(post({
+  action: 'artist-edit-start', requestId, token: fullPortfolioLink.token, changeId: 'EDIT-LIMIT-TEST-01',
+  profile: fullPortfolioEditor.profile, worksCount: 1, certificatesCount: 0
+}).ok, false, 'the Apps Script endpoint must reject artist edits beyond 500 works');
+console.log('OK Apps Script accepts 500 works and certificates, protects artist links, keeps proposals private until approval, recovers interrupted approvals without duplicate rows, and preserves private certificate files');

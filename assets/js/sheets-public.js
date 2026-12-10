@@ -17,6 +17,19 @@ function scriptUrl() {
   return new URL(url);
 }
 
+function localArtistRequest(path, params) {
+  const url = new URL(path, location.origin);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  });
+  return fetch(url.toString(), { headers: { Accept: 'application/json' } })
+    .then((response) => response.json())
+    .then((payload) => {
+      if (!payload?.ok) throw new Error(payload?.error || 'artist-edit-link-invalid');
+      return payload;
+    });
+}
+
 function publicRequest(params, { timeout = 15000 } = {}) {
   const callbackName = `${CALLBACK_PREFIX}${Date.now().toString(36)}${callbackSequence++}`;
   const url = scriptUrl();
@@ -83,4 +96,22 @@ export async function loadPublishedArtist(id) {
   if (!payload?.ok || !Array.isArray(payload.artists)) return null;
   return payload.artists.find((artist) => [artist.id, artist.cardNumber]
     .some((value) => String(value || '').trim().toLowerCase() === wanted)) || null;
+}
+
+export async function loadArtistEditor(requestId, token) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localArtistRequest('/api/artist-editor', { requestId, token });
+  }
+  const payload = await publicRequest({ action: 'artist-editor', requestId, token });
+  if (!payload?.ok) throw new Error(payload?.error || 'artist-edit-link-invalid');
+  return payload;
+}
+
+export async function loadArtistEditStatus(requestId, token, changeId) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localArtistRequest('/api/artist-edit-status', { requestId, token, changeId });
+  }
+  const payload = await publicRequest({ action: 'artist-edit-status', requestId, token, changeId });
+  if (!payload?.ok) throw new Error(payload?.error || 'artist-edit-status-unavailable');
+  return payload;
 }

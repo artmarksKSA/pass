@@ -4,7 +4,7 @@
  * the web app's request-size limit.
  */
 
-import { loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209aa';
+import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ad';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
@@ -85,7 +85,7 @@ export async function buildSheetsPayload({ requestId, payload, profileImage, wor
   };
 }
 
-async function uploadItemBatches(url, requestId, kind, records, files, batchSize, onBatchUploaded) {
+async function uploadItemBatches(url, requestId, kind, records, files, batchSize, onBatchUploaded, postAction = submitToSheets, extra = {}) {
   for (let offset = 0; offset < records.length; offset += batchSize) {
     const items = await Promise.all(records.slice(offset, offset + batchSize).map(async (record, indexInBatch) => {
       const index = offset + indexInBatch;
@@ -95,9 +95,93 @@ async function uploadItemBatches(url, requestId, kind, records, files, batchSize
         ? { ...details, index, image: packedFile }
         : { ...details, index, file: packedFile };
     }));
-    await submitToSheets(url, { action: 'append', requestId, kind, items });
+    await postAction(url, { action: 'append', requestId, kind, items, ...extra });
     onBatchUploaded?.(items.length, kind);
   }
+}
+
+export function createArtistEditId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const suffix = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `EDIT-${suffix}`;
+}
+
+async function postArtistEditAction(url, payload) {
+  if (url) return submitToSheets(url, payload);
+  const response = await fetch('/api/artist-edits', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.ok) throw new Error(result?.error || 'تعذر إرسال التعديل.');
+  return result;
+}
+
+export async function submitArtistEditInChunks(url, {
+  requestId,
+  token,
+  changeId = createArtistEditId(),
+  profile,
+  works: workRecords = [],
+  certificates: certificateRecords = [],
+  workFiles = [],
+  certificateFiles = [],
+  limits = {},
+  onProgress
+}) {
+  const works = Array.isArray(workRecords) ? workRecords : [];
+  const certificates = Array.isArray(certificateRecords) ? certificateRecords : [];
+  const maxNewWorks = Math.max(0, Number(limits.maxNewWorks ?? MAX_ITEMS_PER_TYPE));
+  const maxNewCertificates = Math.max(0, Number(limits.maxNewCertificates ?? MAX_ITEMS_PER_TYPE));
+  if (works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE
+    || works.length > maxNewWorks || certificates.length > maxNewCertificates) {
+    throw new Error('application-item-limit');
+  }
+  if (!requestId || !token || !changeId || !profile
+    || !Array.isArray(workFiles) || workFiles.length !== works.length
+    || !Array.isArray(certificateFiles) || certificateFiles.length !== certificates.length) {
+    throw new Error('application-files-missing');
+  }
+
+  const start = await postArtistEditAction(url, {
+    action: 'artist-edit-start', requestId, token, changeId,
+    profile,
+    worksCount: works.length,
+    certificatesCount: certificates.length
+  });
+  if (!start?.ok) throw new Error(start?.error || 'sheets-error');
+
+  const batchSize = BATCH_SIZE;
+  const totalItems = works.length + certificates.length;
+  let uploadedItems = 0;
+  const onBatchUploaded = (count, kind) => {
+    uploadedItems += count;
+    onProgress?.({ completed: uploadedItems, total: totalItems, kind });
+  };
+  const context = { token, changeId, action: 'artist-edit-append' };
+  await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
+  await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
+
+  const complete = await postArtistEditAction(url, {
+    action: 'artist-edit-complete', requestId, token, changeId
+  });
+  if (!complete?.ok) throw new Error(complete?.error || 'sheets-error');
+
+  let status;
+  try {
+    status = await loadArtistEditStatus(requestId, token, changeId);
+  } catch {
+    throw new Error('sheets-upload-unverified');
+  }
+  const isPending = ['pending', 'بانتظار الموافقة'].includes(status.status);
+  if (!isPending || Number(status.expectedWorks) !== works.length
+    || Number(status.expectedCertificates) !== certificates.length
+    || Number(status.savedWorks) !== works.length
+    || Number(status.savedCertificates) !== certificates.length) {
+    throw new Error('sheets-upload-incomplete');
+  }
+  return { ok: true, changeId, status: 'pending', verified: true };
 }
 
 export async function submitApplicationInChunks(url, {

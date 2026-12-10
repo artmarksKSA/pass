@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createPortalServer } from './dev-server.mjs';
 import { pickText } from '../assets/js/i18n.js';
+import { mapSheetData, toSheetStatus } from '../assets/js/sheets-admin.js';
 
 const app = createPortalServer();
 app.server.listen(0, '127.0.0.1');
@@ -77,6 +78,14 @@ try {
   assert.equal(pickText({ ar: '', en: 'Hello' }, 'ar'), 'Hello', 'missing Arabic falls back to English');
   assert.equal(pickText({ ar: 'مرحبا', en: '' }, 'en'), 'مرحبا', 'missing English falls back to Arabic');
   assert.equal(pickText('نص قديم', 'en'), 'نص قديم', 'legacy plain strings remain readable');
+  assert.equal(toSheetStatus('approve'), 'معتمد', 'the approval action must be stored as the sheet’s Arabic approved status');
+  assert.equal(toSheetStatus('approved'), 'معتمد', 'the canonical approved status should remain supported');
+  assert.equal(toSheetStatus('in_review'), 'قيد المراجعة');
+  const approvedSheetRequest = mapSheetData({ requests: [{
+    'رقم الطلب': 'REQ-TEST-001', 'الحالة': 'معتمد', 'رقم البطاقة': 'BM-2026-0001'
+  }] })[0];
+  assert.equal(approvedSheetRequest.status, 'approved');
+  assert.equal(approvedSheetRequest.cardNumber, 'BM-2026-0001');
   assert.equal((await fetch(`${base}/data/demo-registry.json`)).status, 404, 'the mock store must not be served as a static file');
 
   const seed = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());

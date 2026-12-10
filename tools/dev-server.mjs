@@ -8,8 +8,10 @@ import { createMockStore } from './mock-store.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const maxFileSize = 5 * 1024 * 1024;
-const maxFilesPerApplication = 9;
-const maxFieldSize = 96 * 1024;
+const maxFilesPerApplication = 1001;
+const maxFieldSize = 2 * 1024 * 1024;
+const maxItemsPerType = 500;
+const maxTotalUploadSize = 100 * 1024 * 1024;
 const publicMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const mimeByExtension = new Map([
   ['.css', 'text/css; charset=utf-8'], ['.html', 'text/html; charset=utf-8'],
@@ -40,7 +42,7 @@ function securityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://script.google.com; style-src 'self'; img-src 'self' blob: data: https://drive.google.com; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://script.google.com https://script.googleusercontent.com; style-src 'self'; img-src 'self' blob: data: https://drive.google.com; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'");
 }
 
 function safeText(value, label, maxLength, { required = true } = {}) {
@@ -111,6 +113,7 @@ function parseMultipart(request) {
     const fields = Object.create(null);
     const files = [];
     let parseError = null;
+    let totalSize = 0;
     let settled = false;
     const fail = (error) => {
       if (settled) return;
@@ -128,7 +131,9 @@ function parseMultipart(request) {
       stream.on('limit', () => { parseError ||= new HttpError(413, 'حجم الملف يتجاوز 5 MB.'); });
       stream.on('data', (chunk) => {
         size += chunk.length;
-        if (size <= maxFileSize) chunks.push(chunk);
+        totalSize += chunk.length;
+        if (totalSize > maxTotalUploadSize) parseError ||= new HttpError(413, 'إجمالي حجم المرفقات يتجاوز 100 MB.');
+        if (size <= maxFileSize && totalSize <= maxTotalUploadSize) chunks.push(chunk);
       });
       stream.on('error', () => { parseError ||= new HttpError(400, 'تعذرت قراءة أحد الملفات.'); });
       stream.on('end', () => {
@@ -193,8 +198,8 @@ function normalizeApplication(payload, uploadedFiles) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new HttpError(400, 'بيانات الطلب غير مكتملة.');
   const profileInput = payload.profile || {};
   const contactInput = payload.contact || {};
-  if (!Array.isArray(payload.works) || payload.works.length < 1 || payload.works.length > 4) throw new HttpError(400, 'أرفق عملًا واحدًا على الأقل، وبحد أقصى 4 أعمال.');
-  if (!Array.isArray(payload.certificates) || payload.certificates.length > 4) throw new HttpError(400, 'يمكن إرفاق 4 شهادات كحد أقصى.');
+  if (!Array.isArray(payload.works) || payload.works.length < 1 || payload.works.length > maxItemsPerType) throw new HttpError(400, 'أرفق عملًا واحدًا على الأقل، وبحد أقصى 500 عمل.');
+  if (!Array.isArray(payload.certificates) || payload.certificates.length > maxItemsPerType) throw new HttpError(400, 'يمكن إرفاق 500 شهادة أو مستند كحد أقصى.');
   const fileByField = new Map();
   for (const item of uploadedFiles) {
     if (!item.fieldName || fileByField.has(item.fieldName)) throw new HttpError(400, 'اسم ملف مكرر في الطلب.');
@@ -204,7 +209,7 @@ function normalizeApplication(payload, uploadedFiles) {
   }
   const expectedFields = new Set();
   const takeFile = (fieldName, kind) => {
-    const validFieldName = kind === 'profile' ? fieldName === 'profile-image' : /^(work|certificate)-\d$/.test(fieldName || '');
+    const validFieldName = kind === 'profile' ? fieldName === 'profile-image' : /^(work|certificate)-\d+$/.test(fieldName || '');
     if (typeof fieldName !== 'string' || !validFieldName) throw new HttpError(400, 'مرجع ملف غير صالح.');
     if (expectedFields.has(fieldName)) throw new HttpError(400, 'لا يمكن استخدام الملف نفسه مرتين.');
     expectedFields.add(fieldName);
@@ -369,6 +374,7 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         if (!application) return json(response, 404, { ok: false, error: 'الطلب غير موجود.' });
         const publishWorkIds = Array.isArray(body.publishWorkIds) ? body.publishWorkIds : [];
         const publishCertificateIds = Array.isArray(body.publishCertificateIds) ? body.publishCertificateIds : [];
+        if (publishWorkIds.length > maxItemsPerType || publishCertificateIds.length > maxItemsPerType) throw new HttpError(400, 'يمكن نشر 500 عمل و500 شهادة كحد أقصى.');
         if (![...publishWorkIds, ...publishCertificateIds].every((itemId) => typeof itemId === 'string')) throw new HttpError(400, 'قائمة الملفات المراد نشرها غير صالحة.');
         let requestedCardNumber = '';
         if (action === 'approve') {
@@ -383,8 +389,8 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
           action,
           reviewNote: safeText(body.reviewNote || '', 'الملاحظة', 600, { required: false }),
           cardNumber: requestedCardNumber,
-          publishWorkIds: publishWorkIds.slice(0, 4),
-          publishCertificateIds: publishCertificateIds.slice(0, 4)
+          publishWorkIds,
+          publishCertificateIds
         });
         if (!result) return json(response, 404, { ok: false, error: 'الطلب غير موجود.' });
         return json(response, 200, { ok: true, ...result });

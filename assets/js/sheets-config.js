@@ -6,10 +6,12 @@
  *
  *   1. Open "بصمات فن — طلبات الفنانين" in Google Sheets.
  *   2. Extensions → Apps Script, paste tools/apps-script/Code.gs and save.
- *   3. Deploy → New deployment → Web app.
+ *   3. For an existing deployment: Deploy → Manage deployments → Edit → New version → Deploy.
+ *      For first-time setup, choose New deployment → Web app.
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Copy the Web app URL and paste it between the quotes below.
+ *   4. If the deployment URL changes, update it below.
+ *   5. Verify the deployed URL answers ?action=capabilities with uploadProtocol: 2.
  *
  * While this is empty the form keeps using the local /api/applications route
  * (the development server, or the browser storage fallback on static hosting).

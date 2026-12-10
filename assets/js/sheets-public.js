@@ -57,6 +57,24 @@ function publicRequest(params, { timeout = 15000 } = {}) {
   });
 }
 
+export async function loadSubmissionCapabilities() {
+  const payload = await publicRequest({ action: 'capabilities' });
+  const maxItemsPerType = Number(payload?.maxItemsPerType);
+  const maxItemsPerChunk = Number(payload?.maxItemsPerChunk);
+  if (payload?.ok !== true || payload.uploadProtocol !== 2
+    || !Number.isSafeInteger(maxItemsPerType) || maxItemsPerType < 1
+    || !Number.isSafeInteger(maxItemsPerChunk) || maxItemsPerChunk < 1) {
+    throw new Error('sheets-upload-protocol-outdated');
+  }
+  return { ...payload, maxItemsPerType, maxItemsPerChunk };
+}
+
+export async function loadSubmissionStatus(requestId) {
+  const payload = await publicRequest({ action: 'status', requestId });
+  if (payload?.ok !== true || payload.requestId !== requestId) throw new Error('sheets-status-unavailable');
+  return payload;
+}
+
 export async function loadPublishedArtist(id) {
   const wanted = String(id || '').trim().toLowerCase();
   if (!wanted) return null;

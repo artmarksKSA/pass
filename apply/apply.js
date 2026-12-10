@@ -1,4 +1,4 @@
-import { buildSheetsPayload, createRequestId, submitToSheets } from '../assets/js/sheets-submit.js?v=20261209j';
+import { createRequestId, submitApplicationInChunks } from '../assets/js/sheets-submit.js?v=20261209aa';
 
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');
@@ -10,11 +10,12 @@ const formStatus = document.querySelector('#form-status');
 const successPanel = document.querySelector('#success-panel');
 const objectUrls = new Set();
 const maxFileSize = 5 * 1024 * 1024;
-const maxWorks = 4;
-const maxCertificates = 4;
+const maxWorks = 500;
+const maxCertificates = 500;
 let workSequence = 0;
 let certificateSequence = 0;
 let currentLang = readInitialLanguage();
+let retryableRequestId = '';
 
 const contentDrafts = { ar: new Map(), en: new Map() };
 
@@ -66,10 +67,10 @@ const strings = {
     email: 'البريد الإلكتروني',
     phone: 'رقم الجوال',
     worksTitle: 'الأعمال الفنية',
-    worksHint: 'حقل رفع واحد لكل عمل. الصيغ المقبولة: JPG أو PNG أو WebP، وأضف عملًا آخر عند الحاجة.',
+    worksHint: 'حقل رفع لكل عمل، حتى 500 عمل. الصيغ المقبولة: JPG أو PNG أو WebP؛ قد يستغرق رفع المجموعات الكبيرة وقتًا أطول.',
     addWork: '+ أضف عملًا آخر',
     certificatesTitle: 'الشهادات والمستندات',
-    certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.',
+    certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني. الحد الأقصى 500 شهادة أو مستند، وستراجعه الإدارة قبل النشر.',
     addCertificate: '+ أضف شهادة أخرى',
     certificatesHint2: 'يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.',
     consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.',
@@ -111,9 +112,15 @@ const strings = {
     uploadDragError: 'لم نتمكن من قراءة الملف المسحوب؛ استخدم زر اختيار ملف.',
     removeFile: 'إزالة',
     sending: 'جارٍ إرسال الطلب والملفات…',
+    uploadProgress: (completed, total) => `جارٍ رفع ${completed} من ${total} ملفًا…`,
+    uploadFilesMissing: 'تعذر مطابقة ملفات الطلب مع عدد الأعمال والشهادات.',
+    uploadUnverified: 'تعذر التحقق من اكتمال الإرسال. قد يكون الطلب وصل؛ أعد المحاولة دون تغيير البيانات.',
+    uploadIncomplete: 'لم يكتمل رفع كل الملفات بعد. أعد المحاولة دون تغيير البيانات لإكمال الطلب.',
     completeRequired: 'أكمل الحقول المطلوبة.',
     completeFiles: 'أكمل اختيار الملفات المطلوبة أو اختر ملفات صالحة.',
     addOneWork: 'أضف عملًا فنيًا واحدًا على الأقل.',
+    uploadProtocolOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم رفع مئات الملفات.',
+    applicationItemLimit: 'يمكن إرفاق 500 عمل و500 شهادة كحد أقصى لكل طلب.',
     submitError: 'تعذر إرسال الطلب. حاول مرة أخرى.',
     unexpectedError: 'حدث خطأ غير متوقع.'
   },
@@ -164,10 +171,10 @@ const strings = {
     email: 'Email address',
     phone: 'Mobile number',
     worksTitle: 'Artworks',
-    worksHint: 'One upload field per work. Accepted formats: JPG, PNG, or WebP; add another work when needed.',
+    worksHint: 'One upload field per work, up to 500 works. JPG, PNG, or WebP accepted; large batches may take longer to upload.',
     addWork: '+ Add another work',
     certificatesTitle: 'Certificates & documents',
-    certificatesHint: 'Optional — add what supports your profile; the admin will review it before publication.',
+    certificatesHint: 'Optional — add what supports your profile, up to 500 certificates or documents; the admin will review them before publication.',
     addCertificate: '+ Add another certificate',
     certificatesHint2: 'You can attach an image or PDF, up to 5 MB per file.',
     consent: 'I confirm that the information and files are mine or I have the right to share them, and I agree to their review by the Basamat Fann team.',
@@ -209,9 +216,15 @@ const strings = {
     uploadDragError: 'We could not read the dropped file; use the choose-file button.',
     removeFile: 'Remove',
     sending: 'Sending the application and files…',
+    uploadProgress: (completed, total) => `Uploading ${completed} of ${total} files…`,
+    uploadFilesMissing: 'The selected files do not match the artwork and certificate counts.',
+    uploadUnverified: 'Could not verify that the submission finished. It may have arrived; retry without changing the form.',
+    uploadIncomplete: 'Some files are still missing. Retry without changing the form to finish this submission.',
     completeRequired: 'Please complete the required fields.',
     completeFiles: 'Choose the required files or select valid files.',
     addOneWork: 'Add at least one artwork.',
+    uploadProtocolOutdated: 'Update Code.gs in Apps Script and deploy a new version to support large uploads.',
+    applicationItemLimit: 'Each application can include up to 500 works and 500 certificates.',
     submitError: 'Could not send the application. Please try again.',
     unexpectedError: 'An unexpected error occurred.'
   }
@@ -514,6 +527,7 @@ function createWorkCard() {
     </div>`;
   card.append(makeUploadField({ id: `file-${id}`, titleKey: 'workImageTitle', hintKey: 'workImageHint', accept: 'image/jpeg,image/png,image/webp', kind: 'work' }));
   card.querySelector('[data-remove]').addEventListener('click', () => {
+    retryableRequestId = '';
     card.remove();
     updateRepeatControls();
   });
@@ -534,6 +548,7 @@ function createCertificateCard() {
     </div>`;
   card.append(makeUploadField({ id: `file-${id}`, titleKey: 'certificateFileTitle', hintKey: 'certificateFileHint', accept: 'image/jpeg,image/png,image/webp,application/pdf', kind: 'certificate' }));
   card.querySelector('[data-remove]').addEventListener('click', () => {
+    retryableRequestId = '';
     card.remove();
     updateRepeatControls();
   });
@@ -562,6 +577,7 @@ function revealCard(card) {
 
 function addWork({ reveal = true } = {}) {
   if (worksList.children.length >= maxWorks) return;
+  retryableRequestId = '';
   const card = createWorkCard();
   worksList.append(card);
   updateRepeatControls();
@@ -577,6 +593,7 @@ document.querySelectorAll('[data-lang]').forEach((button) => {
 addWorkButton.addEventListener('click', addWork);
 addCertificateButton.addEventListener('click', () => {
   if (certificatesList.children.length >= maxCertificates) return;
+  retryableRequestId = '';
   const card = createCertificateCard();
   certificatesList.append(card);
   updateRepeatControls();
@@ -595,6 +612,8 @@ function updateBioCount() {
 }
 
 bioField.addEventListener('input', updateBioCount);
+form.addEventListener('input', () => { retryableRequestId = ''; });
+form.addEventListener('change', () => { retryableRequestId = ''; });
 document.addEventListener('input', (event) => {
   if (event.target.matches('[data-lang-field]')) event.target.removeAttribute('aria-invalid');
 });
@@ -695,16 +714,18 @@ form.addEventListener('submit', async (event) => {
   try {
     let applicationId = '';
     if (sheetsUrl) {
-      const requestId = createRequestId();
-      const sheetsPayload = await buildSheetsPayload({
+      const requestId = retryableRequestId || createRequestId();
+      retryableRequestId = requestId;
+      const result = await submitApplicationInChunks(sheetsUrl, {
         requestId,
         payload,
         profileImage: artistImageFile,
         workFiles,
-        certificateFiles
+        certificateFiles,
+        onProgress: ({ completed, total }) => announce(t('uploadProgress', completed, total))
       });
-      const result = await submitToSheets(sheetsUrl, sheetsPayload);
       applicationId = result.applicationId || requestId;
+      retryableRequestId = '';
     } else {
       const data = new FormData();
       data.append('payload', JSON.stringify(payload));
@@ -721,7 +742,13 @@ form.addEventListener('submit', async (event) => {
     successPanel.hidden = false;
     successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
-    announce(error instanceof Error ? error.message : t('unexpectedError'), true);
+    let message = error instanceof Error ? error.message : t('unexpectedError');
+    if (message === 'sheets-upload-protocol-outdated') message = t('uploadProtocolOutdated');
+    if (message === 'application-item-limit') message = t('applicationItemLimit');
+    if (message === 'application-files-missing') message = t('uploadFilesMissing');
+    if (message === 'sheets-upload-unverified') message = t('uploadUnverified');
+    if (message === 'sheets-upload-incomplete') message = t('uploadIncomplete');
+    announce(message, true);
     formStatus.focus();
   } finally {
     submitButton.disabled = false;

@@ -1,6 +1,6 @@
 import { pickText } from '../assets/js/i18n.js';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209u';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js';
 
 const state = document.querySelector('#profile-state');
@@ -35,6 +35,11 @@ const strings = {
     worksCount: (count) => (count === 1 ? 'عمل واحد' : count === 2 ? 'عملان' : `${count} أعمال`),
     certificatesKicker: 'الإنجازات',
     certificatesTitle: 'الشهادات والاعتمادات',
+    profileStatsTitle: 'ملخص الملف الفني',
+    worksStat: 'الأعمال',
+    achievementsStat: 'الإنجازات',
+    certificatesStat: 'الشهادات',
+    exhibitionsStat: 'المعارض',
     certificateCol: 'الشهادة',
     issuerCol: 'الجهة',
     yearCol: 'السنة',
@@ -71,7 +76,6 @@ const strings = {
     copyFail: 'تعذر مشاركة الرابط؛ انسخه من شريط العنوان.',
     errorKicker: 'تعذر فتح الملف',
     coverIssue: 'بطاقة فنان',
-    aboutKicker: 'عن الفنان',
     portfolioRibbon: 'بورتفوليو',
     thanks: 'شكرًا',
     thanksNote: 'على وقتكم واهتمامكم.',
@@ -95,6 +99,11 @@ const strings = {
     worksCount: (count) => (count === 1 ? '1 work' : `${count} works`),
     certificatesKicker: 'Achievements',
     certificatesTitle: 'Certificates & credentials',
+    profileStatsTitle: 'Profile at a glance',
+    worksStat: 'Artworks',
+    achievementsStat: 'Achievements',
+    certificatesStat: 'Certificates',
+    exhibitionsStat: 'Exhibitions',
     certificateCol: 'Certificate',
     issuerCol: 'Issuer',
     yearCol: 'Year',
@@ -127,7 +136,6 @@ const strings = {
     copyFail: 'Could not share the link; copy it from the address bar.',
     errorKicker: 'Profile unavailable',
     coverIssue: 'Artist card',
-    aboutKicker: 'About the artist',
     portfolioRibbon: 'PORTFOLIO',
     thanks: 'Thank you',
     thanksNote: 'For your time and interest.',
@@ -158,6 +166,11 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
+}
+
+function safeProfileCount(value, fallback = 0) {
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : fallback;
 }
 
 function mediaUrl(value) {
@@ -297,6 +310,12 @@ function renderProfile(artist) {
   const lang = currentLang;
   const works = Array.isArray(artist.works) ? artist.works : [];
   const certificates = Array.isArray(artist.certificates) ? artist.certificates : [];
+  const stats = artist.stats && typeof artist.stats === 'object' ? artist.stats : {};
+  const worksCount = safeProfileCount(stats.works, works.length);
+  const certificatesCount = safeProfileCount(stats.certificates, certificates.length);
+  const achievementsCount = certificatesCount;
+  const exhibitionsCount = safeProfileCount(stats.exhibitions, safeProfileCount(artist.exhibitionCount));
+  const formatCount = (count) => new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en').format(count);
   const displayName = pickText(artist.displayName, lang) || t('defaultSpecialty');
   const specialty = pickText(artist.specialty, lang) || t('defaultSpecialty');
   const city = pickText(artist.city, lang) || t('unknownLocation');
@@ -315,7 +334,6 @@ function renderProfile(artist) {
       <section class="artist-hero" aria-labelledby="artist-name">
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
-          <span class="about-kicker">${escapeHtml(t('aboutKicker'))}</span>
           <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio${bio.length > 260 && !expanded.bio ? ' is-clamped' : ''}">${escapeHtml(bio)}</p>${bio.length > 260 ? `<button class="read-more" type="button" data-expand="bio">${escapeHtml(expanded.bio ? t('readLess') : t('readMore'))}</button>` : ''}` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
@@ -330,6 +348,7 @@ function renderProfile(artist) {
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${renderSocials(artist.socials)}</section>` : ''}
+        <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>`;

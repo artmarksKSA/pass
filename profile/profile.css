@@ -23,7 +23,6 @@
 
 .artist-hero-copy { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; }
 .artist-hero-copy > * { max-width: 100%; }
-.about-kicker { color: var(--petrol); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
 .profile-name {
   margin: 12px 0 0;
   color: var(--ink);
@@ -112,8 +111,16 @@
 .social-icon { display: grid; place-items: center; width: 20px; height: 20px; flex: none; }
 .social-icon svg { width: 100%; height: 100%; }
 
+/* A compact count summary closes the profile before the thank-you note. */
+.profile-stats { padding: clamp(22px, 3vw, 38px) 0 0; border-top: 1px solid var(--line); }
+.profile-stats-title { margin: 0 0 10px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-align: center; }
+.profile-stats-grid { display: flex; width: fit-content; max-width: 100%; margin-inline: auto; align-items: center; justify-content: center; gap: 10px; }
+.profile-stat { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; text-align: center; }
+.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(40px, 5vw, 58px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.profile-stat span { color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+
 /* Closing plate */
-.profile-thanks { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(28px, 4vw, 56px) 0 clamp(22px, 3vw, 40px); border-top: 1px solid var(--line); }
+.profile-thanks { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(28px, 4vw, 56px) 0 clamp(22px, 3vw, 40px); border-top: 0; }
 .profile-thanks p { margin: 0 0 10px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .16em; }
 .profile-thanks h2 { margin: 0; color: var(--petrol); font-family: var(--font-display); font-size: clamp(36px, 4.8vw, 68px); font-weight: 800; line-height: 1; }
 
@@ -149,11 +156,16 @@
   .public-work-copy h3 { font-size: 26px; }
   .work-index { font-size: 40px; }
   .profile-lower-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .profile-stats { padding-block-start: 22px; }
+  .profile-stat-count { font-size: clamp(28px, 7.5vw, 34px); }
+  .profile-stat span { font-size: clamp(8px, 2.6vw, 10px); }
   .certificate-head { display: none; }
   .certificate-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 14px; padding: 12px 0; }
   .certificate-row strong { grid-column: 1 / -1; }
   .profile-source-note { padding-block-start: 22px; border-top: 1px solid var(--line); }
-  .profile-thanks { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .profile-thanks { flex-direction: column; align-items: stretch; gap: 8px; }
+  .profile-thanks h2 { order: -1; width: 100%; text-align: left; }
+  .profile-thanks p { text-align: left; }
 }
 @media (max-width: 560px) {
   .profile-topbar, .profile-main, .profile-footer { width: calc(100% - 36px); }
@@ -169,10 +181,21 @@
   .work-index { font-size: 34px; }
   .social-link { min-height: 40px; padding-inline: 12px; }
   .profile-thanks h2 { font-size: clamp(34px, 10vw, 48px); }
-  .profile-footer { grid-template-columns: minmax(0, 1fr) auto; row-gap: 14px; padding: 16px 0 22px; }
-  .profile-footer-brand { grid-row: 1; grid-column: 2; justify-self: end; }
+  .profile-footer {
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+    grid-template-areas: "platform brand gallery" "mark mark mark" "legal legal legal";
+    column-gap: 4px;
+    row-gap: 12px;
+    padding: 16px 0 22px;
+  }
+  .profile-footer-mark { grid-area: mark; justify-self: center; }
+  .profile-footer-brand { grid-area: brand; justify-self: center; }
   .profile-footer-brand img { width: 72px; }
-  .profile-footer-end { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; align-items: flex-start; }
+  .profile-footer-end { display: contents; }
+  .profile-footer-legal { grid-area: legal; justify-items: center; }
+  .profile-footer-end .footer-qr-group { display: contents; }
+  .profile-footer-end .footer-qr-group .footer-qr:first-child { grid-area: platform; justify-self: center; }
+  .profile-footer-end .footer-qr-group .footer-qr:last-child { grid-area: gallery; justify-self: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .social-link, .public-work img { transition: none; }

@@ -49,6 +49,8 @@ const strings = {
     specialtyPh: 'مثال: رسم، نحت، تصوير',
     bio: 'نبذة قصيرة',
     bioPh: 'اكتب نبذة موجزة عن تجربتك الفنية…',
+    exhibitionCount: 'عدد المعارض التي شاركت فيها',
+    exhibitionCountHint: 'أدخل 0 إذا لم تشارك في معارض. سيظهر العدد في ملخص ملفك العام.',
     socialsTitle: 'حسابات التواصل (اختياري)',
     instagram: 'إنستغرام',
     x: 'إكس',
@@ -145,6 +147,8 @@ const strings = {
     specialtyPh: 'Example: painting, sculpture, photography',
     bio: 'Short bio',
     bioPh: 'Write a brief note about your artistic experience…',
+    exhibitionCount: 'Number of exhibitions you have participated in',
+    exhibitionCountHint: 'Enter 0 if you have not participated in any exhibitions. This count appears on your public profile.',
     socialsTitle: 'Social accounts (optional)',
     instagram: 'Instagram',
     x: 'X',
@@ -660,6 +664,7 @@ form.addEventListener('submit', async (event) => {
       city: localizedProfileValue('city'),
       specialty: localizedProfileValue('specialty'),
       bio: localizedProfileValue('bio'),
+      exhibitionCount: Number(form.elements.namedItem('exhibitionCount').value),
       socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']
         .map((platform) => ({ platform, url: form.elements.namedItem(`social-${platform}`).value.trim() }))
         .filter((item) => item.url),

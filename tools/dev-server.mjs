@@ -56,6 +56,12 @@ function safeYear(value, label) {
   return String(year);
 }
 
+function safeCount(value, label) {
+  const count = Number(value ?? 0);
+  if (!Number.isSafeInteger(count) || count < 0 || count > 9999) throw new HttpError(400, `تحقق من ${label}.`);
+  return count;
+}
+
 function cleanLocalizedText(value, label, maxLength) {
   if (typeof value !== 'string') throw new HttpError(400, `تحقق من حقل ${label}.`);
   return value.trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, maxLength);
@@ -226,6 +232,7 @@ function normalizeApplication(payload, uploadedFiles) {
     city: localizedText(profileInput.city, 'المدينة', 70),
     specialty: localizedText(profileInput.specialty, 'التخصص', 100),
     bio: localizedText(profileInput.bio, 'النبذة', 900),
+    exhibitionCount: safeCount(profileInput.exhibitionCount, 'عدد المعارض'),
     socials: normalizeSocials(profileInput),
     image: profileImage
   };

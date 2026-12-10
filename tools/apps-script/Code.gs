@@ -26,7 +26,7 @@ const HEADERS = {
     'رقم الطلب', 'التاريخ', 'الحالة', 'الاسم (عربي)', 'الاسم (إنجليزي)',
     'المدينة (عربي)', 'المدينة (إنجليزي)', 'التخصص (عربي)', 'التخصص (إنجليزي)',
     'النبذة (عربي)', 'النبذة (إنجليزي)', 'البريد', 'الجوال', 'روابط التواصل',
-    'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة'
+    'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة', 'عدد المعارض'
   ],
   works: [
     'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
@@ -134,6 +134,13 @@ function publicProfiles_(params) {
       (map[id] = map[id] || []).push(row);
       return map;
     }, {});
+    const certificates = readSheet_(TABS.certificates, HEADERS.certificates);
+    const certificatesByRequest = certificates.reduce((map, row) => {
+      const id = row['رقم الطلب'];
+      if (!id) return map;
+      (map[id] = map[id] || []).push(row);
+      return map;
+    }, {});
     const artists = requests.map((row) => {
       const id = row['رقم الطلب'];
       return {
@@ -145,6 +152,12 @@ function publicProfiles_(params) {
         bio: bilingual_(row['النبذة (عربي)'], row['النبذة (إنجليزي)']),
         imageUrl: driveThumb_(row['صورة الفنان'], 1200),
         socials: parseSocials_(row['روابط التواصل']),
+        stats: {
+          works: (worksByRequest[id] || []).length,
+          achievements: (certificatesByRequest[id] || []).length,
+          certificates: (certificatesByRequest[id] || []).length,
+          exhibitions: safeCount_(row['عدد المعارض'])
+        },
         works: (worksByRequest[id] || []).map((work) => ({
           title: bilingual_(work['العنوان (عربي)'], work['العنوان (إنجليزي)']),
           year: String(work['السنة'] || ''),
@@ -163,6 +176,11 @@ function publicProfiles_(params) {
 
 function bilingual_(arabic, english) {
   return { ar: String(arabic || '').trim(), en: String(english || '').trim() };
+}
+
+function safeCount_(value) {
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
 }
 
 function parseSocials_(value) {
@@ -271,7 +289,9 @@ function doPost(e) {
       portraitUrl,
       works.length,
       certificates.length,
-      ''
+      '',
+      '',
+      safeCount_(profile.exhibitionCount)
     ]);
 
     const worksSheet = sheet_(TABS.works, HEADERS.works);

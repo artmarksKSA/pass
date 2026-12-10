@@ -1,3 +1,5 @@
+import { buildSheetsPayload, createRequestId, submitToSheets } from '../assets/js/sheets-submit.js?v=20261209j';
+
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');
 const certificatesList = document.querySelector('#certificates-list');
@@ -615,20 +617,38 @@ form.addEventListener('submit', async (event) => {
       fileField: `certificate-${index}`
     }))
   };
-  const data = new FormData();
-  data.append('payload', JSON.stringify(payload));
-  workCards.forEach((card, index) => data.append(`work-${index}`, getFiles(card), getFiles(card).name));
-  certificateCards.forEach((card, index) => data.append(`certificate-${index}`, getFiles(card), getFiles(card).name));
-  if (artistImageFile) data.append('profile-image', artistImageFile, artistImageFile.name);
+  const workFiles = workCards.map((card) => getFiles(card));
+  const certificateFiles = certificateCards.map((card) => getFiles(card));
+  const sheetsUrl = window.SHEETS_WEB_APP_URL || '';
 
   submitButton.disabled = true;
   submitButton.setAttribute('aria-busy', 'true');
   announce(t('sending'));
   try {
-    const response = await fetch('/api/applications', { method: 'POST', body: data, headers: { Accept: 'application/json' } });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.ok) throw new Error(result?.error || t('submitError'));
-    document.querySelector('#reference-number').textContent = result.applicationId;
+    let applicationId = '';
+    if (sheetsUrl) {
+      const requestId = createRequestId();
+      const sheetsPayload = await buildSheetsPayload({
+        requestId,
+        payload,
+        profileImage: artistImageFile,
+        workFiles,
+        certificateFiles
+      });
+      const result = await submitToSheets(sheetsUrl, sheetsPayload);
+      applicationId = result.applicationId || requestId;
+    } else {
+      const data = new FormData();
+      data.append('payload', JSON.stringify(payload));
+      workFiles.forEach((file, index) => data.append(`work-${index}`, file, file.name));
+      certificateFiles.forEach((file, index) => data.append(`certificate-${index}`, file, file.name));
+      if (artistImageFile) data.append('profile-image', artistImageFile, artistImageFile.name);
+      const response = await fetch('/api/applications', { method: 'POST', body: data, headers: { Accept: 'application/json' } });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) throw new Error(result?.error || t('submitError'));
+      applicationId = result.applicationId;
+    }
+    document.querySelector('#reference-number').textContent = applicationId;
     form.hidden = true;
     successPanel.hidden = false;
     successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });

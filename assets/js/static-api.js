@@ -46,11 +46,17 @@
       statePromise = loadSeed().then((seed) => {
         try {
           const stored = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-          if (stored && Array.isArray(stored.applications) && Array.isArray(stored.artists)) return stored;
+          if (stored && Array.isArray(stored.applications) && Array.isArray(stored.artists)) {
+            return {
+              ...stored,
+              artistEdits: Array.isArray(stored.artistEdits) ? stored.artistEdits : [],
+              artistEditTokens: stored.artistEditTokens && typeof stored.artistEditTokens === 'object' ? stored.artistEditTokens : {}
+            };
+          }
         } catch {
           /* Storage can be unavailable in private modes; the demo still works in memory. */
         }
-        return { applications: clone(seed.applications || []), artists: clone(seed.artists || []) };
+        return { applications: clone(seed.applications || []), artists: clone(seed.artists || []), artistEdits: [], artistEditTokens: {} };
       });
     }
     return statePromise;
@@ -82,13 +88,24 @@
       ok: true,
       mode: 'static',
       applications: current.applications.map(decorate),
-      artists: current.artists.map(decorate)
+      artists: current.artists.map(decorate),
+      pendingEdits: clone((current.artistEdits || []).filter((edit) => ['pending', 'approving'].includes(edit.status)))
     };
   }
 
   function publicProfile(current, id) {
     const artist = current.artists.find((entry) => entry.id === id || entry.cardNumber === id);
     if (!artist || !artist.active) return null;
+    const approvedEditIds = new Set((current.artistEdits || [])
+      .filter((edit) => edit.status === 'approved').map((edit) => edit.changeId));
+    const isPublishedEditItem = (item) => item.public
+      && (!item.sourceEditId || approvedEditIds.has(item.sourceEditId));
+    const interruptedEdit = (current.artistEdits || []).find((edit) => edit.artistId === artist.id && edit.status === 'approving');
+    const exhibitionCount = interruptedEdit?.baseExhibitionCount == null
+      ? artist.profile.exhibitionCount
+      : interruptedEdit.baseExhibitionCount;
+    const publicWorks = artist.works.filter(isPublishedEditItem);
+    const publicCertificates = artist.certificates.filter(isPublishedEditItem);
     return {
       id: artist.id,
       cardNumber: artist.cardNumber,
@@ -97,8 +114,16 @@
       specialty: artist.profile.specialty,
       bio: artist.profile.bio,
       imageUrl: artist.profile.image ? fileUrl(artist.profile.image) : '',
-      socials: artist.profile.portfolioUrl ? [{ label: { ar: 'موقع الفنان', en: 'Artist website' }, url: artist.profile.portfolioUrl }] : [],
-      works: artist.works.filter((work) => work.public).map((work) => ({
+      socials: cleanSocials(artist.profile.socials).length
+        ? cleanSocials(artist.profile.socials)
+        : (artist.profile.portfolioUrl ? [{ platform: 'website', url: artist.profile.portfolioUrl }] : []),
+      stats: {
+        works: publicWorks.length,
+        achievements: publicCertificates.length,
+        certificates: publicCertificates.length,
+        exhibitions: safeCount(exhibitionCount)
+      },
+      works: publicWorks.map((work) => ({
         id: work.id,
         title: work.title,
         year: work.year,
@@ -106,14 +131,33 @@
         description: work.description,
         imageUrl: work.file ? fileUrl(work.file) : ''
       })),
-      certificates: artist.certificates.filter((certificate) => certificate.public).map((certificate) => ({
+      certificates: publicCertificates.map((certificate) => ({
         id: certificate.id,
         title: certificate.title,
         issuer: certificate.issuer,
-        year: certificate.year,
-        fileUrl: certificate.file ? fileUrl(certificate.file) : ''
+        year: certificate.year
       }))
     };
+  }
+
+  function safeCount(value) {
+    const count = Number(value);
+    return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
+  }
+
+  function cleanSocials(value) {
+    const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item) => {
+      if (!item || !allowed.has(String(item.platform || '').toLowerCase())) return [];
+      try {
+        const url = new URL(String(item.url || '').trim());
+        if (url.protocol !== 'https:') return [];
+        return [{ platform: String(item.platform).toLowerCase(), url: url.href }];
+      } catch {
+        return [];
+      }
+    }).slice(0, 10);
   }
 
   function localized(value) {
@@ -185,6 +229,8 @@
         city: localized(profile.city),
         specialty: localized(profile.specialty),
         bio: localized(profile.bio),
+        exhibitionCount: safeCount(profile.exhibitionCount),
+        socials: cleanSocials(profile.socials),
         portfolioUrl: String(profile.portfolioUrl || '').trim(),
         image
       },
@@ -243,6 +289,8 @@
       city: clone(application.profile.city),
       specialty: clone(application.profile.specialty),
       bio: clone(application.profile.bio),
+      exhibitionCount: safeCount(application.profile.exhibitionCount),
+      socials: cleanSocials(application.profile.socials),
       portfolioUrl: application.profile.portfolioUrl,
       image: application.profile.image ? clone(application.profile.image) : null
     };
@@ -259,10 +307,246 @@
     return { application: clone(application), artist: clone(artist) };
   }
 
+  function resolveArtist(current, requestId) {
+    const id = String(requestId || '');
+    let application = current.applications.find((entry) => entry.id === id || entry.artistId === id) || null;
+    let artist = application?.artistId
+      ? current.artists.find((entry) => entry.id === application.artistId) || null
+      : current.artists.find((entry) => entry.id === id || entry.cardNumber === id) || null;
+    if (!application && artist?.applicationId) application = current.applications.find((entry) => entry.id === artist.applicationId) || null;
+    return { application, artist, requestId: application?.id || artist?.applicationId || artist?.id || '' };
+  }
+
+  function validArtistEditor(current, requestId, token) {
+    const resolved = resolveArtist(current, requestId);
+    if (!resolved.artist || !resolved.artist.active || (resolved.application && resolved.application.status !== 'approved')) return null;
+    if (current.artistEditTokens?.[resolved.requestId] !== String(token || '')) return null;
+    return resolved;
+  }
+
+  function createArtistEditLink(current, requestId) {
+    const resolved = resolveArtist(current, requestId);
+    if (!resolved.artist || !resolved.artist.active || (resolved.application && resolved.application.status !== 'approved')) {
+      return { ok: false, error: 'artist-not-approved' };
+    }
+    const token = uuid().replace(/-/g, '') + uuid().replace(/-/g, '');
+    current.artistEditTokens ||= {};
+    current.artistEditTokens[resolved.requestId] = token;
+    save(current);
+    return { ok: true, requestId: resolved.requestId, token };
+  }
+
+  function artistEditor(current, requestId, token) {
+    const resolved = validArtistEditor(current, requestId, token);
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    const works = Array.isArray(resolved.artist.works) ? resolved.artist.works : [];
+    const certificates = Array.isArray(resolved.artist.certificates) ? resolved.artist.certificates : [];
+    const pendingEdit = (current.artistEdits || []).find((edit) => edit.requestId === resolved.requestId
+      && ['uploading', 'pending', 'approving'].includes(edit.status));
+    return {
+      ok: true,
+      requestId: resolved.requestId,
+      cardNumber: resolved.artist.cardNumber || '',
+      profile: {
+        displayName: clone(resolved.artist.profile.displayName || { ar: '', en: '' }),
+        city: clone(resolved.artist.profile.city || { ar: '', en: '' }),
+        specialty: clone(resolved.artist.profile.specialty || { ar: '', en: '' }),
+        bio: clone(resolved.artist.profile.bio || { ar: '', en: '' }),
+        exhibitionCount: safeCount(resolved.artist.profile.exhibitionCount),
+        socials: cleanSocials(resolved.artist.profile.socials)
+      },
+      counts: { works: works.length, certificates: certificates.length },
+      limits: { maxItemsPerType: 500, maxNewWorks: Math.max(0, 500 - works.length), maxNewCertificates: Math.max(0, 500 - certificates.length) },
+      pendingEdit: pendingEdit ? { changeId: pendingEdit.changeId, status: pendingEdit.status, submittedAt: pendingEdit.submittedAt } : null
+    };
+  }
+
+  function startArtistEdit(current, body) {
+    const resolved = validArtistEditor(current, body.requestId, body.token);
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    const changeId = String(body.changeId || '');
+    const worksCount = Number(body.worksCount);
+    const certificatesCount = Number(body.certificatesCount);
+    const rawProfile = body.profile || {};
+    const exhibitionCount = Number(rawProfile.exhibitionCount);
+    const profile = { exhibitionCount };
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)
+      || !Number.isSafeInteger(worksCount) || worksCount < 0 || worksCount > 500
+      || !Number.isSafeInteger(certificatesCount) || certificatesCount < 0 || certificatesCount > 500
+      || !Number.isSafeInteger(exhibitionCount) || exhibitionCount < 0 || exhibitionCount > 9999) {
+      return { ok: false, error: 'بيانات التعديل أو عدد الأعمال والشهادات غير صالح.' };
+    }
+    const works = resolved.artist.works || [];
+    const certificates = resolved.artist.certificates || [];
+    if (works.length + worksCount > 500 || certificates.length + certificatesCount > 500) {
+      return { ok: false, error: 'يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.' };
+    }
+    current.artistEdits ||= [];
+    const same = current.artistEdits.find((edit) => edit.changeId === changeId);
+    if (same) {
+      if (same.requestId === resolved.requestId && same.status === 'uploading'
+        && JSON.stringify(same.profile) === JSON.stringify(profile)
+        && same.expectedWorks === worksCount && same.expectedCertificates === certificatesCount) {
+        return { ok: true, changeId, duplicate: true, expectedWorks: worksCount, expectedCertificates: certificatesCount };
+      }
+      return { ok: false, error: 'رقم التعديل مستخدم؛ أعد الإرسال بمعرّف جديد.' };
+    }
+    const active = current.artistEdits.find((edit) => edit.requestId === resolved.requestId
+      && ['uploading', 'pending', 'approving'].includes(edit.status));
+    if (active && active.status !== 'uploading') return { ok: false, error: 'يوجد تعديل آخر بانتظار مراجعة الإدارة.' };
+    if (active) active.status = 'cancelled';
+    current.artistEdits.push({
+      id: changeId, changeId, requestId: resolved.requestId, artistId: resolved.artist.id,
+      status: 'uploading', submittedAt: new Date().toISOString(), profile,
+      baseWorks: works.length, baseCertificates: certificates.length,
+      baseExhibitionCount: safeCount(resolved.artist.profile.exhibitionCount),
+      expectedWorks: worksCount, expectedCertificates: certificatesCount,
+      works: [], certificates: [], reviewNote: ''
+    });
+    save(current);
+    return { ok: true, requestId: resolved.requestId, changeId, expectedWorks: worksCount, expectedCertificates: certificatesCount };
+  }
+
+  function appendArtistEdit(current, body) {
+    const resolved = validArtistEditor(current, body.requestId, body.token);
+    const kind = body.kind;
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    if (!['works', 'certificates'].includes(kind) || !Array.isArray(body.items) || !body.items.length || body.items.length > 4) {
+      return { ok: false, error: 'حجم دفعة التعديل غير صالح.' };
+    }
+    const edit = current.artistEdits.find((item) => item.changeId === body.changeId && item.requestId === resolved.requestId && item.status === 'uploading');
+    if (!edit) return { ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' };
+    const expected = kind === 'works' ? edit.expectedWorks : edit.expectedCertificates;
+    const target = kind === 'works' ? edit.works : edit.certificates;
+    const existingOrders = new Set(target.map((item) => item.index));
+    const incoming = new Set();
+    const normalized = [];
+    for (const item of body.items) {
+      const index = Number(item?.index);
+      if (!Number.isSafeInteger(index) || index < 0 || index >= expected || incoming.has(index)) return { ok: false, error: 'ترتيب الملف غير صالح أو مكرر.' };
+      incoming.add(index);
+      const title = localized(item.title);
+      const year = Number(item.year);
+      const file = kind === 'works' ? item.image : item.file;
+      const fileType = String(file?.type || '').split(';')[0];
+      const imageOnly = ['image/jpeg', 'image/png', 'image/webp'].includes(fileType);
+      if ((!title.ar && !title.en) || !Number.isSafeInteger(year) || year < 1900 || year > 2100
+        || !file || typeof file.base64 !== 'string' || file.base64.length > 4 * Math.ceil(5 * 1024 * 1024 / 3)
+        || (kind === 'works' && !imageOnly)
+        || (kind === 'certificates' && ![...['image/jpeg', 'image/png', 'image/webp'], 'application/pdf'].includes(fileType))) {
+        return { ok: false, error: 'بيانات الملف المرفق غير صالحة.' };
+      }
+      const storedFile = {
+        id: uuid(),
+        name: String(file.name || 'ملف').slice(0, 120),
+        type: fileType,
+        size: Math.floor(file.base64.length * 3 / 4),
+        url: `data:${fileType};base64,${file.base64}`
+      };
+      if (kind === 'works') {
+        const medium = localized(item.medium);
+        if (!medium.ar && !medium.en) return { ok: false, error: 'الخامة أو التقنية مطلوبة للعمل.' };
+        normalized.push({ index, id: uuid(), title, year: String(year), medium, description: localized(item.description), image: storedFile, file: storedFile, public: false });
+      } else {
+        const issuer = localized(item.issuer);
+        if (!issuer.ar && !issuer.en) return { ok: false, error: 'جهة إصدار الشهادة مطلوبة.' };
+        normalized.push({ index, id: uuid(), title, issuer, year: String(year), file: storedFile, public: false });
+      }
+    }
+    normalized.forEach((item) => {
+      if (existingOrders.has(item.index)) return;
+      target.push(item);
+      existingOrders.add(item.index);
+    });
+    save(current);
+    return { ok: true, requestId: resolved.requestId, changeId: body.changeId, kind, saved: body.items.length };
+  }
+
+  function completeArtistEdit(current, body) {
+    const resolved = validArtistEditor(current, body.requestId, body.token);
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    const edit = current.artistEdits.find((item) => item.changeId === body.changeId && item.requestId === resolved.requestId && item.status === 'uploading');
+    if (!edit) return { ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' };
+    const complete = (items, expected) => items.length === expected
+      && new Set(items.map((item) => item.index)).size === expected
+      && Array.from({ length: expected }, (_, index) => items.some((item) => item.index === index));
+    if (!complete(edit.works, edit.expectedWorks) || !complete(edit.certificates, edit.expectedCertificates)) return { ok: false, error: 'لم يكتمل رفع كل الملفات.' };
+    edit.status = 'pending';
+    save(current);
+    return { ok: true, requestId: resolved.requestId, changeId: body.changeId, status: 'pending' };
+  }
+
+  function artistEditStatus(current, requestId, token, changeId) {
+    const resolved = validArtistEditor(current, requestId, token);
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    const edit = current.artistEdits.find((item) => item.changeId === changeId && item.requestId === resolved.requestId);
+    if (!edit) return { ok: true, requestId: resolved.requestId, changeId, status: 'missing' };
+    return {
+      ok: true, requestId: resolved.requestId, changeId, status: edit.status,
+      expectedWorks: edit.expectedWorks, expectedCertificates: edit.expectedCertificates,
+      savedWorks: edit.works.length, savedCertificates: edit.certificates.length
+    };
+  }
+
+  function reviewArtistEdit(current, changeId, body) {
+    const edit = current.artistEdits.find((item) => item.changeId === changeId);
+    if (!edit || !['pending', 'approving'].includes(edit.status)
+      || !['approve', 'reject'].includes(body.decision)
+      || (body.decision === 'reject' && edit.status !== 'pending')) {
+      return { ok: false, error: 'طلب التعديل غير موجود أو ليس بانتظار الموافقة.' };
+    }
+    edit.reviewNote = String(body.note || '').slice(0, 600);
+    if (body.decision === 'reject') {
+      edit.status = 'rejected';
+      save(current);
+      return { ok: true, changeId, requestId: edit.requestId, status: 'rejected' };
+    }
+    const artist = current.artists.find((item) => item.id === edit.artistId);
+    const application = current.applications.find((item) => item.id === edit.requestId);
+    if (!artist || (application && application.status !== 'approved')) return { ok: false, error: 'ملف الفنان غير معتمد أو غير موجود.' };
+    const ownWorkIds = new Set(edit.works.map((work) => work.id));
+    const ownCertificateIds = new Set(edit.certificates.map((certificate) => certificate.id));
+    if (artist.works.filter((work) => !ownWorkIds.has(work.id)).length !== edit.baseWorks
+      || artist.certificates.filter((certificate) => !ownCertificateIds.has(certificate.id)).length !== edit.baseCertificates) {
+      return { ok: false, error: 'تغير عدد الأعمال أو الشهادات منذ إرسال التعديل.' };
+    }
+    edit.status = 'approving';
+    save(current);
+    const newWorks = edit.works.slice().sort((a, b) => a.index - b.index).map(({ index, ...work }) => ({
+      ...clone(work), public: true, sourceEditId: changeId
+    }));
+    const newCertificates = edit.certificates.slice().sort((a, b) => a.index - b.index).map(({ index, ...certificate }) => ({
+      ...clone(certificate), public: true, sourceEditId: changeId
+    }));
+    const artistWorkIds = new Set(artist.works.map((work) => work.id));
+    const artistCertificateIds = new Set(artist.certificates.map((certificate) => certificate.id));
+    newWorks.forEach((work) => { if (!artistWorkIds.has(work.id)) artist.works.push(clone(work)); });
+    newCertificates.forEach((certificate) => { if (!artistCertificateIds.has(certificate.id)) artist.certificates.push(clone(certificate)); });
+    artist.profile.exhibitionCount = edit.profile.exhibitionCount;
+    if (application) {
+      const appWorkIds = new Set(application.works.map((work) => work.id));
+      const appCertificateIds = new Set(application.certificates.map((certificate) => certificate.id));
+      application.profile.exhibitionCount = edit.profile.exhibitionCount;
+      newWorks.forEach((work) => { if (!appWorkIds.has(work.id)) application.works.push(clone(work)); });
+      newCertificates.forEach((certificate) => { if (!appCertificateIds.has(certificate.id)) application.certificates.push(clone(certificate)); });
+    }
+    edit.status = 'approved';
+    save(current);
+    return { ok: true, changeId, requestId: edit.requestId, status: 'approved' };
+  }
+
   async function serveLocal(url, init) {
     const current = await state();
     const path = url.pathname;
     if (path === '/api/admin/dashboard') return jsonResponse(200, dashboard(current));
+    if (path === '/api/artist-editor') {
+      const result = artistEditor(current, url.searchParams.get('requestId') || '', url.searchParams.get('token') || '');
+      return jsonResponse(result.ok ? 200 : 403, result);
+    }
+    if (path === '/api/artist-edit-status') {
+      const result = artistEditStatus(current, url.searchParams.get('requestId') || '', url.searchParams.get('token') || '', url.searchParams.get('changeId') || '');
+      return jsonResponse(result.ok ? 200 : 403, result);
+    }
     if (path === '/api/public-profile') {
       const artist = publicProfile(current, url.searchParams.get('id') || '');
       return artist
@@ -275,11 +559,31 @@
       const application = await addApplication(current, body);
       return jsonResponse(201, { ok: true, applicationId: application.id });
     }
+    if (path === '/api/admin/artist-edit-link' && init?.method === 'POST') {
+      const body = JSON.parse(init.body || '{}');
+      const result = createArtistEditLink(current, String(body.requestId || ''));
+      return jsonResponse(result.ok ? 200 : 400, result);
+    }
+    if (path === '/api/artist-edits' && init?.method === 'POST') {
+      const body = JSON.parse(init.body || '{}');
+      let result;
+      if (body.action === 'artist-edit-start') result = startArtistEdit(current, body);
+      else if (body.action === 'artist-edit-append') result = appendArtistEdit(current, body);
+      else if (body.action === 'artist-edit-complete') result = completeArtistEdit(current, body);
+      else return jsonResponse(400, { ok: false, error: 'إجراء التعديل غير معروف.' });
+      return jsonResponse(result.ok ? 200 : 400, result);
+    }
     const applicationMatch = path.match(/^\/api\/admin\/applications\/([^/]+)$/);
     if (applicationMatch) {
       const body = init && init.body ? JSON.parse(init.body) : {};
       const result = review(current, decodeURIComponent(applicationMatch[1]), body || {});
       return result ? jsonResponse(200, { ok: true, ...result }) : jsonResponse(404, { ok: false, error: 'الطلب غير موجود.' });
+    }
+    const editReviewMatch = path.match(/^\/api\/admin\/artist-edits\/([^/]+)$/);
+    if (editReviewMatch && init?.method === 'PATCH') {
+      const body = JSON.parse(init.body || '{}');
+      const result = reviewArtistEdit(current, decodeURIComponent(editReviewMatch[1]), body || {});
+      return jsonResponse(result.ok ? 200 : 400, result);
     }
     const artistMatch = path.match(/^\/api\/admin\/artists\/([^/]+)$/);
     if (artistMatch) {

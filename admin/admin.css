@@ -138,6 +138,43 @@
 .profile-link-box span { color: var(--muted); font-size: 13px; }
 .profile-link-box a { color: var(--terracotta-deep); font-size: 14px; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
 .remove-item:disabled { cursor: not-allowed; opacity: .5; }
+
+.artist-edits-notice { display: grid; gap: 16px; margin-block-end: 24px; padding: clamp(18px, 2.5vw, 26px); border: 1px solid var(--line); border-inline-start: 4px solid var(--terracotta); border-radius: var(--r-md); background: var(--surface); }
+.artist-edits-notice[hidden] { display: none; }
+.artist-edits-notice-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.artist-edits-notice-heading h2 { display: flex; align-items: center; gap: 10px; margin: 4px 0; font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); }
+.artist-edits-notice-heading h2 span { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding-inline: 8px; border-radius: 999px; color: var(--paper); background: var(--terracotta-deep); font-family: var(--font-body); font-size: 13px; }
+.artist-edits-notice-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.artist-edits-list { display: grid; gap: 8px; }
+.artist-edit-notice-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface-soft); }
+.artist-edit-notice-item > div { display: grid; gap: 2px; min-width: 0; }
+.artist-edit-notice-item strong { font-size: 15px; overflow-wrap: anywhere; }
+.artist-edit-notice-item span, .artist-edit-notice-item small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.artist-edit-notice-item .button { flex: none; min-height: 40px; padding-inline: 12px; font-size: 12px; }
+.artist-edit-review { display: grid; gap: 18px; padding: clamp(16px, 2.6vw, 24px); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--paper); }
+.artist-edit-review-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.artist-edit-review-heading h3 { margin: 4px 0 5px; font-family: var(--font-display); font-size: 22px; }
+.artist-edit-review-heading p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
+.artist-edit-review-heading .edit-id { flex: none; max-width: 44%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.artist-edit-profile-changes { display: grid; gap: 7px; }
+.artist-edit-compare { display: grid; grid-template-columns: minmax(82px, .55fr) minmax(0, 1fr) minmax(0, 1fr); gap: 9px; align-items: start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.artist-edit-compare > span { padding-block-start: 2px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.artist-edit-compare > div { display: grid; gap: 3px; min-width: 0; }
+.artist-edit-compare small { color: var(--muted); font-size: 10px; }
+.artist-edit-compare strong { color: var(--ink); font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.artist-edit-review .detail-section h4 { margin: 0; font-size: 15px; }
+.artist-edit-review .review-items { max-height: 440px; overflow: auto; }
+.edit-private-note { margin: 0; padding: 10px 12px; border-inline-start: 2px solid var(--petrol); color: var(--muted); background: var(--surface-soft); font-size: 12px; line-height: 1.7; }
+.artist-edit-review .card-number-field { padding-block-start: 12px; border-top: 1px solid var(--line); }
+.artist-edit-link-panel { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-soft); }
+.artist-edit-link-panel h3 { margin: 3px 0 4px; font-family: var(--font-display); font-size: 19px; }
+.artist-edit-link-panel p { max-width: 58ch; margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.artist-edit-link-panel .button { min-height: 40px; padding-inline: 12px; font-size: 12px; }
+.artist-edit-link-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 9px; padding-block-start: 12px; border-top: 1px solid var(--line); }
+.artist-edit-link-result[hidden] { display: none; }
+.artist-edit-link-result label { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 11px; }
+.artist-edit-link-result input { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); background: var(--surface); font-size: 12px; }
+.artist-edit-link-result input:focus-visible { outline: 3px solid rgba(20, 59, 50, .14); }
 @media (max-width: 1050px) {
   .applications-layout { grid-template-columns: minmax(280px, .75fr) minmax(0, 1.25fr); }
   .artist-cards-grid { grid-template-columns: 1fr; }
@@ -152,6 +189,7 @@
   .detail-panel { min-height: 360px; }
   .detail-empty { min-height: 300px; }
   .artist-cards-grid { grid-template-columns: 1fr; }
+  .artist-edit-notice-item { align-items: flex-start; }
 }
 @media (max-width: 560px) {
   .admin-main, .admin-header { width: calc(100% - 28px); }
@@ -174,6 +212,16 @@
   .detail-grid { grid-template-columns: 1fr; }
   .review-item { grid-template-columns: 60px minmax(0, 1fr); }
   .review-thumb { width: 60px; height: 58px; }
+  .artist-edits-notice { padding: 15px; }
+  .artist-edit-notice-item { align-items: stretch; flex-direction: column; gap: 9px; }
+  .artist-edit-notice-item .button { width: 100%; }
+  .artist-edit-review { padding: 15px; }
+  .artist-edit-review-heading { flex-direction: column; }
+  .artist-edit-review-heading .edit-id { max-width: 100%; }
+  .artist-edit-compare { grid-template-columns: 1fr 1fr; gap: 6px 10px; padding-inline: 4px; }
+  .artist-edit-compare > span { grid-column: 1 / -1; }
+  .artist-edit-link-result { grid-template-columns: 1fr; }
+  .artist-edit-link-result .button { width: 100%; }
   .review-file-link { grid-column: 2; justify-self: start; }
   .issued-card-panel { grid-template-columns: 1fr; }
   .qr-code { width: 148px; }

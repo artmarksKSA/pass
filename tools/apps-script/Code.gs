@@ -19,7 +19,10 @@
 const TABS = {
   requests: 'الطلبات',
   works: 'الأعمال',
-  certificates: 'الشهادات'
+  certificates: 'الشهادات',
+  edits: 'تعديلات الفنانين',
+  editWorks: 'أعمال التعديل',
+  editCertificates: 'شهادات التعديل'
 };
 
 const HEADERS = {
@@ -31,10 +34,22 @@ const HEADERS = {
   ],
   works: [
     'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
-    'الوسيط (عربي)', 'الوسيط (إنجليزي)', 'الوصف (عربي)', 'الوصف (إنجليزي)', 'رابط الصورة'
+    'الوسيط (عربي)', 'الوسيط (إنجليزي)', 'الوصف (عربي)', 'الوصف (إنجليزي)', 'رابط الصورة', 'مصدر التعديل'
   ],
   certificates: [
     'رقم الطلب', 'ترتيب الشهادة', 'العنوان (عربي)', 'العنوان (إنجليزي)',
+    'الجهة (عربي)', 'الجهة (إنجليزي)', 'السنة', 'رابط الملف', 'مصدر التعديل'
+  ],
+  edits: [
+    'رقم التعديل', 'رقم الطلب', 'تاريخ الإرسال', 'الحالة', 'بيانات الملف المقترحة',
+    'عدد الأعمال الحالية', 'عدد الشهادات الحالية', 'عدد الأعمال الجديدة', 'عدد الشهادات الجديدة', 'ملاحظات الإدارة', 'عدد المعارض قبل التعديل'
+  ],
+  editWorks: [
+    'رقم التعديل', 'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
+    'الوسيط (عربي)', 'الوسيط (إنجليزي)', 'الوصف (عربي)', 'الوصف (إنجليزي)', 'رابط الصورة'
+  ],
+  editCertificates: [
+    'رقم التعديل', 'رقم الطلب', 'ترتيب الشهادة', 'العنوان (عربي)', 'العنوان (إنجليزي)',
     'الجهة (عربي)', 'الجهة (إنجليزي)', 'السنة', 'رابط الملف'
   ]
 };
@@ -56,6 +71,7 @@ const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', '
    لا تضع مفتاحًا فعليًا في هذا الملف — المستودع عام. */
 const ADMIN_KEY_PROPERTY = 'ADMIN_KEY';
 const ADMIN_KEY_FALLBACK = '';
+const ARTIST_EDIT_TOKEN_PROPERTY_PREFIX = 'ARTIST_EDIT_TOKEN_HASH_';
 
 function adminKey_() {
   const stored = PropertiesService.getScriptProperties().getProperty(ADMIN_KEY_PROPERTY);
@@ -71,6 +87,10 @@ function doGet(e) {
   if (params.action === 'list') return listRequests_(params);
   if (params.action === 'update') return updateRequest_(params);
   if (params.action === 'profiles') return publicProfiles_(params);
+  if (params.action === 'artist-edit-link') return createArtistEditLink_(params);
+  if (params.action === 'artist-editor') return artistEditor_(params);
+  if (params.action === 'artist-edit-status') return artistEditStatus_(params);
+  if (params.action === 'review-artist-edit') return reviewArtistEdit_(params);
   if (params.action === 'capabilities') return reply_(params, { ok: true, uploadProtocol: 2, maxItemsPerType: MAX_ITEMS_PER_TYPE, maxItemsPerChunk: MAX_ITEMS_PER_BATCH });
   if (params.action === 'status') return uploadStatus_(params);
   if (params.action === 'translate') return translateTexts_(params);
@@ -215,12 +235,21 @@ function listRequests_(params) {
   if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
   if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
   try {
+    const requests = readSheet_(TABS.requests, HEADERS.requests)
+      .filter((row) => row['الحالة'] !== UPLOAD_IN_PROGRESS_STATUS);
+    const reviewableStatuses = new Set(['بانتظار الموافقة', 'جارٍ الاعتماد']);
+    const edits = readSheet_(TABS.edits, HEADERS.edits)
+      .filter((row) => reviewableStatuses.has(row['الحالة']));
+    const editIds = new Set(edits.map((row) => row['رقم التعديل']));
+    const approvedEditIds = approvedEditIds_();
     return reply_(params, {
       ok: true,
-      requests: readSheet_(TABS.requests, HEADERS.requests)
-        .filter((row) => row['الحالة'] !== UPLOAD_IN_PROGRESS_STATUS),
-      works: readSheet_(TABS.works, HEADERS.works),
-      certificates: readSheet_(TABS.certificates, HEADERS.certificates),
+      requests,
+      works: readSheet_(TABS.works, HEADERS.works).filter((row) => editItemIsVisible_(row, approvedEditIds)),
+      certificates: readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => editItemIsVisible_(row, approvedEditIds)),
+      edits,
+      editWorks: readSheet_(TABS.editWorks, HEADERS.editWorks).filter((row) => editIds.has(row['رقم التعديل'])),
+      editCertificates: readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((row) => editIds.has(row['رقم التعديل'])),
       generatedAt: new Date().toISOString()
     });
   } catch (error) {
@@ -264,14 +293,25 @@ function publicProfiles_(params) {
   try {
     const requests = readSheet_(TABS.requests, HEADERS.requests)
       .filter((row) => row['الحالة'] === 'معتمد');
-    const works = readSheet_(TABS.works, HEADERS.works);
+    const editRows = readSheet_(TABS.edits, HEADERS.edits);
+    const approvedIds = new Set(editRows.filter((edit) => edit['الحالة'] === 'معتمد')
+      .map((edit) => edit['رقم التعديل']));
+    const interruptedExhibitions = new Map();
+    editRows.filter((edit) => edit['الحالة'] === 'جارٍ الاعتماد').forEach((edit) => {
+      const rawCount = String(edit['عدد المعارض قبل التعديل'] || '').trim();
+      const count = Number(rawCount);
+      if (rawCount && Number.isSafeInteger(count) && count >= 0 && count <= 9999) {
+        interruptedExhibitions.set(edit['رقم الطلب'], count);
+      }
+    });
+    const works = readSheet_(TABS.works, HEADERS.works).filter((row) => editItemIsVisible_(row, approvedIds));
     const worksByRequest = works.reduce((map, row) => {
       const id = row['رقم الطلب'];
       if (!id) return map;
       (map[id] = map[id] || []).push(row);
       return map;
     }, {});
-    const certificates = readSheet_(TABS.certificates, HEADERS.certificates);
+    const certificates = readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => editItemIsVisible_(row, approvedIds));
     const certificatesByRequest = certificates.reduce((map, row) => {
       const id = row['رقم الطلب'];
       if (!id) return map;
@@ -293,7 +333,9 @@ function publicProfiles_(params) {
           works: (worksByRequest[id] || []).length,
           achievements: (certificatesByRequest[id] || []).length,
           certificates: (certificatesByRequest[id] || []).length,
-          exhibitions: safeCount_(row['عدد المعارض'])
+          exhibitions: interruptedExhibitions.has(id)
+            ? interruptedExhibitions.get(id)
+            : safeCount_(row['عدد المعارض'])
         },
         works: (worksByRequest[id] || []).map((work) => ({
           title: bilingual_(work['العنوان (عربي)'], work['العنوان (إنجليزي)']),
@@ -313,6 +355,526 @@ function publicProfiles_(params) {
   } catch (error) {
     return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
   }
+}
+
+function editTokenProperty_(requestId) {
+  return ARTIST_EDIT_TOKEN_PROPERTY_PREFIX + requestId;
+}
+
+function editTokenHash_(token) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(token || ''),
+    Utilities.Charset.UTF_8
+  );
+  return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+function findRequestRecord_(requestId) {
+  return readSheet_(TABS.requests, HEADERS.requests)
+    .find((row) => row['رقم الطلب'] === requestId) || null;
+}
+
+function findRequestRowNumber_(requestId) {
+  const requests = sheet_(TABS.requests, HEADERS.requests);
+  const found = requests.getRange('A:A').createTextFinder(requestId).matchEntireCell(true).findNext();
+  return found ? found.getRow() : 0;
+}
+
+function approvedEditIds_() {
+  return new Set(readSheet_(TABS.edits, HEADERS.edits)
+    .filter((edit) => edit['الحالة'] === 'معتمد')
+    .map((edit) => edit['رقم التعديل']));
+}
+
+function editItemIsVisible_(item, approvedIds) {
+  const source = String(item['مصدر التعديل'] || '');
+  if (!source) return true;
+  return approvedIds.has(source.split(':')[0]);
+}
+
+function visibleItemsForRequest_(kind, requestId) {
+  const isWorks = kind === 'works';
+  const rows = readSheet_(isWorks ? TABS.works : TABS.certificates, isWorks ? HEADERS.works : HEADERS.certificates);
+  const approvedIds = approvedEditIds_();
+  return rows.filter((item) => item['رقم الطلب'] === requestId && editItemIsVisible_(item, approvedIds));
+}
+
+function validateArtistEditToken_(requestId, token) {
+  const id = String(requestId || '').trim();
+  const secret = String(token || '').trim();
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(id) || !/^[A-Fa-f0-9]{64}$/.test(secret)) {
+    return { ok: false, error: 'artist-edit-link-invalid' };
+  }
+  const request = findRequestRecord_(id);
+  if (!request || request['الحالة'] !== 'معتمد') return { ok: false, error: 'artist-edit-link-invalid' };
+  const expectedHash = PropertiesService.getScriptProperties().getProperty(editTokenProperty_(id)) || '';
+  if (!expectedHash || editTokenHash_(secret) !== expectedHash) return { ok: false, error: 'artist-edit-link-invalid' };
+  return { ok: true, request };
+}
+
+function createArtistEditLink_(params) {
+  const expected = adminKey_();
+  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
+  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
+  const requestId = String(params.requestId || '').trim();
+  const request = findRequestRecord_(requestId);
+  if (!request || request['الحالة'] !== 'معتمد') return reply_(params, { ok: false, error: 'artist-not-approved' });
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty(editTokenProperty_(requestId), editTokenHash_(token));
+  return reply_(params, { ok: true, requestId, token });
+}
+
+function artistEditor_(params) {
+  const auth = validateArtistEditToken_(params.requestId, params.token);
+  if (!auth.ok) return reply_(params, auth);
+  const request = auth.request;
+  const works = visibleItemsForRequest_('works', request['رقم الطلب']);
+  const certificates = visibleItemsForRequest_('certificates', request['رقم الطلب']);
+  const pendingEdit = readSheet_(TABS.edits, HEADERS.edits).find((edit) => edit['رقم الطلب'] === request['رقم الطلب']
+    && ['جارٍ الرفع', 'بانتظار الموافقة', 'جارٍ الاعتماد'].includes(edit['الحالة'])) || null;
+  const pendingExhibitions = String(pendingEdit?.['عدد المعارض قبل التعديل'] || '').trim();
+  const exhibitionCount = pendingEdit?.['الحالة'] === 'جارٍ الاعتماد' && pendingExhibitions
+    ? safeCount_(pendingExhibitions)
+    : safeCount_(request['عدد المعارض']);
+  return reply_(params, {
+    ok: true,
+    requestId: request['رقم الطلب'],
+    cardNumber: request['رقم البطاقة'] || '',
+    profile: {
+      displayName: bilingual_(request['الاسم (عربي)'], request['الاسم (إنجليزي)']),
+      city: bilingual_(request['المدينة (عربي)'], request['المدينة (إنجليزي)']),
+      specialty: bilingual_(request['التخصص (عربي)'], request['التخصص (إنجليزي)']),
+      bio: bilingual_(request['النبذة (عربي)'], request['النبذة (إنجليزي)']),
+      exhibitionCount,
+      socials: parseSocials_(request['روابط التواصل'])
+    },
+    counts: { works: works.length, certificates: certificates.length },
+    limits: {
+      maxItemsPerType: MAX_ITEMS_PER_TYPE,
+      maxNewWorks: Math.max(0, MAX_ITEMS_PER_TYPE - works.length),
+      maxNewCertificates: Math.max(0, MAX_ITEMS_PER_TYPE - certificates.length)
+    },
+    pendingEdit: pendingEdit ? {
+      changeId: pendingEdit['رقم التعديل'],
+      status: pendingEdit['الحالة'],
+      submittedAt: pendingEdit['تاريخ الإرسال']
+    } : null
+  });
+}
+
+function artistEditStatus_(params) {
+  const auth = validateArtistEditToken_(params.requestId, params.token);
+  if (!auth.ok) return reply_(params, auth);
+  const changeId = String(params.changeId || '').trim();
+  if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)) return reply_(params, { ok: false, error: 'artist-edit-change-invalid' });
+  const edit = readSheet_(TABS.edits, HEADERS.edits).find((row) => row['رقم التعديل'] === changeId
+    && row['رقم الطلب'] === auth.request['رقم الطلب']);
+  if (!edit) return reply_(params, { ok: true, requestId: auth.request['رقم الطلب'], changeId, status: 'missing' });
+  return reply_(params, {
+    ok: true,
+    requestId: auth.request['رقم الطلب'],
+    changeId,
+    status: edit['الحالة'],
+    expectedWorks: Number(edit['عدد الأعمال الجديدة']) || 0,
+    expectedCertificates: Number(edit['عدد الشهادات الجديدة']) || 0,
+    savedWorks: readSheet_(TABS.editWorks, HEADERS.editWorks).filter((item) => item['رقم التعديل'] === changeId).length,
+    savedCertificates: readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((item) => item['رقم التعديل'] === changeId).length
+  });
+}
+
+function cleanEditText_(value, maxLength) {
+  return String(value == null ? '' : value).trim()
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .slice(0, maxLength);
+}
+
+function cleanEditBilingual_(value, maxLength) {
+  if (typeof value === 'string') {
+    const text = cleanEditText_(value, maxLength);
+    return { ar: text, en: text };
+  }
+  const pair = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  return { ar: cleanEditText_(pair.ar, maxLength), en: cleanEditText_(pair.en, maxLength) };
+}
+
+function cleanArtistEditProfile_(value) {
+  const profile = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const exhibitionCount = Number(profile.exhibitionCount);
+  if (!Number.isSafeInteger(exhibitionCount) || exhibitionCount < 0 || exhibitionCount > 9999) return null;
+  return { exhibitionCount };
+}
+
+function startArtistEdit_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requestId = String(body.requestId || '').trim();
+    const changeId = String(body.changeId || '').trim();
+    const auth = validateArtistEditToken_(requestId, body.token);
+    if (!auth.ok) return json_(auth);
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)) return json_({ ok: false, error: 'artist-edit-change-invalid' });
+    const expectedWorks = Number(body.worksCount ?? 0);
+    const expectedCertificates = Number(body.certificatesCount ?? 0);
+    if (!Number.isSafeInteger(expectedWorks) || expectedWorks < 0 || expectedWorks > MAX_ITEMS_PER_TYPE
+      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0 || expectedCertificates > MAX_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'حجم قائمة الأعمال أو الشهادات غير صالح.' });
+    }
+    const profile = cleanArtistEditProfile_(body.profile);
+    if (!profile) return json_({ ok: false, error: 'بيانات الملف أو عدد المعارض غير صالح.' });
+    const currentWorks = visibleItemsForRequest_('works', requestId);
+    const currentCertificates = visibleItemsForRequest_('certificates', requestId);
+    const currentExhibitionCount = safeCount_(auth.request['عدد المعارض']);
+    if (currentWorks.length + expectedWorks > MAX_ITEMS_PER_TYPE
+      || currentCertificates.length + expectedCertificates > MAX_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.' });
+    }
+
+    const edits = sheet_(TABS.edits, HEADERS.edits);
+    const existing = readSheet_(TABS.edits, HEADERS.edits);
+    const proposalJson = JSON.stringify(profile);
+    const sameChange = existing.find((edit) => edit['رقم التعديل'] === changeId);
+    if (sameChange) {
+      if (sameChange['رقم الطلب'] === requestId && sameChange['الحالة'] === 'جارٍ الرفع'
+        && sameChange['بيانات الملف المقترحة'] === proposalJson
+        && Number(sameChange['عدد الأعمال الجديدة']) === expectedWorks
+        && Number(sameChange['عدد الشهادات الجديدة']) === expectedCertificates) {
+        return json_({ ok: true, changeId, duplicate: true, expectedWorks, expectedCertificates });
+      }
+      return json_({ ok: false, error: 'رقم التعديل مستخدم أو أن بيانات المحاولة اختلفت؛ أعد الإرسال بمعرّف جديد.' });
+    }
+    const activeEdit = existing.find((edit) => edit['رقم الطلب'] === requestId
+      && ['جارٍ الرفع', 'بانتظار الموافقة', 'جارٍ الاعتماد'].includes(edit['الحالة']));
+    if (activeEdit && activeEdit['الحالة'] !== 'جارٍ الرفع') {
+      return json_({ ok: false, error: 'يوجد تعديل آخر بانتظار مراجعة الإدارة.' });
+    }
+    if (activeEdit && activeEdit['الحالة'] === 'جارٍ الرفع') {
+      /* A previous browser session may have stopped mid-upload. Keep its staged
+         rows private, mark it cancelled, and let the artist restart cleanly. */
+      const oldRow = edits.getRange('A:A').createTextFinder(activeEdit['رقم التعديل']).matchEntireCell(true).findNext();
+      if (oldRow) {
+        edits.getRange(oldRow.getRow(), 4).setValue('ملغي');
+        edits.getRange(oldRow.getRow(), 10).setValue('استُبدلت محاولة رفع غير مكتملة.');
+      }
+    }
+
+    edits.appendRow([
+      changeId, requestId, new Date(), 'جارٍ الرفع', JSON.stringify(profile),
+      currentWorks.length, currentCertificates.length, expectedWorks, expectedCertificates, '', currentExhibitionCount
+    ]);
+    SpreadsheetApp.flush();
+    return json_({ ok: true, requestId, changeId, expectedWorks, expectedCertificates });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function cleanEditYear_(value) {
+  const year = Number(value);
+  if (!Number.isSafeInteger(year) || year < 1900 || year > 2100) return '';
+  return String(year);
+}
+
+function cleanArtistEditItem_(item, kind) {
+  const isWork = kind === 'works';
+  const title = cleanEditBilingual_(item.title, 120);
+  const year = cleanEditYear_(item.year);
+  if ((!title.ar && !title.en) || !year) return null;
+  if (isWork) {
+    const medium = cleanEditBilingual_(item.medium, 120);
+    if (!medium.ar && !medium.en) return null;
+    return {
+      title,
+      year,
+      medium,
+      description: cleanEditBilingual_(item.description, 500)
+    };
+  }
+  const issuer = cleanEditBilingual_(item.issuer, 120);
+  if (!issuer.ar && !issuer.en) return null;
+  return { title, year, issuer };
+}
+
+function appendArtistEditItems_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requestId = String(body.requestId || '').trim();
+    const changeId = String(body.changeId || '').trim();
+    const kind = String(body.kind || '');
+    const items = Array.isArray(body.items) ? body.items : [];
+    const auth = validateArtistEditToken_(requestId, body.token);
+    if (!auth.ok) return json_(auth);
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId) || !['works', 'certificates'].includes(kind)) {
+      return json_({ ok: false, error: 'بيانات دفعة التعديل غير صالحة.' });
+    }
+    if (!items.length || items.length > MAX_ITEMS_PER_BATCH) return json_({ ok: false, error: 'حجم دفعة الرفع غير صالح.' });
+    const edits = sheet_(TABS.edits, HEADERS.edits);
+    const foundEdit = edits.getRange('A:A').createTextFinder(changeId).matchEntireCell(true).findNext();
+    if (!foundEdit) return json_({ ok: false, error: 'طلب التعديل غير موجود.' });
+    const editRow = foundEdit.getRow();
+    if (edits.getRange(editRow, 2).getDisplayValue() !== requestId
+      || edits.getRange(editRow, 4).getDisplayValue() !== 'جارٍ الرفع') {
+      return json_({ ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' });
+    }
+    const expectedCount = Number(edits.getRange(editRow, kind === 'works' ? 8 : 9).getValue()) || 0;
+    const targetSheet = sheet_(kind === 'works' ? TABS.editWorks : TABS.editCertificates, kind === 'works' ? HEADERS.editWorks : HEADERS.editCertificates);
+    const orderHeader = kind === 'works' ? 'ترتيب العمل' : 'ترتيب الشهادة';
+    const existingOrders = new Set(readSheet_(kind === 'works' ? TABS.editWorks : TABS.editCertificates, kind === 'works' ? HEADERS.editWorks : HEADERS.editCertificates)
+      .filter((row) => row['رقم التعديل'] === changeId)
+      .map((row) => Number(row[orderHeader])));
+    const incomingOrders = new Set();
+    const normalizedItems = new Map();
+    for (const item of items) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return json_({ ok: false, error: 'عنصر ملف غير صالح.' });
+      const index = Number(item.index);
+      if (!Number.isSafeInteger(index) || index < 0 || index >= expectedCount) return json_({ ok: false, error: 'ترتيب أحد الملفات غير صالح.' });
+      if (incomingOrders.has(index)) return json_({ ok: false, error: 'ترتيب ملف مكرر في دفعة الرفع.' });
+      incomingOrders.add(index);
+      const normalized = cleanArtistEditItem_(item, kind);
+      if (!normalized) return json_({ ok: false, error: 'أكمل عنوان الملف وسنته وبياناته المطلوبة.' });
+      normalizedItems.set(index, normalized);
+      if (!existingOrders.has(index + 1)) {
+        const file = kind === 'works' ? item.image : item.file;
+        if (!file || !file.base64) return json_({ ok: false, error: 'تعذر قراءة أحد الملفات في دفعة الرفع.' });
+      }
+    }
+
+    const folder = folder_();
+    items.forEach((item) => {
+      const index = Number(item.index);
+      if (existingOrders.has(index + 1)) return;
+      const normalized = normalizedItems.get(index);
+      if (kind === 'works') {
+        const image = saveFile_(item.image, changeId + '-work-' + (index + 1), folder, true);
+        targetSheet.appendRow([
+          changeId, requestId, index + 1,
+          normalized.title.ar, normalized.title.en, normalized.year,
+          normalized.medium.ar, normalized.medium.en,
+          normalized.description.ar, normalized.description.en, image
+        ]);
+      } else {
+        const file = saveFile_(item.file, changeId + '-cert-' + (index + 1), folder, false);
+        targetSheet.appendRow([
+          changeId, requestId, index + 1,
+          normalized.title.ar, normalized.title.en,
+          normalized.issuer.ar, normalized.issuer.en,
+          normalized.year, file
+        ]);
+      }
+      existingOrders.add(index + 1);
+    });
+    SpreadsheetApp.flush();
+    return json_({ ok: true, requestId, changeId, kind, saved: items.length });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function editOrdersComplete_(sheetName, headers, changeId, orderHeader, expected) {
+  const orders = readSheet_(sheetName, headers)
+    .filter((item) => item['رقم التعديل'] === changeId)
+    .map((item) => Number(item[orderHeader]));
+  if (orders.length !== expected) return false;
+  const unique = new Set(orders);
+  if (unique.size !== expected) return false;
+  for (let index = 1; index <= expected; index += 1) {
+    if (!unique.has(index)) return false;
+  }
+  return true;
+}
+
+function completeArtistEdit_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requestId = String(body.requestId || '').trim();
+    const changeId = String(body.changeId || '').trim();
+    const auth = validateArtistEditToken_(requestId, body.token);
+    if (!auth.ok) return json_(auth);
+    const edits = sheet_(TABS.edits, HEADERS.edits);
+    const found = edits.getRange('A:A').createTextFinder(changeId).matchEntireCell(true).findNext();
+    if (!found) return json_({ ok: false, error: 'طلب التعديل غير موجود.' });
+    const row = found.getRow();
+    if (edits.getRange(row, 2).getDisplayValue() !== requestId
+      || edits.getRange(row, 4).getDisplayValue() !== 'جارٍ الرفع') {
+      return json_({ ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' });
+    }
+    const expectedWorks = Number(edits.getRange(row, 8).getValue()) || 0;
+    const expectedCertificates = Number(edits.getRange(row, 9).getValue()) || 0;
+    const savedWorks = readSheet_(TABS.editWorks, HEADERS.editWorks).filter((item) => item['رقم التعديل'] === changeId).length;
+    const savedCertificates = readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((item) => item['رقم التعديل'] === changeId).length;
+    const completeWorks = editOrdersComplete_(TABS.editWorks, HEADERS.editWorks, changeId, 'ترتيب العمل', expectedWorks);
+    const completeCertificates = editOrdersComplete_(TABS.editCertificates, HEADERS.editCertificates, changeId, 'ترتيب الشهادة', expectedCertificates);
+    if (!completeWorks || !completeCertificates) {
+      return json_({ ok: false, error: `لم يكتمل رفع التعديل (${savedWorks}/${expectedWorks} عمل، ${savedCertificates}/${expectedCertificates} شهادة).` });
+    }
+    edits.getRange(row, 4).setValue('بانتظار الموافقة');
+    SpreadsheetApp.flush();
+    return json_({ ok: true, requestId, changeId, status: 'pending', savedWorks, savedCertificates });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function reviewArtistEdit_(params) {
+  const expected = adminKey_();
+  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
+  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
+  const changeId = String(params.changeId || '').trim();
+  const decision = String(params.decision || '').trim();
+  if (!changeId || !['approve', 'reject'].includes(decision)) return reply_(params, { ok: false, error: 'قرار التعديل غير صالح.' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return reply_(params, { ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  let snapshot = null;
+  let requestSheet = null;
+  let requestRow = 0;
+  let editSheet = null;
+  let editRow = 0;
+  let approvalStarted = false;
+  try {
+    editSheet = sheet_(TABS.edits, HEADERS.edits);
+    const found = editSheet.getRange('A:A').createTextFinder(changeId).matchEntireCell(true).findNext();
+    if (!found) return reply_(params, { ok: false, error: 'طلب التعديل غير موجود.' });
+    editRow = found.getRow();
+    const editValues = editSheet.getRange(editRow, 1, 1, HEADERS.edits.length).getDisplayValues()[0];
+    const status = String(editValues[3] || '');
+    if (decision === 'reject') {
+      if (status !== 'بانتظار الموافقة') return reply_(params, { ok: false, error: 'طلب التعديل ليس بانتظار الموافقة.' });
+      editSheet.getRange(editRow, 4).setValue('مرفوض');
+      editSheet.getRange(editRow, 10).setValue(cleanEditText_(params.note, 600));
+      SpreadsheetApp.flush();
+      return reply_(params, { ok: true, changeId, status: 'rejected' });
+    }
+    if (!['بانتظار الموافقة', 'جارٍ الاعتماد'].includes(status)) {
+      return reply_(params, { ok: false, error: 'طلب التعديل ليس بانتظار الموافقة.' });
+    }
+
+    const requestId = String(editValues[1] || '');
+    requestSheet = sheet_(TABS.requests, HEADERS.requests);
+    requestRow = findRequestRowNumber_(requestId);
+    if (!requestRow || requestSheet.getRange(requestRow, 3).getDisplayValue() !== 'معتمد') {
+      return reply_(params, { ok: false, error: 'ملف الفنان غير معتمد أو غير موجود.' });
+    }
+    const liveSnapshot = {
+      works: requestSheet.getRange(requestRow, 16).getValue(),
+      certificates: requestSheet.getRange(requestRow, 17).getValue(),
+      exhibitions: requestSheet.getRange(requestRow, 20).getValue()
+    };
+    const savedCount = (value) => {
+      const count = Number(String(value == null ? '' : value).trim());
+      return Number.isSafeInteger(count) && count >= 0 ? count : null;
+    };
+    snapshot = status === 'جارٍ الاعتماد' ? {
+      works: savedCount(editValues[5]) ?? liveSnapshot.works,
+      certificates: savedCount(editValues[6]) ?? liveSnapshot.certificates,
+      exhibitions: savedCount(editValues[10]) ?? liveSnapshot.exhibitions
+    } : liveSnapshot;
+    approvalStarted = true;
+    editSheet.getRange(editRow, 4).setValue('جارٍ الاعتماد');
+    editSheet.getRange(editRow, 10).setValue(cleanEditText_(params.note, 600));
+    SpreadsheetApp.flush();
+    applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSheet);
+    editSheet.getRange(editRow, 4).setValue('معتمد');
+    SpreadsheetApp.flush();
+    return reply_(params, { ok: true, changeId, requestId, status: 'approved' });
+  } catch (error) {
+    if (approvalStarted && editSheet && editRow) {
+      try {
+        /* Keep staged rows private while rolling back any partial profile writes. */
+        editSheet.getRange(editRow, 4).setValue('جارٍ الاعتماد');
+        SpreadsheetApp.flush();
+        if (snapshot && requestSheet && requestRow) {
+          requestSheet.getRange(requestRow, 16).setValue(snapshot.works);
+          requestSheet.getRange(requestRow, 17).setValue(snapshot.certificates);
+          requestSheet.getRange(requestRow, 20).setValue(snapshot.exhibitions);
+          SpreadsheetApp.flush();
+        }
+        editSheet.getRange(editRow, 4).setValue('بانتظار الموافقة');
+        SpreadsheetApp.flush();
+      } catch (recoveryError) {
+        /* Keep it visible as recoverable: the admin UI offers an approval retry. */
+        try {
+          editSheet.getRange(editRow, 4).setValue('جارٍ الاعتماد');
+          SpreadsheetApp.flush();
+        } catch (statusError) {
+          /* If Sheets is unavailable, a later dashboard read will reveal the saved state. */
+        }
+      }
+    }
+    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSheet) {
+  const edit = HEADERS.edits.reduce((record, header, index) => {
+    record[header] = String(editValues[index] || '').trim();
+    return record;
+  }, {});
+  const proposal = JSON.parse(edit['بيانات الملف المقترحة'] || '{}');
+  const profile = cleanArtistEditProfile_(proposal);
+  if (!profile) throw new Error('بيانات الملف المقترحة غير صالحة.');
+
+  const workBase = Number(edit['عدد الأعمال الحالية']) || 0;
+  const certificateBase = Number(edit['عدد الشهادات الحالية']) || 0;
+  if (visibleItemsForRequest_('works', requestId).length !== workBase
+    || visibleItemsForRequest_('certificates', requestId).length !== certificateBase) {
+    throw new Error('تغير عدد الأعمال أو الشهادات منذ إرسال التعديل؛ أعد المراجعة قبل الاعتماد.');
+  }
+  const existingWorks = readSheet_(TABS.works, HEADERS.works).filter((row) => row['رقم الطلب'] === requestId);
+  const existingCertificates = readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => row['رقم الطلب'] === requestId);
+  const workMarkers = new Set(existingWorks.map((row) => row['مصدر التعديل']).filter(Boolean));
+  const certificateMarkers = new Set(existingCertificates.map((row) => row['مصدر التعديل']).filter(Boolean));
+  const proposedWorks = readSheet_(TABS.editWorks, HEADERS.editWorks)
+    .filter((row) => row['رقم التعديل'] === changeId)
+    .sort((a, b) => Number(a['ترتيب العمل']) - Number(b['ترتيب العمل']));
+  const proposedCertificates = readSheet_(TABS.editCertificates, HEADERS.editCertificates)
+    .filter((row) => row['رقم التعديل'] === changeId)
+    .sort((a, b) => Number(a['ترتيب الشهادة']) - Number(b['ترتيب الشهادة']));
+
+  const worksSheet = sheet_(TABS.works, HEADERS.works);
+  proposedWorks.forEach((work) => {
+    const index = Number(work['ترتيب العمل']) || 0;
+    const marker = changeId + ':' + index;
+    if (!workMarkers.has(marker)) {
+      worksSheet.appendRow([
+        requestId, workBase + index,
+        work['العنوان (عربي)'], work['العنوان (إنجليزي)'], work['السنة'],
+        work['الوسيط (عربي)'], work['الوسيط (إنجليزي)'],
+        work['الوصف (عربي)'], work['الوصف (إنجليزي)'], work['رابط الصورة'], marker
+      ]);
+      workMarkers.add(marker);
+    }
+    /* Also retry sharing if a previous admin approval stopped mid-flight. */
+    shareDriveFile_(work['رابط الصورة']);
+  });
+
+  const certificatesSheet = sheet_(TABS.certificates, HEADERS.certificates);
+  proposedCertificates.forEach((certificate) => {
+    const index = Number(certificate['ترتيب الشهادة']) || 0;
+    const marker = changeId + ':' + index;
+    if (certificateMarkers.has(marker)) return;
+    certificatesSheet.appendRow([
+      requestId, certificateBase + index,
+      certificate['العنوان (عربي)'], certificate['العنوان (إنجليزي)'],
+      certificate['الجهة (عربي)'], certificate['الجهة (إنجليزي)'],
+      certificate['السنة'], certificate['رابط الملف'], marker
+    ]);
+    certificateMarkers.add(marker);
+  });
+
+  requestSheet.getRange(requestRow, 16).setValue(workBase + proposedWorks.length);
+  requestSheet.getRange(requestRow, 17).setValue(certificateBase + proposedCertificates.length);
+  requestSheet.getRange(requestRow, 20).setValue(profile.exhibitionCount);
+  SpreadsheetApp.flush();
 }
 
 function bilingual_(arabic, english) {
@@ -402,6 +964,9 @@ function doPost(e) {
   if (body.action === 'start') return startApplication_(body);
   if (body.action === 'append') return appendApplicationItems_(body);
   if (body.action === 'complete') return completeApplication_(body);
+  if (body.action === 'artist-edit-start') return startArtistEdit_(body);
+  if (body.action === 'artist-edit-append') return appendArtistEditItems_(body);
+  if (body.action === 'artist-edit-complete') return completeArtistEdit_(body);
   return submitLegacyApplication_(body);
 }
 

@@ -1,4 +1,5 @@
-import { createRequestId, submitApplicationInChunks } from '../assets/js/sheets-submit.js?v=20261209aa';
+import { createArtistEditId, createRequestId, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ad';
+import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209ad';
 import { translateTexts } from '../assets/js/translation.js?v=20261209ac';
 
 const form = document.querySelector('#application-form');
@@ -9,6 +10,52 @@ const addCertificateButton = document.querySelector('#add-certificate');
 const submitButton = document.querySelector('#submit-button');
 const formStatus = document.querySelector('#form-status');
 const successPanel = document.querySelector('#success-panel');
+const editBanner = document.querySelector('#artist-edit-banner');
+const editLockMessage = document.querySelector('#artist-edit-lock-message');
+const editCapacity = document.querySelector('#artist-edit-capacity');
+const editSuccessPanel = document.querySelector('#artist-edit-success');
+const editParams = new URLSearchParams(location.search);
+const editParamsProvided = editParams.has('edit') || editParams.has('token');
+const editSessionMarker = 'artistEditSession';
+const hasEditSessionMarker = editParams.get(editSessionMarker) === '1';
+const artistEditSessionKey = 'basamat.artist-edit-session.v1';
+let storedArtistEditContext = {};
+try {
+  storedArtistEditContext = JSON.parse(sessionStorage.getItem(artistEditSessionKey) || '{}') || {};
+} catch {
+  storedArtistEditContext = {};
+}
+const artistEditRequestId = editParamsProvided
+  ? (editParams.get('edit') || '')
+  : (hasEditSessionMarker ? String(storedArtistEditContext.requestId || '') : '');
+const artistEditToken = editParamsProvided
+  ? (editParams.get('token') || '')
+  : (hasEditSessionMarker ? String(storedArtistEditContext.token || '') : '');
+const isArtistEditMode = editParamsProvided || hasEditSessionMarker;
+if (editParamsProvided) {
+  const validContext = Boolean(artistEditRequestId && artistEditToken);
+  if (validContext) {
+    try { sessionStorage.setItem(artistEditSessionKey, JSON.stringify({ requestId: artistEditRequestId, token: artistEditToken })); } catch { /* The link still works for this page view. */ }
+  }
+  try {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('edit');
+    cleanUrl.searchParams.delete('token');
+    if (validContext) cleanUrl.searchParams.set(editSessionMarker, '1');
+    else cleanUrl.searchParams.delete(editSessionMarker);
+    history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+  } catch { /* Keep the link functional if browser history cannot be updated. */ }
+}
+
+function clearArtistEditSession() {
+  try { sessionStorage.removeItem(artistEditSessionKey); } catch { /* Nothing to clear. */ }
+  try {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete(editSessionMarker);
+    history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+  } catch { /* Nothing to clean. */ }
+}
+
 const objectUrls = new Set();
 const maxFileSize = 5 * 1024 * 1024;
 const maxWorks = 500;
@@ -17,6 +64,11 @@ let workSequence = 0;
 let certificateSequence = 0;
 let currentLang = readInitialLanguage();
 let retryableRequestId = '';
+let retryableEditId = '';
+let artistEditProfile = null;
+let artistEditLockKey = '';
+let artistEditMessageKey = 'artistEditIntro';
+let artistEditLimits = { maxNewWorks: maxWorks, maxNewCertificates: maxCertificates };
 let draftTranslationPromise = Promise.resolve();
 
 const contentDrafts = { ar: new Map(), en: new Map() };
@@ -24,6 +76,25 @@ const contentDrafts = { ar: new Map(), en: new Map() };
 const strings = {
   ar: {
     docTitle: 'تقديم الفنان | بصمات فن',
+    artistEditDocTitle: 'تعديل ملف الفنان | بصمات فن',
+    artistEditEyebrow: 'تعديل ملف فنان معتمد',
+    artistEditTitle: 'اقترح تحديث ملفك الفني',
+    artistEditIntro: 'يمكنك تحديث عدد المعارض وإضافة أعمال فنية أو شهادات جديدة. لا يمكنك تعديل الأعمال المنشورة أو حذفها. تبقى بيانات الملف كما هي حتى تراجع الإدارة المقترح وتعتمده.',
+    artistEditExhibitionsHint: 'يمكنك تحديث عدد المعارض التي شاركت فيها. بقية بيانات الملف والأعمال المنشورة لا يمكن تعديلها من هذا الرابط.',
+    artistEditLoading: 'جارٍ التحقق من رابط الدخول…',
+    artistEditInvalid: 'رابط الدخول غير صالح أو لم يعد مفعّلًا. تواصل مع المسؤول لطلب رابط جديد.',
+    artistEditPending: 'لديك تعديل بانتظار مراجعة الإدارة. لن تتمكن من إرسال تعديل آخر حتى يُراجع المقترح الحالي.',
+    artistEditUploading: 'يبدو أن محاولة رفع سابقة لم تكتمل. يمكنك إعادة إرسال التعديل؛ ستبقى الملفات غير منشورة حتى الاعتماد.',
+    artistEditCapacity: (works, certificates, worksRoom, certificatesRoom) => `في الملف ${works} عمل و${certificates} شهادة. يمكنك إضافة ${worksRoom} عمل و${certificatesRoom} شهادة كحد أقصى (500 من كل نوع).`,
+    artistEditSubmit: 'إرسال التعديلات للمراجعة',
+    artistEditSending: 'جارٍ إرسال التعديلات والملفات…',
+    artistEditProgress: (completed, total) => `جارٍ رفع ${completed} من ${total} ملفًا…`,
+    artistEditNoChanges: 'لم تغيّر أي بيانات أو تضف ملفات جديدة.',
+    artistEditSuccessEyebrow: 'وصل اقتراحك',
+    artistEditSuccessTitle: 'شكرًا، استلمنا التعديلات',
+    artistEditSuccessText: 'لم تتغير بياناتك المنشورة بعد. ستظهر الإضافات بعد مراجعة الإدارة وموافقتها.',
+    artistEditItemLimit: 'تجاوزت الحد المتبقي. يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.',
+    artistEditLinkError: 'تعذر التحقق من رابط الفنان. تأكد من اتصالك ثم أعد المحاولة.',
     skip: 'انتقل إلى النموذج',
     brandTag: 'تقديم الفنان',
     viewSample: 'عرض مثال',
@@ -132,6 +203,25 @@ const strings = {
   },
   en: {
     docTitle: 'Artist Application | Basamat Fann',
+    artistEditDocTitle: 'Edit Artist Profile | Basamat Fann',
+    artistEditEyebrow: 'Update an approved artist profile',
+    artistEditTitle: 'Suggest updates to your profile',
+    artistEditIntro: 'Update your exhibition count or add new artworks and certificates. Published artworks cannot be edited or deleted. Your profile stays unchanged until the admin reviews and approves the proposal.',
+    artistEditExhibitionsHint: 'Update your exhibition count here. Other profile details and published artworks cannot be changed through this link.',
+    artistEditLoading: 'Checking your access link…',
+    artistEditInvalid: 'This access link is invalid or no longer active. Ask the admin for a new link.',
+    artistEditPending: 'You already have a proposal waiting for admin review. You can send another after it has been reviewed.',
+    artistEditUploading: 'A previous upload may not have finished. You can submit the proposal again; files stay unpublished until approval.',
+    artistEditCapacity: (works, certificates, worksRoom, certificatesRoom) => `Your profile has ${works} artworks and ${certificates} certificates. You can add up to ${worksRoom} artworks and ${certificatesRoom} certificates (500 of each in total).`,
+    artistEditSubmit: 'Send changes for review',
+    artistEditSending: 'Sending your changes and files…',
+    artistEditProgress: (completed, total) => `Uploading ${completed} of ${total} files…`,
+    artistEditNoChanges: 'No profile details changed and no new files were added.',
+    artistEditSuccessEyebrow: 'Proposal received',
+    artistEditSuccessTitle: 'Thank you; we received your changes',
+    artistEditSuccessText: 'Your published profile has not changed yet. Updates will appear after admin review and approval.',
+    artistEditItemLimit: 'The remaining limit was exceeded. A profile can contain up to 500 artworks and 500 certificates.',
+    artistEditLinkError: 'Could not verify the access link. Check your connection and try again.',
     skip: 'Skip to the application form',
     brandTag: 'Artist application',
     viewSample: 'View sample',
@@ -280,19 +370,19 @@ function fieldKey(input) {
 
 function syncDraftsFromDom() {
   document.querySelectorAll('[data-lang-field]').forEach((input) => {
-    contentDrafts[currentLang].set(fieldKey(input), input.value);
+    if (!input.disabled) contentDrafts[currentLang].set(fieldKey(input), input.value);
   });
 }
 
 function applyDraftsToDom() {
   document.querySelectorAll('[data-lang-field]').forEach((input) => {
-    input.value = contentDrafts[currentLang].get(fieldKey(input)) ?? '';
+    if (!input.disabled) input.value = contentDrafts[currentLang].get(fieldKey(input)) ?? '';
   });
 }
 
 async function translateMissingDrafts(targetLang, sourceLang) {
   const fields = [...document.querySelectorAll('[data-lang-field]')]
-    .filter((input) => !fieldKey(input).endsWith(':displayName'))
+    .filter((input) => !input.disabled && !fieldKey(input).endsWith(':displayName'))
     .map((input) => ({ input, key: fieldKey(input) }))
     .filter(({ key }) => !(contentDrafts[targetLang].get(key) || '').trim()
       && (contentDrafts[sourceLang].get(key) || '').trim());
@@ -346,6 +436,36 @@ function applyTranslations(root = document) {
   });
 }
 
+function editLocalizedText(value, language = currentLang) {
+  if (typeof value === 'string') return value.trim();
+  if (!value || typeof value !== 'object') return '';
+  return String(value[language] || value[language === 'ar' ? 'en' : 'ar'] || '').trim();
+}
+
+function updateArtistEditCopy() {
+  if (!isArtistEditMode) return;
+  document.querySelector('#artist-edit-eyebrow').textContent = t('artistEditEyebrow');
+  const name = artistEditProfile ? editLocalizedText(artistEditProfile.displayName) : '';
+  document.querySelector('#artist-edit-title').textContent = name ? `${t('artistEditTitle')} — ${name}` : t('artistEditTitle');
+  document.querySelector('#artist-edit-message').textContent = t(artistEditMessageKey);
+  const detailsHint = document.querySelector('[data-i18n="artistDetailsHint"]');
+  if (detailsHint) {
+    detailsHint.dataset.i18n = 'artistEditExhibitionsHint';
+    detailsHint.textContent = t('artistEditExhibitionsHint');
+  }
+  editLockMessage.hidden = !artistEditLockKey;
+  editLockMessage.textContent = artistEditLockKey ? t(artistEditLockKey) : '';
+  document.querySelector('#artist-edit-success-eyebrow').textContent = t('artistEditSuccessEyebrow');
+  document.querySelector('#artist-edit-success-title').textContent = t('artistEditSuccessTitle');
+  document.querySelector('#artist-edit-success-copy').textContent = t('artistEditSuccessText');
+  document.querySelector('#artist-edit-home').textContent = t('backHome');
+  const submitLabel = submitButton.querySelector('[data-i18n]');
+  if (submitLabel) {
+    submitLabel.dataset.i18n = 'artistEditSubmit';
+    submitLabel.textContent = t('artistEditSubmit');
+  }
+}
+
 function setUploadError(element, key) {
   element.dataset.errorKey = key;
   element.textContent = t(key);
@@ -362,11 +482,12 @@ function setLanguage(lang) {
   currentLang = lang;
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  document.title = t('docTitle');
+  document.title = t(isArtistEditMode ? 'artistEditDocTitle' : 'docTitle');
   document.querySelectorAll('[data-lang]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
   });
   applyTranslations(document);
+  updateArtistEditCopy();
   applyDraftsToDom();
   const sourceLang = previousLang === lang ? (lang === 'ar' ? 'en' : 'ar') : previousLang;
   draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
@@ -556,6 +677,11 @@ function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
   return wrapper;
 }
 
+function resetRetryableId() {
+  if (isArtistEditMode) retryableEditId = '';
+  else retryableRequestId = '';
+}
+
 function createWorkCard() {
   const id = `work-${workSequence++}`;
   const card = document.createElement('fieldset');
@@ -571,7 +697,7 @@ function createWorkCard() {
     </div>`;
   card.append(makeUploadField({ id: `file-${id}`, titleKey: 'workImageTitle', hintKey: 'workImageHint', accept: 'image/jpeg,image/png,image/webp', kind: 'work' }));
   card.querySelector('[data-remove]').addEventListener('click', () => {
-    retryableRequestId = '';
+    resetRetryableId();
     card.remove();
     updateRepeatControls();
   });
@@ -592,7 +718,7 @@ function createCertificateCard() {
     </div>`;
   card.append(makeUploadField({ id: `file-${id}`, titleKey: 'certificateFileTitle', hintKey: 'certificateFileHint', accept: 'image/jpeg,image/png,image/webp,application/pdf', kind: 'certificate' }));
   card.querySelector('[data-remove]').addEventListener('click', () => {
-    retryableRequestId = '';
+    resetRetryableId();
     card.remove();
     updateRepeatControls();
   });
@@ -602,11 +728,13 @@ function createCertificateCard() {
 function updateRepeatControls() {
   const workCards = [...worksList.querySelectorAll('.work-card-form')];
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
-  addWorkButton.disabled = workCards.length >= maxWorks;
-  addCertificateButton.disabled = certificateCards.length >= maxCertificates;
+  const workLimit = isArtistEditMode ? Math.min(maxWorks, artistEditLimits.maxNewWorks) : maxWorks;
+  const certificateLimit = isArtistEditMode ? Math.min(maxCertificates, artistEditLimits.maxNewCertificates) : maxCertificates;
+  addWorkButton.disabled = workCards.length >= workLimit;
+  addCertificateButton.disabled = certificateCards.length >= certificateLimit;
   workCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', index + 1);
-    card.querySelector('[data-remove]').disabled = workCards.length <= 1;
+    card.querySelector('[data-remove]').disabled = !isArtistEditMode && workCards.length <= 1;
   });
   certificateCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('certificateNumber', index + 1);
@@ -620,8 +748,9 @@ function revealCard(card) {
 }
 
 function addWork({ reveal = true } = {}) {
-  if (worksList.children.length >= maxWorks) return;
-  retryableRequestId = '';
+  const limit = isArtistEditMode ? Math.min(maxWorks, artistEditLimits.maxNewWorks) : maxWorks;
+  if (worksList.children.length >= limit) return;
+  resetRetryableId();
   const card = createWorkCard();
   worksList.append(card);
   updateRepeatControls();
@@ -636,14 +765,15 @@ document.querySelectorAll('[data-lang]').forEach((button) => {
 
 addWorkButton.addEventListener('click', addWork);
 addCertificateButton.addEventListener('click', () => {
-  if (certificatesList.children.length >= maxCertificates) return;
-  retryableRequestId = '';
+  const limit = isArtistEditMode ? Math.min(maxCertificates, artistEditLimits.maxNewCertificates) : maxCertificates;
+  if (certificatesList.children.length >= limit) return;
+  resetRetryableId();
   const card = createCertificateCard();
   certificatesList.append(card);
   updateRepeatControls();
   revealCard(card);
 });
-addWork({ reveal: false });
+if (!isArtistEditMode) addWork({ reveal: false });
 
 const artistImageField = makeUploadField({ id: 'artist-image', titleKey: 'artistImageTitle', hintKey: 'artistImageHint', accept: 'image/jpeg,image/png,image/webp', kind: 'profile' });
 document.querySelector('#artist-image-upload').append(artistImageField);
@@ -656,10 +786,17 @@ function updateBioCount() {
 }
 
 bioField.addEventListener('input', updateBioCount);
-form.addEventListener('input', () => { retryableRequestId = ''; });
-form.addEventListener('change', () => { retryableRequestId = ''; });
+form.addEventListener('input', () => {
+  if (isArtistEditMode) retryableEditId = '';
+  else retryableRequestId = '';
+});
+form.addEventListener('change', () => {
+  if (isArtistEditMode) retryableEditId = '';
+  else retryableRequestId = '';
+});
 document.addEventListener('input', (event) => {
   if (event.target.matches('[data-lang-field]')) event.target.removeAttribute('aria-invalid');
+  if (event.target.matches('input[name^="social-"]')) event.target.setCustomValidity('');
 });
 
 function getFiles(card) {
@@ -684,6 +821,7 @@ function readLocalizedFields(card, fields) {
 function validateBilingualFields() {
   syncDraftsFromDom();
   const missing = [...document.querySelectorAll('[data-lang-field][data-required-lang]')].filter((input) => {
+    if (input.disabled) return false;
     const key = fieldKey(input);
     return !['ar', 'en'].some((lang) => (contentDrafts[lang].get(key) || '').trim());
   });
@@ -693,6 +831,157 @@ function validateBilingualFields() {
   missing[0].focus();
   announce(t('completeRequired'), true);
   return false;
+}
+
+function buildArtistEditProfile() {
+  return { exhibitionCount: Number(form.elements.namedItem('exhibitionCount').value) };
+}
+
+async function submitArtistEdit() {
+  const workCards = [...worksList.querySelectorAll('.work-card-form')];
+  const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
+  if (workCards.length > artistEditLimits.maxNewWorks || certificateCards.length > artistEditLimits.maxNewCertificates) {
+    announce(t('artistEditItemLimit'), true);
+    return;
+  }
+  const profile = buildArtistEditProfile();
+  if (!profile) return;
+  if (workCards.length === 0 && certificateCards.length === 0
+    && Number(profile.exhibitionCount) === Number(artistEditProfile?.exhibitionCount ?? 0)) {
+    announce(t('artistEditNoChanges'), true);
+    return;
+  }
+  const filesMissing = [...workCards, ...certificateCards].some((card) => {
+    const input = card.querySelector('input[type=file]');
+    return !input.files?.[0] || !input.checkValidity();
+  });
+  if (filesMissing) {
+    announce(t('completeFiles'), true);
+    formStatus.focus();
+    return;
+  }
+
+  const works = workCards.map((card) => ({
+    ...readLocalizedFields(card, ['title', 'medium', 'description']),
+    year: card.querySelector('[data-field="year"]').value.trim()
+  }));
+  const certificates = certificateCards.map((card) => ({
+    ...readLocalizedFields(card, ['title', 'issuer']),
+    year: card.querySelector('[data-field="year"]').value.trim()
+  }));
+  const workFiles = workCards.map(getFiles);
+  const certificateFiles = certificateCards.map(getFiles);
+  const button = submitButton;
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  announce(t('artistEditSending'));
+  try {
+    const changeId = retryableEditId || createArtistEditId();
+    retryableEditId = changeId;
+    const result = await submitArtistEditInChunks(window.SHEETS_WEB_APP_URL || '', {
+      requestId: artistEditRequestId,
+      token: artistEditToken,
+      changeId,
+      profile,
+      works,
+      certificates,
+      workFiles,
+      certificateFiles,
+      limits: artistEditLimits,
+      onProgress: ({ completed, total }) => announce(t('artistEditProgress', completed, total))
+    });
+    document.querySelector('#artist-edit-reference').textContent = result.changeId || changeId;
+    form.hidden = true;
+    editBanner.hidden = true;
+    editSuccessPanel.hidden = false;
+    editSuccessPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    retryableEditId = '';
+    clearArtistEditSession();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : t('unexpectedError');
+    if (message === 'application-item-limit') announce(t('artistEditItemLimit'), true);
+    else if (message === 'sheets-upload-unverified') announce(t('uploadUnverified'), true);
+    else if (message === 'sheets-upload-incomplete') announce(t('uploadIncomplete'), true);
+    else if (message === 'artist-edit-link-invalid') announce(t('artistEditInvalid'), true);
+    else announce(message || t('submitError'), true);
+    formStatus.focus();
+  } finally {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
+function prepareArtistEditShell() {
+  if (!isArtistEditMode) return;
+  document.querySelector('.apply-layout').classList.add('is-edit-mode');
+  document.querySelector('.apply-aside').hidden = true;
+  document.querySelector('.private-fields').hidden = true;
+  document.querySelector('#artist-image-upload').hidden = true;
+  document.querySelector('.step-list').hidden = true;
+  for (const fieldName of ['displayName', 'city', 'specialty', 'bio']) {
+    const field = form.querySelector(`[data-lang-field="${fieldName}"]`)?.closest('.field');
+    if (!field) continue;
+    field.hidden = true;
+    field.querySelectorAll('input, textarea').forEach((input) => { input.disabled = true; });
+  }
+  const socialsField = form.querySelector('.socials-field');
+  if (socialsField) {
+    socialsField.hidden = true;
+    socialsField.querySelectorAll('input').forEach((input) => { input.disabled = true; });
+  }
+  document.querySelector('.apply-header .header-link')?.setAttribute('hidden', '');
+  form.elements.namedItem('email').required = false;
+  form.elements.namedItem('phone').required = false;
+  form.hidden = true;
+  editBanner.hidden = false;
+  artistEditMessageKey = 'artistEditLoading';
+  updateArtistEditCopy();
+}
+
+async function initializeArtistEdit() {
+  prepareArtistEditShell();
+  updateArtistEditCopy();
+  if (!artistEditRequestId || !artistEditToken) {
+    clearArtistEditSession();
+    artistEditMessageKey = 'artistEditInvalid';
+    updateArtistEditCopy();
+    return;
+  }
+  try {
+    const editor = await loadArtistEditor(artistEditRequestId, artistEditToken);
+    artistEditMessageKey = 'artistEditIntro';
+    artistEditProfile = editor.profile || {};
+    const counts = editor.counts || { works: 0, certificates: 0 };
+    const limits = editor.limits || {};
+    artistEditLimits = {
+      maxNewWorks: Math.max(0, Number(limits.maxNewWorks ?? maxWorks)),
+      maxNewCertificates: Math.max(0, Number(limits.maxNewCertificates ?? maxCertificates))
+    };
+    form.elements.namedItem('exhibitionCount').value = String(artistEditProfile.exhibitionCount ?? 0);
+    updateBioCount();
+    editCapacity.textContent = t('artistEditCapacity', counts.works || 0, counts.certificates || 0,
+      artistEditLimits.maxNewWorks, artistEditLimits.maxNewCertificates);
+    updateRepeatControls();
+    updateArtistEditCopy();
+
+    const pendingStatus = editor.pendingEdit?.status || '';
+    if (['بانتظار الموافقة', 'جارٍ الاعتماد', 'pending', 'approving'].includes(pendingStatus)) {
+      artistEditLockKey = 'artistEditPending';
+      form.hidden = true;
+      updateArtistEditCopy();
+      return;
+    }
+    if (['جارٍ الرفع', 'uploading'].includes(pendingStatus)) {
+      artistEditLockKey = 'artistEditUploading';
+      updateArtistEditCopy();
+    }
+    form.hidden = false;
+  } catch (error) {
+    const invalidLink = error instanceof Error && error.message === 'artist-edit-link-invalid';
+    if (invalidLink) clearArtistEditSession();
+    artistEditMessageKey = invalidLink ? 'artistEditInvalid' : 'artistEditLinkError';
+    updateArtistEditCopy();
+  }
 }
 
 form.addEventListener('submit', async (event) => {
@@ -706,6 +995,10 @@ form.addEventListener('submit', async (event) => {
   syncDraftsFromDom();
   if (!form.reportValidity()) return;
   if (!validateBilingualFields()) return;
+  if (isArtistEditMode) {
+    await submitArtistEdit();
+    return;
+  }
   const workCards = [...worksList.querySelectorAll('.work-card-form')];
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
   if (!workCards.length) {
@@ -805,8 +1098,10 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
+if (isArtistEditMode) prepareArtistEditShell();
 setLanguage(currentLang);
 updateBioCount();
+if (isArtistEditMode) void initializeArtistEdit();
 
 window.addEventListener('pagehide', () => {
   objectUrls.forEach((url) => URL.revokeObjectURL(url));

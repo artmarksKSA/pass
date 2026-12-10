@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createPortalServer } from './dev-server.mjs';
 import { pickText } from '../assets/js/i18n.js';
-import { mapSheetData, toSheetStatus } from '../assets/js/sheets-admin.js';
+import { mapPendingArtistEdits, mapSheetData, toSheetStatus } from '../assets/js/sheets-admin.js';
 
 const app = createPortalServer();
 app.server.listen(0, '127.0.0.1');
@@ -91,16 +91,23 @@ try {
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /profile\.css\?v=20261209ab/);
   assert.match(profileHtml, /profile\.js\?v=20261209ac/);
-  assert.match(profileHtml, /sheets-config\.js\?v=20261209ab/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ab/);
-  assert.match(applyHtml, /apply\.css\?v=20261209r/);
-  assert.match(applyHtml, /sheets-config\.js\?v=20261209ab/);
-  assert.match(adminHtml, /admin\.js\?v=20261209v/);
+  assert.match(profileHtml, /sheets-config\.js\?v=20261209ad/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ai/);
+  assert.match(applyHtml, /name="referrer" content="no-referrer"/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ad/);
+  assert.match(applyHtml, /sheets-config\.js\?v=20261209ad/);
+  assert.match(adminHtml, /admin\.js\?v=20261209aj/);
   assert.match(applyScript, /translateMissingDrafts/);
+  assert.match(applyScript, /artistEditSession/);
+  assert.match(applyScript, /searchParams\.delete\('token'\)/, 'the artist edit token should be removed from the address bar');
+  assert.match(applyScript, /if \(invalidLink\) clearArtistEditSession\(\)/, 'invalid artist links should clear their stale session token');
   assert.match(applyHtml, /data-i18n="translationNotice"/);
   assert.match(applyStyles, /\.translation-disclosure/);
   assert.match(profileScript, /translateProfileContent/);
   assert.match(adminScript, /translateAdminContent/);
+  assert.match(adminScript, /إعادة محاولة الاعتماد/, 'an interrupted approval should have an explicit retry action');
+  assert.match(adminScript, /اعتماد غير مكتمل/, 'the admin UI should disclose an interrupted approval state');
+  assert.match(adminScript, /const pendingEditsForApp = state\.pendingEdits\.filter\(\(edit\) => edit\.requestId === app\.id\)/, 'an artist proposal must only render inside its own request details');
   assert.match(translationScript, /translateMissingBilingualFields/);
   assert.match(sheetsConfig, /AKfycby1TJq-MDm3oI1EXfI8FlWkjfMkCTX1pSfz-E3TPjDdk5tszi_KpXxZxWHthgR8y8Jg/);
   assert.doesNotMatch(profileScript, /href=["']\/apply\//i, 'the rendered artist profile must not link to the application');
@@ -130,7 +137,7 @@ try {
   assert.match(profileStyles, /\.profile-stats-title \{[^}]*text-align: center;/, 'the profile summary heading should be centered');
   assert.match(profileStyles, /\.profile-stat-count \{ color: var\(--petrol\); font-family: var\(--font-display\); font-size: clamp\(40px, 5vw, 58px\)/, 'summary figures should be noticeably larger');
   assert.match(profileStyles, /\.profile-stat-count \{ font-size: clamp\(28px, 7\.5vw, 34px\); \}/, 'mobile summary figures should remain readable in the strip');
-  assert.match(adminScript, /renderField\('عدد المعارض', String\(app\.profile\?\.exhibitionCount \?\? 0\)\)/, 'the admin review should show the submitted exhibition count');
+  assert.match(adminScript, /renderField\('عدد المعارض', String\(publishedExhibitionCount\)\)/, 'the admin review should show the published exhibition count');
   assert.match(appsScript, /'رقم البطاقة', 'عدد المعارض'/, 'the Sheets request schema should add an exhibition-count column');
   assert.match(appsScript, /MAX_ITEMS_PER_TYPE = 500/);
   assert.match(appsScript, /MAX_ITEMS_PER_BATCH = 4/);
@@ -174,6 +181,17 @@ try {
   assert.equal(approvedSheetRequest.status, 'approved');
   assert.equal(approvedSheetRequest.cardNumber, 'BM-2026-0001');
   assert.equal(approvedSheetRequest.profile.exhibitionCount, 6);
+  const interruptedSheetEdit = mapPendingArtistEdits({
+    edits: [{
+      'رقم التعديل': 'EDIT-RECOVERY-0001', 'رقم الطلب': 'REQ-TEST-001', 'تاريخ الإرسال': '2026-12-09',
+      'الحالة': 'جارٍ الاعتماد', 'بيانات الملف المقترحة': '{"exhibitionCount":8}',
+      'عدد الأعمال الحالية': '2', 'عدد الشهادات الحالية': '1', 'عدد المعارض قبل التعديل': '4'
+    }],
+    editWorks: [], editCertificates: []
+  });
+  assert.equal(interruptedSheetEdit.length, 1, 'an approval interrupted mid-flight must remain visible to admins');
+  assert.equal(interruptedSheetEdit[0].status, 'approving', 'the admin UI must recognize an interrupted approval and offer recovery');
+  assert.equal(interruptedSheetEdit[0].currentExhibitionCount, 4, 'the admin comparison should use the pre-approval count during recovery');
   assert.equal((await fetch(`${base}/data/demo-registry.json`)).status, 404, 'the mock store must not be served as a static file');
 
   const seed = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
@@ -269,6 +287,162 @@ try {
   assert.equal((await fetch(`${base}/api/admin/media/${unpublishedWorkFileId}`)).status, 200, 'admin can still review an unchecked work');
   assert.equal((await fetch(`${base}/api/admin/media/${certificateFileId}`)).status, 200, 'admin can still review the certificate');
 
+  const editLink = await fetch(`${base}/api/admin/artist-edit-link`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestId: request.id })
+  }).then((response) => response.json());
+  assert.equal(editLink.ok, true, 'the admin can generate a manual artist-edit link after approval');
+  assert.equal(typeof editLink.token, 'string');
+  const invalidEditor = await fetch(`${base}/api/artist-editor?requestId=${encodeURIComponent(editLink.requestId)}&token=invalid`);
+  assert.equal(invalidEditor.status, 403, 'an artist-edit link must be protected by its unguessable token');
+  const editorUrl = new URL('/api/artist-editor', base);
+  editorUrl.searchParams.set('requestId', editLink.requestId);
+  editorUrl.searchParams.set('token', editLink.token);
+  const editor = await fetch(editorUrl).then((response) => response.json());
+  assert.equal(editor.ok, true);
+  assert.equal(editor.counts.works, 2, 'the editor should count stored artworks toward the 500-item limit');
+  assert.equal(editor.limits.maxNewWorks, 498);
+  assert.equal('contact' in editor, false, 'the artist editor must not expose private contact details');
+  const editChangeId = 'EDIT-TEST-00000001';
+  const changedProfile = {
+    exhibitionCount: 9,
+    displayName: { ar: 'اسم لا يسمح بتغييره', en: 'Name must stay unchanged' },
+    socials: [{ platform: 'website', url: 'https://example.org/not-allowed' }]
+  };
+  const editStart = await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-start', requestId: editLink.requestId, token: editLink.token, changeId: editChangeId, profile: changedProfile, worksCount: 1, certificatesCount: 1 })
+  }).then((response) => response.json());
+  assert.equal(editStart.ok, true);
+  const newWorkImage = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x51]);
+  const newCertificatePdf = Buffer.from('%PDF-1.4\nprivate certificate');
+  const appendEdit = async (kind, items) => fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-append', requestId: editLink.requestId, token: editLink.token, changeId: editChangeId, kind, items })
+  }).then((response) => response.json());
+  assert.equal((await appendEdit('works', [{
+    index: 0, title: { ar: 'عمل مضاف', en: 'Added Artwork' }, year: '2026',
+    medium: { ar: 'رسم', en: 'Drawing' }, description: { ar: 'وصف جديد', en: 'New description' },
+    image: { name: 'added-work.png', type: 'image/png', base64: newWorkImage.toString('base64') }
+  }])).ok, true);
+  assert.equal((await appendEdit('certificates', [{
+    index: 0, title: { ar: 'شهادة مضافة', en: 'Added Certificate' }, issuer: { ar: 'جهة اختبار', en: 'Test Body' }, year: '2026',
+    file: { name: 'private-certificate.pdf', type: 'application/pdf', base64: newCertificatePdf.toString('base64') }
+  }])).ok, true);
+  const unchangedProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(unchangedProfile.artist.displayName.en, 'Test Artist', 'uploaded proposals must not change the published profile before admin approval');
+  assert.equal(unchangedProfile.artist.stats.exhibitions, 3, 'the proposed exhibition count must stay private until approval');
+  assert.equal(unchangedProfile.artist.works.length, 1, 'new works must remain unpublished while the proposal is pending');
+  const editComplete = await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-complete', requestId: editLink.requestId, token: editLink.token, changeId: editChangeId })
+  }).then((response) => response.json());
+  assert.equal(editComplete.ok, true);
+  const pendingDashboard = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
+  assert.equal(pendingDashboard.pendingEdits.length, 1, 'completed artist proposals should trigger an admin notification');
+  const stagedEdit = pendingDashboard.pendingEdits[0];
+  const stagedWorkId = stagedEdit.works[0].file.id;
+  const stagedCertificateId = stagedEdit.certificates[0].file.id;
+  assert.equal((await fetch(`${base}/api/public/media/${stagedWorkId}`)).status, 404, 'staged artwork files remain private while awaiting approval');
+  assert.equal((await fetch(`${base}/api/public/media/${stagedCertificateId}`)).status, 404, 'staged certificate files stay private');
+  const editApproval = await fetch(`${base}/api/admin/artist-edits/${encodeURIComponent(editChangeId)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision: 'approve', note: 'تمت مراجعة الإضافة.' })
+  }).then((response) => response.json());
+  assert.equal(editApproval.ok, true);
+  const updatedPublicProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(updatedPublicProfile.artist.displayName.en, 'Test Artist', 'an edit proposal cannot change identity fields');
+  assert.equal(updatedPublicProfile.artist.stats.exhibitions, 9);
+  assert.equal(updatedPublicProfile.artist.works.length, 2);
+  assert.equal(updatedPublicProfile.artist.works[1].title.en, 'Added Artwork');
+  assert.equal(updatedPublicProfile.artist.certificates.length, 1, 'approved certificate details should match the public counter');
+  assert.equal(updatedPublicProfile.artist.certificates[0].title.en, 'Added Certificate');
+  assert.equal('fileUrl' in updatedPublicProfile.artist.certificates[0], false, 'certificate files are not published with metadata');
+  assert.equal((await fetch(`${base}/api/public/media/${stagedWorkId}`)).status, 200, 'approved added artwork should be public');
+  assert.equal((await fetch(`${base}/api/public/media/${stagedCertificateId}`)).status, 404, 'approved certificate files remain private');
+  assert.equal(pendingDashboard.applications.find((item) => item.id === request.id).contact.email, 'artist@example.invalid');
+  assert.deepEqual(updatedPublicProfile.artist.socials, [{ platform: 'website', url: 'https://example.org/artist' }], 'an edit proposal cannot change public contact links');
+  assert.equal((await fetch(`${base}/api/admin/dashboard`).then((response) => response.json())).pendingEdits.length, 0);
+
+  const rejectChangeId = 'EDIT-TEST-REJECT01';
+  assert.equal((await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-start', requestId: editLink.requestId, token: editLink.token, changeId: rejectChangeId, profile: { ...changedProfile, exhibitionCount: 12 }, worksCount: 0, certificatesCount: 0 })
+  }).then((response) => response.json())).ok, true);
+  assert.equal((await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-complete', requestId: editLink.requestId, token: editLink.token, changeId: rejectChangeId })
+  }).then((response) => response.json())).ok, true);
+  const rejectedEdit = await fetch(`${base}/api/admin/artist-edits/${encodeURIComponent(rejectChangeId)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'reject' })
+  }).then((response) => response.json());
+  assert.equal(rejectedEdit.status, 'rejected');
+  const afterRejectedEdit = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(afterRejectedEdit.artist.stats.exhibitions, 9, 'a rejected proposal must leave published data unchanged');
+  assert.equal(afterRejectedEdit.artist.works.length, 2);
+
+  const retryChangeId = 'EDIT-TEST-MOCK-RETRY01';
+  assert.equal((await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-start', requestId: editLink.requestId, token: editLink.token, changeId: retryChangeId, profile: { exhibitionCount: 10 }, worksCount: 1, certificatesCount: 0 })
+  }).then((response) => response.json())).ok, true);
+  assert.equal((await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'artist-edit-append', requestId: editLink.requestId, token: editLink.token, changeId: retryChangeId, kind: 'works',
+      items: [{
+        index: 0, title: { ar: 'عمل إعادة المحاولة', en: 'Retry Work' }, year: '2026',
+        medium: { ar: 'رسم', en: 'Drawing' }, description: { ar: '', en: '' },
+        image: { name: 'retry-work.png', type: 'image/png', base64: newWorkImage.toString('base64') }
+      }]
+    })
+  }).then((response) => response.json())).ok, true);
+  assert.equal((await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-complete', requestId: editLink.requestId, token: editLink.token, changeId: retryChangeId })
+  }).then((response) => response.json())).ok, true);
+  const retryDashboard = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
+  const retryEditWork = retryDashboard.pendingEdits.find((edit) => edit.changeId === retryChangeId).works[0];
+  const retryWorkId = retryEditWork.id;
+  const retryWorkFileId = retryEditWork.file.id;
+  const nativeStructuredClone = globalThis.structuredClone;
+  let cloneCount = 0;
+  globalThis.structuredClone = (value) => {
+    cloneCount += 1;
+    if (cloneCount === 2) {
+      globalThis.structuredClone = nativeStructuredClone;
+      throw new Error('simulated interruption after the mock artist row was staged');
+    }
+    return nativeStructuredClone(value);
+  };
+  let simulatedMockInterruption;
+  try {
+    app.store.reviewArtistEdit(retryChangeId, { decision: 'approve' });
+  } catch (error) {
+    simulatedMockInterruption = error;
+  } finally {
+    globalThis.structuredClone = nativeStructuredClone;
+  }
+  assert.match(simulatedMockInterruption?.message || '', /simulated interruption/, 'the mock should encounter a simulated mid-approval interruption');
+  const interruptedMockDashboard = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
+  assert.equal(interruptedMockDashboard.pendingEdits.find((edit) => edit.changeId === retryChangeId)?.status, 'approving');
+  const mockProfileDuringRetry = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(mockProfileDuringRetry.artist.stats.exhibitions, 9, 'mock approval interruptions must retain the previous public exhibition count');
+  assert.equal(mockProfileDuringRetry.artist.works.length, 2, 'partially staged mock works must remain private');
+  assert.equal((await fetch(`${base}/api/public/media/${retryWorkFileId}`)).status, 404, 'partially staged mock media must remain private');
+  const recoveredMockApproval = await fetch(`${base}/api/admin/artist-edits/${encodeURIComponent(retryChangeId)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'approve' })
+  }).then((response) => response.json());
+  assert.equal(recoveredMockApproval.ok, true, JSON.stringify(recoveredMockApproval));
+  const recoveredMockProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(recoveredMockProfile.artist.stats.exhibitions, 10);
+  assert.equal(recoveredMockProfile.artist.works.length, 3, 'retry must publish the staged mock work exactly once');
+  assert.equal(recoveredMockProfile.artist.works.filter((work) => work.id === retryWorkId).length, 1);
+  assert.equal((await fetch(`${base}/api/public/media/${retryWorkFileId}`)).status, 200);
+  const recoveredMockRequest = (await fetch(`${base}/api/admin/dashboard`).then((response) => response.json()))
+    .applications.find((item) => item.id === request.id);
+  assert.equal(recoveredMockRequest.works.filter((work) => work.file.id === retryWorkFileId).length, 1, 'the application request must not receive a duplicate work on retry');
+
   const disabled = await fetch(`${base}/api/admin/artists/${encodeURIComponent(approved.artist.id)}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: false })
   }).then((response) => response.json());
@@ -304,7 +478,7 @@ try {
   assert.equal(invalid.status, 400, 'uploads are checked by their file signature');
   const afterInvalid = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
   assert.equal(afterInvalid.applications.filter((item) => item.status === 'pending').length, 1, 'invalid upload must not create an application');
-  console.log('OK mock submissions, large artwork/certificate lists, private contact fields, upload validation, review/publish flow, QR profile IDs, and card deactivation');
+  console.log('OK mock submissions, large artwork/certificate lists, private contact fields, upload validation, approval recovery without duplicates, QR profile IDs, and card deactivation');
 } finally {
   app.server.close();
   await once(app.server, 'close');

@@ -105,13 +105,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .masthead-nav a:hover { color: var(--petrol); }
 .masthead-nav span { color: var(--line); }
 .header-actions { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
-.language-switch { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--r-sm); background: var(--paper-deep); }
-.language-switch button { min-height: 34px; padding: 4px 14px; border: 0; border-radius: 2px; color: var(--ink-soft); background: transparent; cursor: pointer; font-size: 12.5px; font-weight: 700; transition: background .16s ease, color .16s ease; }
-.language-switch button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
-.language-switch button + button { position: relative; }
-.language-switch button + button::before { position: absolute; inset-block: 8px; inset-inline-start: 0; width: 1px; background: var(--line); content: ""; }
+/* Two plain words and a hairline pipe: no box, no filled pill. The active
+   language is the one in ink, underlined in petrol. */
+.language-switch { display: inline-flex; flex: none; align-items: center; gap: 10px; }
+.language-switch button { min-height: 34px; padding: 4px 0; border: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 13px; font-weight: 700; transition: color .16s ease; }
+.language-switch-sep { color: var(--line); font-size: 12px; font-weight: 400; line-height: 1; user-select: none; }
 .language-switch button:hover { color: var(--ink); }
-.language-switch button[aria-pressed="true"]:hover { color: var(--paper); }
+.language-switch button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--petrol); text-decoration-thickness: 2px; text-underline-offset: 7px; }
 .header-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--ink); border-radius: var(--r-sm); color: var(--ink); background: transparent; font-size: 13.5px; font-weight: 700; transition: background .16s ease, color .16s ease; }
 .header-link:hover { color: var(--paper); background: var(--ink); }
 .mode-badge { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: var(--r-sm); color: var(--ink-soft); background: var(--paper-deep); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }

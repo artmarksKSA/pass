@@ -50,6 +50,9 @@
 .private-heading p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 
 .repeat-list { display: grid; gap: 12px; }
+.repeat-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; margin-block-start: 10px; border: 1px dashed #C4B69F; border-radius: var(--r-sm); color: var(--petrol-deep); background: transparent; font-size: 15px; font-weight: 700; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
+.repeat-add:hover { border-color: var(--petrol); background: var(--surface-soft); }
+.repeat-add:disabled { color: var(--muted); border-color: var(--line); cursor: not-allowed; background: transparent; }
 .repeat-card { position: relative; display: grid; gap: 16px; padding: 18px; border-radius: var(--r-sm); background: var(--surface-soft); }
 .repeat-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .repeat-card-heading strong { font-size: 16px; }
@@ -65,11 +68,11 @@
 .upload-action { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding-inline: 15px; border: 0; border-radius: var(--r-sm); color: var(--paper); background: var(--petrol); font-size: 13.5px; font-weight: 700; white-space: nowrap; transition: background .16s ease; }
 .upload-box:hover .upload-action { background: var(--petrol-deep); }
 .upload-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.file-preview-row { display: flex; align-items: center; gap: 12px; min-width: 0; margin-block-start: 10px; padding: 9px 13px; border-radius: var(--r-sm); background: var(--paper); }
-.file-preview-image, .file-preview-pdf { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: var(--r-sm); object-fit: cover; color: var(--petrol-deep); background: var(--paper-deep); font-size: 12px; font-weight: 700; }
-.file-preview-name { flex: 1; min-width: 0; overflow: hidden; font-size: 13.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.file-preview-row { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; overflow: hidden; margin-block-start: 10px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--paper); }
+.file-preview-image, .file-preview-pdf { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--r-sm); object-fit: cover; color: var(--petrol-deep); background: var(--paper-deep); font-size: 12px; font-weight: 700; }
+.file-preview-name { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .file-preview-size { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
-.clear-file { min-height: 36px; padding-inline: 12px; border: 0; border-radius: var(--r-sm); color: var(--danger); background: #F3E2DC; cursor: pointer; font-size: 13.5px; font-weight: 700; }
+.clear-file { min-height: 34px; padding-inline: 10px; border: 0; border-radius: var(--r-sm); color: var(--danger); background: #F3E2DC; cursor: pointer; font-size: 13.5px; font-weight: 700; }
 .section-hint { margin: 12px 0 0; color: var(--muted); font-size: 13.5px; }
 .consent-check { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border-radius: var(--r-sm); color: var(--ink-soft); background: var(--surface-soft); font-size: 14.5px; line-height: 1.85; cursor: pointer; }
 .consent-check input { width: 21px; height: 21px; flex: none; margin: 2px 0 0; accent-color: var(--petrol); }
@@ -111,9 +114,6 @@
   .section-heading h2 { font-size: 19px; }
   .section-heading p { font-size: 13.5px; }
   .section-index { width: 36px; height: 36px; font-size: 13px; }
-  .section-heading-with-action { flex-wrap: wrap; }
-  .section-heading-with-action > div { flex-basis: calc(100% - 48px); }
-  .section-heading-with-action > .button { margin-inline-start: 48px; }
   .field-grid, .repeat-card .field-grid { grid-template-columns: 1fr; gap: 14px; }
   .social-grid { grid-template-columns: minmax(0, 1fr); }
   .field-wide { grid-column: auto; }

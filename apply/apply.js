@@ -1,3 +1,5 @@
+import { buildSheetsPayload, createRequestId, submitToSheets } from '../assets/js/sheets-submit.js?v=20261209j';
+
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');
 const certificatesList = document.querySelector('#certificates-list');
@@ -63,10 +65,10 @@ const strings = {
     phone: 'رقم الجوال',
     worksTitle: 'الأعمال الفنية',
     worksHint: 'أضف عملًا واحدًا على الأقل. الصيغ المقبولة: JPG أو PNG أو WebP.',
-    addWork: '+ أضف عملًا',
+    addWork: '+ أضف عملًا آخر',
     certificatesTitle: 'الشهادات والمستندات',
     certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.',
-    addCertificate: '+ أضف شهادة',
+    addCertificate: '+ أضف شهادة أخرى',
     certificatesHint2: 'يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.',
     consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.',
     submit: 'إرسال الطلب',
@@ -158,10 +160,10 @@ const strings = {
     phone: 'Mobile number',
     worksTitle: 'Artworks',
     worksHint: 'Add at least one work. Accepted formats: JPG, PNG, or WebP.',
-    addWork: '+ Add a work',
+    addWork: '+ Add another work',
     certificatesTitle: 'Certificates & documents',
     certificatesHint: 'Optional — add what supports your profile; the admin will review it before publication.',
-    addCertificate: '+ Add a certificate',
+    addCertificate: '+ Add another certificate',
     certificatesHint2: 'You can attach an image or PDF, up to 5 MB per file.',
     consent: 'I confirm that the information and files are mine or I have the right to share them, and I agree to their review by the Basamat Fann team.',
     submit: 'Send application',
@@ -487,10 +489,18 @@ function updateRepeatControls() {
   });
 }
 
+function revealCard(card) {
+  card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const first = card.querySelector('input:not([type=file])');
+  if (first) first.focus({ preventScroll: true });
+}
+
 function addWork() {
   if (worksList.children.length >= maxWorks) return;
-  worksList.append(createWorkCard());
+  const card = createWorkCard();
+  worksList.append(card);
   updateRepeatControls();
+  revealCard(card);
 }
 
 document.querySelectorAll('[data-lang]').forEach((button) => {
@@ -500,8 +510,10 @@ document.querySelectorAll('[data-lang]').forEach((button) => {
 addWorkButton.addEventListener('click', addWork);
 addCertificateButton.addEventListener('click', () => {
   if (certificatesList.children.length >= maxCertificates) return;
-  certificatesList.append(createCertificateCard());
+  const card = createCertificateCard();
+  certificatesList.append(card);
   updateRepeatControls();
+  revealCard(card);
 });
 addWork();
 
@@ -605,20 +617,38 @@ form.addEventListener('submit', async (event) => {
       fileField: `certificate-${index}`
     }))
   };
-  const data = new FormData();
-  data.append('payload', JSON.stringify(payload));
-  workCards.forEach((card, index) => data.append(`work-${index}`, getFiles(card), getFiles(card).name));
-  certificateCards.forEach((card, index) => data.append(`certificate-${index}`, getFiles(card), getFiles(card).name));
-  if (artistImageFile) data.append('profile-image', artistImageFile, artistImageFile.name);
+  const workFiles = workCards.map((card) => getFiles(card));
+  const certificateFiles = certificateCards.map((card) => getFiles(card));
+  const sheetsUrl = window.SHEETS_WEB_APP_URL || '';
 
   submitButton.disabled = true;
   submitButton.setAttribute('aria-busy', 'true');
   announce(t('sending'));
   try {
-    const response = await fetch('/api/applications', { method: 'POST', body: data, headers: { Accept: 'application/json' } });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.ok) throw new Error(result?.error || t('submitError'));
-    document.querySelector('#reference-number').textContent = result.applicationId;
+    let applicationId = '';
+    if (sheetsUrl) {
+      const requestId = createRequestId();
+      const sheetsPayload = await buildSheetsPayload({
+        requestId,
+        payload,
+        profileImage: artistImageFile,
+        workFiles,
+        certificateFiles
+      });
+      const result = await submitToSheets(sheetsUrl, sheetsPayload);
+      applicationId = result.applicationId || requestId;
+    } else {
+      const data = new FormData();
+      data.append('payload', JSON.stringify(payload));
+      workFiles.forEach((file, index) => data.append(`work-${index}`, file, file.name));
+      certificateFiles.forEach((file, index) => data.append(`certificate-${index}`, file, file.name));
+      if (artistImageFile) data.append('profile-image', artistImageFile, artistImageFile.name);
+      const response = await fetch('/api/applications', { method: 'POST', body: data, headers: { Accept: 'application/json' } });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) throw new Error(result?.error || t('submitError'));
+      applicationId = result.applicationId;
+    }
+    document.querySelector('#reference-number').textContent = applicationId;
     form.hidden = true;
     successPanel.hidden = false;
     successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -72,7 +72,7 @@ const strings = {
     coverIssue: 'بطاقة فنان',
     aboutKicker: 'عن الفنان',
     portfolioRibbon: 'بورتفوليو',
-    thanks: 'شكرًا.',
+    thanks: 'شكرًا',
     thanksNote: 'على وقتكم واهتمامكم.',
     errorHeading: 'هذا الرابط غير متاح',
     notFound: 'لا يوجد ملف منشور بهذا الرقم.',
@@ -128,7 +128,7 @@ const strings = {
     coverIssue: 'Artist card',
     aboutKicker: 'About the artist',
     portfolioRibbon: 'PORTFOLIO',
-    thanks: 'Thank you.',
+    thanks: 'Thank you',
     thanksNote: 'For your time and interest.',
     errorHeading: 'This link is not available',
     notFound: 'No published profile with this number.',
@@ -184,11 +184,24 @@ function applyStaticTranslations() {
 }
 
 function updateLanguageButtons() {
+  const year = String(new Date().getFullYear());
   const footerYear = document.querySelector('[data-footer-year]');
-if (footerYear) footerYear.textContent = String(new Date().getFullYear());
-document.querySelectorAll('[data-cover-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });
+  if (footerYear) footerYear.textContent = year;
+  /* The year is set digit by digit so the four digits can be spread across
+     the width of the language switch; the hidden text keeps it readable. */
+  document.querySelectorAll('[data-cover-year]').forEach((node) => {
+    const text = node.querySelector('[data-year-text]');
+    if (text) text.textContent = year;
+    const digits = node.querySelector('.profile-year-digits');
+    if (!digits) return;
+    digits.replaceChildren(...Array.from(year, (digit) => {
+      const cell = document.createElement('span');
+      cell.textContent = digit;
+      return cell;
+    }));
+  });
 
-languageButtons.forEach((button) => {
+  languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.profileLang === currentLang));
   });
 }
@@ -297,9 +310,6 @@ function renderProfile(artist) {
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
   mount.innerHTML = `
     <div class="profile-layout">
-      <div class="profile-slate">
-        <span data-cover-year>2026</span>
-      </div>
       <section class="artist-hero" aria-labelledby="artist-name">
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
@@ -317,7 +327,7 @@ function renderProfile(artist) {
           <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${certificates.length > certificatesShown.length ? `<button class="load-more" type="button" data-expand="certificates">${escapeHtml(t('showMoreCertificates', certificates.length - certificatesShown.length))}</button>` : ''}</section>
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
-        ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('socialsKicker'))}</span><h2 id="socials-heading">${escapeHtml(t('socialLinksLabel'))}</h2></div></div>${renderSocials(artist.socials)}</section>` : ''}
+        ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${renderSocials(artist.socials)}</section>` : ''}
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>`;

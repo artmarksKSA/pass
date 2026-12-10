@@ -1,0 +1,185 @@
+/*
+ * Admin-only bridge to the registry sheet.
+ *
+ * Apps Script answers GET requests without CORS headers, so the dashboard reads
+ * through JSONP: the key travels with the request and the script refuses to
+ * answer without it. Nothing here is loaded on the public pages — only admin/.
+ */
+
+const CALLBACK_PREFIX = '__basamatSheet';
+const STATUS_TO_KEY = {
+  'جديد': 'pending',
+  'قيد المراجعة': 'in_review',
+  'بحاجة لاستكمال': 'needs_info',
+  'معتمد': 'approved',
+  'معتذر عنه': 'rejected'
+};
+const KEY_TO_STATUS = Object.fromEntries(Object.entries(STATUS_TO_KEY).map(([label, key]) => [key, label]));
+
+let callbackSequence = 0;
+
+function scriptUrl() {
+  const url = window.SHEETS_WEB_APP_URL;
+  if (!url) throw new Error('sheets-not-configured');
+  return new URL(url);
+}
+
+export function sheetRequest(params, { timeout = 25000 } = {}) {
+  const callbackName = `${CALLBACK_PREFIX}${Date.now().toString(36)}${callbackSequence++}`;
+  const url = scriptUrl();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  });
+  url.searchParams.set('callback', callbackName);
+
+  return new Promise((resolve, reject) => {
+    const previous = window[callbackName];
+    const script = document.createElement('script');
+    let timer = 0;
+    const onWindowError = () => {
+      /* An older deployment answers with plain JSON, which is not valid
+         JavaScript. Cross-origin script errors arrive without a filename, so
+         any error while this request is in flight is treated as that case. */
+      cleanup();
+      reject(new Error('sheets-script-invalid'));
+    };
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('error', onWindowError);
+      script.remove();
+      if (previous === undefined) delete window[callbackName];
+      else window[callbackName] = previous;
+    };
+    window[callbackName] = (payload) => {
+      cleanup();
+      resolve(payload);
+    };
+    timer = window.setTimeout(() => {
+      cleanup();
+      reject(new Error('sheets-timeout'));
+    }, timeout);
+    window.addEventListener('error', onWindowError);
+    script.addEventListener('error', () => {
+      cleanup();
+      reject(new Error('sheets-network'));
+    });
+    script.src = url.toString();
+    document.head.append(script);
+  });
+}
+
+export function readSheet({ key }) {
+  return sheetRequest({ action: 'list', key });
+}
+
+export function writeSheet({ key, requestId, status, note, cardNumber }) {
+  return sheetRequest({
+    action: 'update',
+    key,
+    requestId,
+    status: KEY_TO_STATUS[status] || status,
+    note,
+    cardNumber
+  });
+}
+
+function bilingual(arabic, english) {
+  return { ar: String(arabic || '').trim(), en: String(english || '').trim() };
+}
+
+function splitLines(value) {
+  return String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function parseSocials(value) {
+  return splitLines(value).map((line) => {
+    const separator = line.indexOf(':');
+    if (separator < 0) return { platform: line, url: '' };
+    return {
+      platform: line.slice(0, separator).trim().toLowerCase(),
+      url: line.slice(separator + 1).trim()
+    };
+  }).filter((item) => item.url);
+}
+
+function driveFile(url, name) {
+  if (!url) return null;
+  const match = String(url).match(/\/file\/d\/([A-Za-z0-9_-]+)/) || String(url).match(/[?&]id=([A-Za-z0-9_-]+)/);
+  return { url: String(url), name: name || '', type: '', driveId: match ? match[1] : '' };
+}
+
+function driveThumb(file, size = 480) {
+  if (!file) return '';
+  if (file.url.startsWith('data:')) return file.url;
+  if (!file.driveId) return '';
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.driveId)}&sz=w${size}`;
+}
+
+/* Sheet rows become the same shape the dashboard already renders. */
+export function mapSheetData(data) {
+  const requests = Array.isArray(data?.requests) ? data.requests : [];
+  const works = Array.isArray(data?.works) ? data.works : [];
+  const certificates = Array.isArray(data?.certificates) ? data.certificates : [];
+  const byRequest = (rows) => rows.reduce((map, row) => {
+    const id = row['رقم الطلب'];
+    if (!id) return map;
+    map[id] = map[id] || [];
+    map[id].push(row);
+    return map;
+  }, {});
+
+  const worksByRequest = byRequest(works);
+  const certificatesByRequest = byRequest(certificates);
+
+  return requests.map((row) => {
+    const id = row['رقم الطلب'];
+    const status = STATUS_TO_KEY[row['الحالة']] || 'pending';
+    const socials = parseSocials(row['روابط التواصل']);
+    const profileImage = driveFile(row['صورة الفنان'], 'صورة الفنان');
+    const workItems = (worksByRequest[id] || []).map((work, index) => {
+      const image = driveFile(work['رابط الصورة'], work['العنوان (عربي)'] || `عمل ${index + 1}`);
+      return {
+        id: `${id}-work-${index + 1}`,
+        title: bilingual(work['العنوان (عربي)'], work['العنوان (إنجليزي)']),
+        year: String(work['السنة'] || ''),
+        medium: bilingual(work['الوسيط (عربي)'], work['الوسيط (إنجليزي)']),
+        description: bilingual(work['الوصف (عربي)'], work['الوصف (إنجليزي)']),
+        image,
+        public: false
+      };
+    });
+    const certificateItems = (certificatesByRequest[id] || []).map((certificate, index) => {
+      const file = driveFile(certificate['رابط الملف'], certificate['العنوان (عربي)'] || `شهادة ${index + 1}`);
+      return {
+        id: `${id}-certificate-${index + 1}`,
+        title: bilingual(certificate['العنوان (عربي)'], certificate['العنوان (إنجليزي)']),
+        issuer: bilingual(certificate['الجهة (عربي)'], certificate['الجهة (إنجليزي)']),
+        year: String(certificate['السنة'] || ''),
+        file,
+        public: false
+      };
+    });
+
+    return {
+      id,
+      source: 'sheet',
+      status,
+      submittedAt: row['التاريخ'],
+      profile: {
+        displayName: bilingual(row['الاسم (عربي)'], row['الاسم (إنجليزي)']),
+        city: bilingual(row['المدينة (عربي)'], row['المدينة (إنجليزي)']),
+        specialty: bilingual(row['التخصص (عربي)'], row['التخصص (إنجليزي)']),
+        bio: bilingual(row['النبذة (عربي)'], row['النبذة (إنجليزي)']),
+        socials,
+        image: profileImage
+      },
+      contact: { email: row['البريد'], phone: row['الجوال'] },
+      works: workItems,
+      certificates: certificateItems,
+      reviewNote: row['ملاحظات الإدارة'] || '',
+      cardNumber: row['رقم البطاقة'] || ''
+    };
+  });
+}
+
+export { driveThumb, STATUS_TO_KEY, KEY_TO_STATUS };

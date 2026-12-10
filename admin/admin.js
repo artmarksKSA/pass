@@ -1,9 +1,20 @@
 import { pickText } from '../assets/js/i18n.js';
+import { readSheet, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
 const cardsMount = document.querySelector('#artist-cards');
 const statusMount = document.querySelector('#dashboard-status');
+const gate = document.querySelector('#admin-gate');
+const gateForm = document.querySelector('#gate-form');
+const gateError = document.querySelector('#gate-error');
+const adminKeyInput = document.querySelector('#admin-key');
+const rememberKeyInput = document.querySelector('#admin-remember');
+const dashboardMain = document.querySelector('#dashboard-main');
+const modeBadge = document.querySelector('#mode-badge');
+const signOutButton = document.querySelector('#sign-out');
+const KEY_SESSION = 'basamat.admin.key';
+const KEY_PERSISTENT = 'basamat.admin.key.persistent';
 const searchInput = document.querySelector('#application-search');
 const filterInput = document.querySelector('#status-filter');
 const state = { applications: [], artists: [], selectedId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar' };
@@ -39,7 +50,94 @@ function publicUrl(id) {
 
 function safeFileUrl(file) {
   if (!file || typeof file.url !== 'string') return '';
-  return file.url.startsWith('data:') || file.url.includes('/assets/demo/') || file.url.startsWith('/api/admin/media/') ? file.url : '';
+  const url = file.url;
+  const trusted = url.startsWith('data:')
+    || url.includes('/assets/demo/')
+    || url.startsWith('/api/admin/media/')
+    || /^https:\/\/drive\.google\.com\//.test(url);
+  return trusted ? url : '';
+}
+
+/* Sheet files live in Drive; the thumbnail endpoint answers only for files the
+   signed-in admin can see, so every image keeps a text fallback. */
+function thumbnailMarkup(item, kind) {
+  const fileUrl = safeFileUrl(item.file || item.image);
+  const thumb = driveThumb(item.file || item.image, 640) || fileUrl;
+  const isImage = (item.file || item.image)?.driveId ? true
+    : (item.file?.type?.startsWith('image/') || /\.(png|jpe?g|webp|svg)$/i.test(item.file?.name || ''));
+  const label = kind === 'work' ? 'عمل' : 'شهادة';
+  return fileUrl && isImage && thumb
+    ? `<img class="review-thumb" src="${escapeHtml(thumb)}" alt="" loading="lazy" data-thumb-fallback="${label}" />`
+    : `<span class="review-thumb" aria-hidden="true">${label}</span>`;
+}
+
+function hydrateThumbnails(container) {
+  container.querySelectorAll('img[data-thumb-fallback]').forEach((image) => {
+    image.addEventListener('error', () => {
+      const fallback = document.createElement('span');
+      fallback.className = 'review-thumb';
+      fallback.setAttribute('aria-hidden', 'true');
+      fallback.textContent = image.dataset.thumbFallback || 'ملف';
+      image.replaceWith(fallback);
+    }, { once: true });
+  });
+}
+
+function storedKey() {
+  try {
+    return sessionStorage.getItem(KEY_SESSION) || localStorage.getItem(KEY_PERSISTENT) || '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberKey(key, persistent) {
+  try {
+    if (persistent) localStorage.setItem(KEY_PERSISTENT, key);
+    else sessionStorage.setItem(KEY_SESSION, key);
+  } catch {
+    /* Private mode: the key still works for this page view. */
+  }
+}
+
+function forgetKey() {
+  try {
+    sessionStorage.removeItem(KEY_SESSION);
+    localStorage.removeItem(KEY_PERSISTENT);
+  } catch {
+    /* Nothing to clear. */
+  }
+}
+
+function gateMessage(error) {
+  if (error === 'admin-key-missing') return 'لم يُضبط مفتاح الإدارة بعد. أضف ADMIN_KEY في Script Properties داخل مشروع Apps Script.';
+  if (error === 'admin-key-invalid') return 'المفتاح غير صحيح. تأكد منه ثم أعد المحاولة.';
+  if (error === 'sheets-not-configured') return 'رابط الشيت غير مضبوط في الموقع (assets/js/sheets-config.js).';
+  if (error === 'sheets-timeout') return 'استغرق الاتصال وقتًا طويلًا. أعد المحاولة.';
+  if (error === 'sheets-network') return 'تعذر الوصول إلى الشيت. تحقق من الاتصال ثم أعد المحاولة.';
+  if (error === 'sheets-script-invalid') return 'سكربت الشيت لم يُحدَّث بعد. الصق آخر نسخة من Code.gs وأعد نشرها، ثم أعد المحاولة.';
+  return 'تعذر الاتصال بالشيت. أعد المحاولة.';
+}
+
+function showGate(message = '') {
+  if (gate) gate.hidden = false;
+  if (dashboardMain) dashboardMain.hidden = true;
+  if (signOutButton) signOutButton.hidden = true;
+  if (modeBadge) {
+    modeBadge.textContent = 'غير متصل';
+    modeBadge.classList.remove('is-live');
+  }
+  if (gateError) gateError.textContent = message;
+}
+
+function hideGate() {
+  if (gate) gate.hidden = true;
+  if (dashboardMain) dashboardMain.hidden = false;
+  if (signOutButton) signOutButton.hidden = false;
+  if (modeBadge) {
+    modeBadge.textContent = 'متصل بالشيت';
+    modeBadge.classList.add('is-live');
+  }
 }
 
 function makeQr(mount, url, label) {
@@ -101,7 +199,7 @@ function renderList() {
   listMount.innerHTML = applications.map((app) => `
     <button class="application-list-item${app.id === state.selectedId ? ' is-selected' : ''}" type="button" data-select-application="${escapeHtml(app.id)}" aria-pressed="${app.id === state.selectedId}">
       <span class="application-list-top"><strong>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</strong>${statusPill(app.status)}</span>
-      <span class="application-list-meta"><span>${escapeHtml(pick(app.profile?.specialty) || '—')}</span><span>${escapeHtml(pick(app.profile?.city) || '—')}</span><span dir="ltr">${escapeHtml(app.id)}</span></span>
+      <span class="application-list-meta"><span>${escapeHtml(pick(app.profile?.specialty) || '—')}</span><span>${escapeHtml(pick(app.profile?.city) || '—')}</span><span dir="ltr">${escapeHtml(app.id)}</span>${app.submittedAt ? `<span>${escapeHtml(app.submittedAt)}</span>` : ''}</span>
     </button>`).join('');
   if (state.selectedId && !applications.some((app) => app.id === state.selectedId)) {
     state.selectedId = null;
@@ -123,19 +221,19 @@ function renderField(label, value, direction = '') {
   return `<div class="detail-value"><span>${escapeHtml(label)}</span><strong${direction ? ` dir="${direction}"` : ''}>${escapeHtml(value || '—')}</strong></div>`;
 }
 
-function renderReviewItem(item, kind, index) {
-  const fileUrl = safeFileUrl(item.file);
-  const isImage = item.file?.type?.startsWith('image/') || /\.(png|jpe?g|webp|svg)$/i.test(item.file?.name || '');
-  const thumbnail = fileUrl && isImage
-    ? `<img class="review-thumb" src="${escapeHtml(fileUrl)}" alt="" loading="lazy" />`
-    : `<span class="review-thumb" aria-hidden="true">${kind === 'work' ? 'عمل' : 'PDF'}</span>`;
+function renderReviewItem(item, kind, index, { publishable = true } = {}) {
+  const fileUrl = safeFileUrl(item.file || item.image);
+  const thumbnail = thumbnailMarkup(item, kind);
   const detail = kind === 'work'
     ? `${pick(item.medium) || contentLabel('work')} · ${item.year || ''}`
     : `${pick(item.issuer) || contentLabel('issuer')} · ${item.year || ''}`;
   const checked = item.public === true;
   const checkboxId = `publish-${kind}-${index}`;
   const link = fileUrl ? `<a class="review-file-link" href="${escapeHtml(fileUrl)}" target="_blank" rel="noopener noreferrer">فتح الملف</a>` : '';
-  return `<article class="review-item" data-review-item data-item-kind="${kind}" data-item-id="${escapeHtml(item.id)}">${thumbnail}<div class="review-copy"><strong>${escapeHtml(pick(item.title) || contentLabel(kind === 'work' ? 'work' : 'certificate'))}</strong><span>${escapeHtml(detail)}</span><label class="publish-toggle" for="${checkboxId}"><input id="${checkboxId}" type="checkbox" data-publish-file ${checked ? 'checked' : ''} /><span>إظهار في الملف العام</span></label></div>${link}</article>`;
+  const toggle = publishable
+    ? `<label class="publish-toggle" for="${checkboxId}"><input id="${checkboxId}" type="checkbox" data-publish-file ${checked ? 'checked' : ''} /><span>إظهار في الملف العام</span></label>`
+    : '';
+  return `<article class="review-item" data-review-item data-item-kind="${kind}" data-item-id="${escapeHtml(item.id)}">${thumbnail}<div class="review-copy"><strong>${escapeHtml(pick(item.title) || contentLabel(kind === 'work' ? 'work' : 'certificate'))}</strong><span>${escapeHtml(detail)}</span>${toggle}</div>${link}</article>`;
 }
 
 function renderIssuedCard(artist) {
@@ -151,20 +249,22 @@ function renderDetail(app) {
   const artist = app.artistId ? state.artists.find((entry) => entry.id === app.artistId) : null;
   const profileUrl = artist ? publicUrl(artist.id) : '';
   const profileImageUrl = safeFileUrl(app.profile?.image);
+  const profileImageSrc = driveThumb(app.profile?.image, 480) || profileImageUrl;
   const profileImageThumb = profileImageUrl
-    ? `<div class="artist-image-review-row"><img class="artist-image-review" src="${escapeHtml(profileImageUrl)}" alt="" /><p>صورة الفنان أو شعاره — تظهر أول شيء عند مسح البطاقة.</p></div>`
+    ? `<div class="artist-image-review-row"><img class="artist-image-review" src="${escapeHtml(profileImageSrc)}" alt="" data-thumb-fallback="صورة" /><p>صورة الفنان أو شعاره — تظهر أول شيء عند مسح البطاقة.</p></div>`
     : '';
   const workItems = Array.isArray(app.works) ? app.works : [];
   const certificateItems = Array.isArray(app.certificates) ? app.certificates : [];
   detailMount.innerHTML = `<article class="detail-content" data-current-application="${escapeHtml(app.id)}">
     <header class="detail-top"><div><span class="eyebrow">تفاصيل الطلب</span><h2>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</h2><span class="detail-id" dir="ltr">${escapeHtml(app.id)}</span></div>${statusPill(app.status)}</header>
-    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
-    <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index)).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
-    <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index)).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
+    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
+    <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
+    <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
     ${artist ? renderIssuedCard(artist) : ''}
-    <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${artist ? `<button class="button button-secondary" type="button" data-save-note>حفظ الملاحظة</button>` : `<button class="button button-secondary" type="button" data-review-action="in_review">بدء المراجعة</button><button class="button button-secondary" type="button" data-review-action="needs_info">طلب استكمال</button><button class="button button-primary" type="button" data-review-action="approve">اعتماد وإنشاء بطاقة</button><button class="button button-danger" type="button" data-review-action="rejected">اعتذار</button>`}</div></section>
+    <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${artist || app.status === 'approved' ? `<button class="button button-secondary" type="button" data-save-note>حفظ رقم البطاقة والملاحظة</button>` : `<button class="button button-secondary" type="button" data-review-action="in_review">بدء المراجعة</button><button class="button button-secondary" type="button" data-review-action="needs_info">طلب استكمال</button><button class="button button-primary" type="button" data-review-action="approve">اعتماد وإنشاء بطاقة</button><button class="button button-danger" type="button" data-review-action="rejected">اعتذار</button>`}</div></section>
     ${artist ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
   </article>`;
+  hydrateThumbnails(detailMount);
   detailMount.querySelectorAll('[data-qr-for]').forEach((mount) => makeQr(mount, profileUrl, `رمز QR لملف ${pick(app.profile?.displayName) || ''}`));
 }
 
@@ -214,23 +314,109 @@ function setContentLanguage(lang) {
   renderCards();
 }
 
-async function loadDashboard({ keepSelection = true } = {}) {
-  announce('جارٍ تحديث لوحة المعاينة…');
+async function localRegistry() {
   try {
     const response = await fetch('/api/admin/dashboard', { headers: { Accept: 'application/json' } });
     const result = await response.json();
-    if (!response.ok || !result?.ok) throw new Error(result?.error || 'تعذر تحميل لوحة الإدارة.');
-    state.applications = result.applications || [];
-    state.artists = result.artists || [];
+    if (!response.ok || !result?.ok) return { artists: [] };
+    return { artists: result.artists || [] };
+  } catch {
+    return { artists: [] };
+  }
+}
+
+/* The demo registry ships one sample artist; a live dashboard must not show it. */
+const DEMO_ARTIST_IDS = new Set(['AM-ARTIST-2026-0001']);
+
+async function liveArtists() {
+  const { artists } = await localRegistry();
+  return artists.filter((artist) => !DEMO_ARTIST_IDS.has(artist.id));
+}
+
+function sheetBanner(payload) {
+  const title = document.querySelector('#sheet-banner-title');
+  const copy = document.querySelector('#sheet-banner-copy');
+  if (!title || !copy) return;
+  const time = payload?.generatedAt ? new Date(payload.generatedAt) : new Date();
+  const clock = Number.isNaN(time.getTime()) ? '' : time.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' });
+  title.textContent = 'متصل بالشيت.';
+  copy.textContent = `${state.applications.length} طلبًا في السجل${clock ? ` · آخر قراءة ${clock}` : ''}.`;
+}
+
+async function loadDashboard({ keepSelection = true, preloaded = null } = {}) {
+  const key = storedKey();
+  if (!key) {
+    showGate();
+    return;
+  }
+  announce(preloaded ? 'جارٍ تجهيز اللوحة…' : 'جارٍ قراءة الطلبات من الشيت…');
+  try {
+    const payload = preloaded || await readSheet({ key });
+    if (!payload?.ok) {
+      const error = payload?.error || 'sheets-error';
+      if (error === 'admin-key-invalid' || error === 'admin-key-missing') {
+        forgetKey();
+        showGate(gateMessage(error));
+        announce('', false);
+        return;
+      }
+      throw new Error(error);
+    }
+    state.applications = mapSheetData(payload);
+    state.artists = await liveArtists();
     if (!keepSelection) state.selectedId = null;
     if (state.selectedId && !state.applications.some((app) => app.id === state.selectedId)) state.selectedId = null;
     updateSummary();
     renderList();
     renderCards();
-    announce('بيانات تجريبية — لا يوجد اتصال حي بالشيت.');
+    sheetBanner(payload);
+    hideGate();
+    announce(`تم تحديث ${state.applications.length} طلبًا من الشيت.`);
   } catch (error) {
-    announce(error instanceof Error ? error.message : 'تعذر الاتصال بالخادم.', true);
+    showGate(gateMessage(error instanceof Error ? error.message : ''));
+    announce(error instanceof Error ? error.message : 'تعذر الاتصال بالشيت.', true);
   }
+}
+
+async function unlock(event) {
+  event.preventDefault();
+  if (!gateForm) return;
+  const key = adminKeyInput?.value.trim() || '';
+  if (!key) {
+    gateError.textContent = 'اكتب مفتاح الإدارة أولًا.';
+    adminKeyInput?.focus();
+    return;
+  }
+  const submit = gateForm.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  gateError.textContent = '';
+  try {
+    const payload = await readSheet({ key });
+    if (!payload?.ok) {
+      gateError.textContent = gateMessage(payload?.error || 'sheets-error');
+      return;
+    }
+    rememberKey(key, rememberKeyInput?.checked === true);
+    if (adminKeyInput) adminKeyInput.value = '';
+    hideGate();
+    await loadDashboard({ keepSelection: false, preloaded: payload });
+  } catch (error) {
+    gateError.textContent = gateMessage(error instanceof Error ? error.message : '');
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+}
+
+function signOut() {
+  forgetKey();
+  state.applications = [];
+  state.artists = [];
+  state.selectedId = null;
+  showGate();
+  updateSummary();
+  renderList();
+  renderCards();
+  announce('تم تسجيل الخروج. الطلبات لا تظهر الآن.');
 }
 
 function setTab(tab) {
@@ -268,10 +454,21 @@ async function reviewApplication(action) {
   const buttons = form.querySelectorAll('button');
   buttons.forEach((button) => { button.disabled = true; });
   try {
-    const result = await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, payload);
-    if (result.artist?.id) state.selectedId = id;
+    if (app.source === 'sheet') {
+      const result = await writeSheet({
+        key: storedKey(),
+        requestId: id,
+        status: action,
+        note: payload.reviewNote,
+        cardNumber: payload.cardNumber
+      });
+      if (!result?.ok) throw new Error(gateMessage(result?.error));
+    } else {
+      const result = await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, payload);
+      if (result.artist?.id) state.selectedId = id;
+    }
     await loadDashboard();
-    announce(action === 'approve' ? 'تم اعتماد الطلب وإنشاء ملف QR تجريبي.' : 'تم حفظ قرار المراجعة.');
+    announce(action === 'approve' ? 'تم اعتماد الطلب وتحديث الشيت.' : 'تم حفظ قرار المراجعة في الشيت.');
   } catch (error) {
     announce(error instanceof Error ? error.message : 'تعذر حفظ القرار.', true);
     buttons.forEach((button) => { button.disabled = false; });
@@ -280,11 +477,18 @@ async function reviewApplication(action) {
 
 async function saveReviewNote() {
   const id = state.selectedId;
+  const app = state.applications.find((entry) => entry.id === id);
   const note = detailMount.querySelector('[data-review-note]')?.value.trim() || '';
+  const cardNumber = detailMount.querySelector('[data-card-number]')?.value.trim() || '';
   try {
-    await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, { action: 'save_note', reviewNote: note });
+    if (app?.source === 'sheet') {
+      const result = await writeSheet({ key: storedKey(), requestId: id, status: app.status, note, cardNumber });
+      if (!result?.ok) throw new Error(gateMessage(result?.error));
+    } else {
+      await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, { action: 'save_note', reviewNote: note });
+    }
     await loadDashboard();
-    announce('تم حفظ الملاحظة الداخلية.');
+    announce('تم حفظ الملاحظة الداخلية في الشيت.');
   } catch (error) {
     announce(error instanceof Error ? error.message : 'تعذر حفظ الملاحظة.', true);
   }
@@ -335,6 +539,8 @@ document.querySelectorAll('[data-content-lang]').forEach((button) => {
   button.addEventListener('click', () => setContentLanguage(button.dataset.contentLang));
 });
 document.querySelector('#refresh-button').addEventListener('click', () => loadDashboard());
+gateForm?.addEventListener('submit', unlock);
+signOutButton?.addEventListener('click', signOut);
 searchInput.addEventListener('input', () => { state.query = searchInput.value; renderList(); });
 filterInput.addEventListener('change', () => { state.filter = filterInput.value; renderList(); });
 
@@ -369,4 +575,5 @@ document.addEventListener('click', (event) => {
   if (download) downloadQr(download.dataset.downloadQr);
 });
 
-loadDashboard({ keepSelection: false });
+if (storedKey()) loadDashboard({ keepSelection: false });
+else showGate();

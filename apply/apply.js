@@ -102,6 +102,7 @@ const strings = {
     workImageHint: 'JPG أو PNG أو WebP · حتى 5 MB',
     certificateFileHint: 'صورة أو PDF · حتى 5 MB',
     chooseFile: 'اختيار ملف',
+    replaceFile: 'استبدال',
     uploadTooLarge: 'حجم الملف أكبر من 5 MB؛ اختر ملفًا أصغر.',
     uploadInvalidImage: 'اختر صورة JPG أو PNG أو WebP.',
     uploadInvalidFile: 'اختر صورة أو ملف PDF.',
@@ -197,6 +198,7 @@ const strings = {
     workImageHint: 'JPG, PNG, or WebP · up to 5 MB',
     certificateFileHint: 'Image or PDF · up to 5 MB',
     chooseFile: 'Choose file',
+    replaceFile: 'Replace',
     uploadTooLarge: 'The file is larger than 5 MB; choose a smaller file.',
     uploadInvalidImage: 'Choose a JPG, PNG, or WebP image.',
     uploadInvalidFile: 'Choose an image or a PDF file.',
@@ -320,39 +322,116 @@ function setLanguage(lang) {
   }
 }
 
+const UPLOAD_ICONS = {
+  image: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M3.5 16.6l4.6-4.6 3.4 3.4 2.6-2.6 6.4 6.4" /></svg>',
+  file: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" /><path d="M13.5 3.5v5h5" /></svg>'
+};
+
+function fileKindLabel(file) {
+  const extension = String(file.name || '').split('.').pop().toUpperCase();
+  return extension && extension !== String(file.name).toUpperCase() ? extension : (file.type.split('/')[1] || '').toUpperCase();
+}
+
 function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
   const wrapper = document.createElement('div');
   wrapper.className = 'upload-field';
+  const iconKey = kind === 'certificate' ? 'file' : 'image';
   wrapper.innerHTML = `
     <label class="upload-box" for="${id}">
-      <span class="upload-copy"><strong data-i18n="${titleKey}">${escapeHtml(t(titleKey))}</strong><small data-i18n="${hintKey}">${escapeHtml(t(hintKey))}</small></span>
-      <span class="upload-action" aria-hidden="true" data-i18n="chooseFile">${escapeHtml(t('chooseFile'))}</span>
+      <span class="upload-icon" data-upload-icon aria-hidden="true">${UPLOAD_ICONS[iconKey]}</span>
+      <span class="upload-copy">
+        <strong data-upload-title data-i18n="${titleKey}">${escapeHtml(t(titleKey))}</strong>
+        <small data-upload-hint data-i18n="${hintKey}">${escapeHtml(t(hintKey))}</small>
+      </span>
+      <span class="upload-actions">
+        <span class="upload-action" data-upload-action data-i18n="chooseFile">${escapeHtml(t('chooseFile'))}</span>
+        <button class="upload-remove" type="button" hidden data-i18n="removeFile">${escapeHtml(t('removeFile'))}</button>
+      </span>
       <input class="upload-input" id="${id}" type="file" accept="${accept}" ${kind === 'work' ? 'required' : ''} aria-label="${escapeHtml(t(titleKey))}" data-i18n-aria-label="${titleKey}" />
     </label>
-    <div class="file-preview-row" data-preview hidden></div>
     <p class="upload-error" data-upload-error role="status" aria-live="polite"></p>`;
   const input = wrapper.querySelector('input[type=file]');
-  const preview = wrapper.querySelector('[data-preview]');
   const error = wrapper.querySelector('[data-upload-error]');
   const box = wrapper.querySelector('.upload-box');
+  const icon = wrapper.querySelector('[data-upload-icon]');
+  const title = wrapper.querySelector('[data-upload-title]');
+  const hint = wrapper.querySelector('[data-upload-hint]');
+  const action = wrapper.querySelector('[data-upload-action]');
+  const remove = wrapper.querySelector('.upload-remove');
+
+  function restoreCopy() {
+    [title, hint, action].forEach((node) => {
+      node.removeAttribute('data-i18n');
+      node.removeAttribute('data-i18n-aria-label');
+    });
+    title.setAttribute('data-i18n', titleKey);
+    hint.setAttribute('data-i18n', hintKey);
+    action.setAttribute('data-i18n', 'chooseFile');
+    title.removeAttribute('dir');
+    hint.removeAttribute('dir');
+    title.textContent = t(titleKey);
+    hint.textContent = t(hintKey);
+    action.textContent = t('chooseFile');
+  }
+
+  function applyCopy(file) {
+    if (!file) {
+      restoreCopy();
+      return;
+    }
+    title.removeAttribute('data-i18n');
+    hint.removeAttribute('data-i18n');
+    action.removeAttribute('data-i18n');
+    title.setAttribute('dir', 'auto');
+    title.textContent = file.name;
+    hint.setAttribute('dir', 'ltr');
+    hint.textContent = [fileKindLabel(file), bytesLabel(file.size)].filter(Boolean).join(' · ');
+    action.textContent = t('replaceFile');
+  }
+
+  function applyIcon(file) {
+    icon.replaceChildren();
+    if (file && file.type.startsWith('image/')) {
+      const url = URL.createObjectURL(file);
+      objectUrls.add(url);
+      icon.dataset.objectUrl = url;
+      const image = document.createElement('img');
+      image.className = 'upload-thumb';
+      image.src = url;
+      image.alt = '';
+      icon.append(image);
+      return;
+    }
+    delete icon.dataset.objectUrl;
+    icon.innerHTML = UPLOAD_ICONS[file ? 'file' : iconKey];
+  }
 
   function renderFile(file) {
-    const previousUrl = preview.dataset.objectUrl;
+    const previousUrl = icon.dataset.objectUrl;
     if (previousUrl) {
       URL.revokeObjectURL(previousUrl);
       objectUrls.delete(previousUrl);
-      delete preview.dataset.objectUrl;
+      delete icon.dataset.objectUrl;
     }
-    preview.replaceChildren();
     clearUploadError(error);
     input.setCustomValidity('');
-    preview.hidden = !file;
-    if (!file) return;
+    wrapper.classList.toggle('has-file', Boolean(file));
+    if (!file) {
+      applyIcon(null);
+      applyCopy(null);
+      remove.hidden = true;
+      remove.removeAttribute('data-remove-file');
+      remove.removeAttribute('aria-label');
+      return;
+    }
 
     if (file.size > maxFileSize) {
       setUploadError(error, 'uploadTooLarge');
       input.setCustomValidity(t('uploadTooLarge'));
-      preview.hidden = true;
+      wrapper.classList.remove('has-file');
+      applyIcon(null);
+      applyCopy(null);
+      remove.hidden = true;
       return;
     }
     const imageOnly = kind === 'work' || kind === 'profile';
@@ -365,45 +444,27 @@ function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
       const messageKey = imageOnly ? 'uploadInvalidImage' : 'uploadInvalidFile';
       setUploadError(error, messageKey);
       input.setCustomValidity(t(messageKey));
-      preview.hidden = true;
+      wrapper.classList.remove('has-file');
+      applyIcon(null);
+      applyCopy(null);
+      remove.hidden = true;
       return;
     }
 
-    if (file.type.startsWith('image/')) {
-      const image = document.createElement('img');
-      const url = URL.createObjectURL(file);
-      objectUrls.add(url);
-      preview.dataset.objectUrl = url;
-      image.className = 'file-preview-image';
-      image.src = url;
-      image.alt = '';
-      preview.append(image);
-    } else {
-      const badge = document.createElement('span');
-      badge.className = 'file-preview-pdf';
-      badge.textContent = 'PDF';
-      preview.append(badge);
-    }
-    const copy = document.createElement('span');
-    copy.className = 'file-preview-name';
-    copy.textContent = file.name;
-    const size = document.createElement('span');
-    size.className = 'file-preview-size';
-    size.textContent = bytesLabel(file.size);
-    copy.append(size);
-    const remove = document.createElement('button');
-    remove.className = 'clear-file';
-    remove.type = 'button';
+    applyIcon(file);
+    applyCopy(file);
+    remove.hidden = false;
     remove.dataset.removeFile = file.name;
-    remove.dataset.i18n = 'removeFile';
-    remove.textContent = t('removeFile');
     remove.setAttribute('aria-label', `${t('removeFile')} ${file.name}`);
-    remove.addEventListener('click', () => {
-      input.value = '';
-      renderFile(null);
-    });
-    preview.append(copy, remove);
   }
+
+  remove.addEventListener('click', (event) => {
+    /* The button sits inside the label; without this the picker would open. */
+    event.preventDefault();
+    event.stopPropagation();
+    input.value = '';
+    renderFile(null);
+  });
 
   input.addEventListener('change', () => {
     renderFile(input.files?.[0] || null);

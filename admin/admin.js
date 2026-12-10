@@ -237,7 +237,8 @@ function renderReviewItem(item, kind, index, { publishable = true } = {}) {
 }
 
 function renderIssuedCard(artist) {
-  const url = publicUrl(artist.id);
+  /* Printed cards carry the card number, so the QR opens the number. */
+  const url = publicUrl(artist.cardNumber || artist.id);
   return `<section class="issued-card-panel" aria-labelledby="issued-title"><div class="issued-card-copy"><span class="eyebrow">تم إنشاء الملف</span><h3 id="issued-title">رابط البطاقة جاهز</h3><p>امسح الرمز أو افتح الرابط للاطلاع على الملف العام.</p><div class="issued-card-id"><span>رقم الفنان</span><strong dir="ltr">${escapeHtml(artist.id)}</strong><span>رقم البطاقة</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div><div class="issued-card-links"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button></div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></section>`;
 }
 
@@ -247,7 +248,12 @@ function renderDetail(app) {
     return;
   }
   const artist = app.artistId ? state.artists.find((entry) => entry.id === app.artistId) : null;
-  const profileUrl = artist ? publicUrl(artist.id) : '';
+  /* A sheet request that was approved is an issued card too, even before a
+     local profile exists: the public page resolves it by card number. */
+  const issued = artist || (app.status === 'approved' && app.cardNumber
+    ? { id: app.id, cardNumber: app.cardNumber, profile: app.profile }
+    : null);
+  const profileUrl = issued ? publicUrl(issued.cardNumber || issued.id) : '';
   const profileImageUrl = safeFileUrl(app.profile?.image);
   const profileImageSrc = driveThumb(app.profile?.image, 480) || profileImageUrl;
   const profileImageThumb = profileImageUrl
@@ -260,9 +266,9 @@ function renderDetail(app) {
     <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
     <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
     <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
-    ${artist ? renderIssuedCard(artist) : ''}
+    ${issued ? renderIssuedCard(issued) : ''}
     <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${artist || app.status === 'approved' ? `<button class="button button-secondary" type="button" data-save-note>حفظ رقم البطاقة والملاحظة</button>` : `<button class="button button-secondary" type="button" data-review-action="in_review">بدء المراجعة</button><button class="button button-secondary" type="button" data-review-action="needs_info">طلب استكمال</button><button class="button button-primary" type="button" data-review-action="approve">اعتماد وإنشاء بطاقة</button><button class="button button-danger" type="button" data-review-action="rejected">اعتذار</button>`}</div></section>
-    ${artist ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
+    ${issued ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
   </article>`;
   hydrateThumbnails(detailMount);
   detailMount.querySelectorAll('[data-qr-for]').forEach((mount) => makeQr(mount, profileUrl, `رمز QR لملف ${pick(app.profile?.displayName) || ''}`));
@@ -270,12 +276,12 @@ function renderDetail(app) {
 
 function renderCards() {
   cardsMount.innerHTML = state.artists.map((artist) => {
-    const url = publicUrl(artist.id);
+    const url = publicUrl(artist.cardNumber || artist.id);
     return `<article class="artist-card"><div><span class="eyebrow">${artist.active ? 'بطاقة فعّالة' : 'بطاقة موقوفة'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${artist.active ? '' : ' is-inactive'}">${artist.active ? 'الرابط يعمل' : 'الملف مخفي مؤقتًا'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button><button class="button ${artist.active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-next-active="${artist.active ? 'false' : 'true'}">${artist.active ? 'إيقاف البطاقة' : 'إعادة التفعيل'}</button></div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
   }).join('') || '<p class="empty-review">لا توجد بطاقات صادرة بعد.</p>';
   cardsMount.querySelectorAll('[data-qr-for]').forEach((mount) => {
     const artist = state.artists.find((entry) => entry.id === mount.dataset.qrFor);
-    if (artist) makeQr(mount, publicUrl(artist.id), `رمز QR لملف ${pick(artist.profile?.displayName) || ''}`);
+    if (artist) makeQr(mount, publicUrl(artist.cardNumber || artist.id), `رمز QR لملف ${pick(artist.profile?.displayName) || ''}`);
   });
 }
 

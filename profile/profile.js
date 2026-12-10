@@ -1,6 +1,7 @@
 import { pickText } from '../assets/js/i18n.js';
 import { mountBarcode } from '../assets/js/barcode.js';
 import { demoProfile } from '../assets/js/demo-profile.js';
+import { loadPublishedArtist } from '../assets/js/sheets-public.js';
 
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
@@ -162,6 +163,7 @@ function escapeHtml(value) {
 function mediaUrl(value) {
   if (typeof value !== 'string') return '';
   if (value.startsWith('data:') || value.includes('/assets/demo/') || value.startsWith('/api/public/media/')) return value;
+  if (/^https:\/\/drive\.google\.com\/thumbnail\?/.test(value)) return value;
   return '';
 }
 
@@ -384,6 +386,18 @@ async function loadProfile() {
   state.hidden = false;
   state.textContent = t('loading');
   errorCache = null;
+  /* Approved artists live in the sheet; the scanned card must resolve there
+     first, then fall back to the local registry and the demo profile. */
+  try {
+    const published = await loadPublishedArtist(requestedId);
+    if (published) {
+      artistCache = published;
+      renderProfile(published);
+      return;
+    }
+  } catch {
+    /* fall through to the local registry */
+  }
   try {
     const response = await fetch(`/api/public-profile?id=${encodeURIComponent(requestedId)}`, { headers: { Accept: 'application/json' } });
     const result = await response.json();
@@ -409,6 +423,29 @@ function loadDemoProfile(id) {
   if (!id) return demoProfile;
   return id === demoProfile.id || id === demoProfile.cardNumber ? demoProfile : null;
 }
+
+/* Drive thumbnails can fail when a file is still private; never leave a
+   broken image on a printed card's page. */
+mount.addEventListener('error', (event) => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  if (image.closest('.artist-portrait')) {
+    const holder = document.createElement('div');
+    holder.className = 'artist-portrait-placeholder';
+    holder.setAttribute('aria-hidden', 'true');
+    holder.innerHTML = '<img src="../assets/brand/basamat-mark.png" alt="" />';
+    image.replaceWith(holder);
+    return;
+  }
+  const figure = image.closest('.work-media');
+  if (figure) {
+    const placeholder = document.createElement('span');
+    placeholder.className = 'public-file-placeholder';
+    placeholder.setAttribute('aria-hidden', 'true');
+    placeholder.textContent = t('defaultWorkTitle');
+    figure.replaceWith(placeholder);
+  }
+}, true);
 
 setLanguage(currentLang);
 loadProfile();

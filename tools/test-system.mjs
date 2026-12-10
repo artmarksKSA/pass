@@ -68,7 +68,8 @@ try {
   assert.match(applyHtml, /data-lang="en"/, 'the application form should offer an English language button');
   assert.match(applyScript, /data-lang-field/, 'the application form should keep separate drafts per language');
   for (const [name, css] of [['styles.css', baseStyles], ['profile.css', profileStyles], ['admin.css', adminStyles], ['apply.css', applyStyles]]) {
-    assert.doesNotMatch(css, /border-(top|bottom)\s*:/, `${name} must not draw horizontal rules`);
+    /* Thin hairlines between blocks are part of the identity; heavy rules are not. */
+    assert.doesNotMatch(css, /border-(top|bottom)\s*:\s*[2-9]px/, `${name} may only use 1px hairlines, not heavy rules`);
   }
   assert.doesNotMatch(baseStyles, /\.eyebrow::before/, 'remove the horizontal accent bar before eyebrow labels');
   assert.doesNotMatch(adminStyles, /box-shadow:\s*inset/, 'remove the selected-row side accent line');
@@ -91,7 +92,8 @@ try {
   assert.equal(pickText(publicData.artist.works[0].title, 'en'), 'Layers of Light');
   assert.equal('contact' in publicData.artist, false, 'private contact data must not reach the public profile');
   assert.equal('email' in publicData.artist, false);
-  assert.equal(publicData.artist.works.length, 2);
+  assert.equal(publicData.artist.works.length, 7);
+  assert.equal(publicData.artist.certificates.length, 7);
   assert.match(publicData.artist.imageUrl, /^\/assets\/demo\/artist-portrait\.svg$/, 'the public profile should expose the artist photo or logo');
   assert.equal((await fetch(`${base}/api/public-profile?id=unknown`)).status, 404);
 

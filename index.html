@@ -3,30 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#133d39" />
+    <meta name="theme-color" content="#0E4A45" />
     <meta name="description" content="نظام بصمات فن لملفات الفنانين، طلبات الانضمام، وبطاقات QR." />
     <link rel="icon" type="image/png" href="assets/brand/basamat-mark.png" />
-    <link rel="preload" href="assets/fonts/readex-pro-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="preload" href="assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css?v=20261209f" />
     <title>بصمات فن | نظام الفنانين</title>
     <script src="assets/js/qrcode-generator.js"></script>
     <script type="module" src="assets/js/home-preview.js"></script>
-  <script src="assets/js/static-api.js"></script>
+    <script src="assets/js/static-api.js"></script>
   </head>
   <body>
     <header class="site-header">
       <a class="skip-link" href="#main-content">تجاوز إلى المحتوى</a>
       <a class="brand" href="./" aria-label="بصمات فن — الرئيسية">
         <img src="assets/brand/basamat-mark.png" alt="" />
-        <span><strong>بصمات فن</strong><small>ملفات الفنانين والبطاقات</small></span>
       </a>
-      <span class="mode-badge"><i aria-hidden="true"></i> نموذج أولي ببيانات تجريبية</span>
+      <nav class="masthead-nav" aria-label="أقسام النظام">
+        <a href="apply/">نموذج الفنان</a><span aria-hidden="true">|</span>
+        <a href="profile/?id=AM-ARTIST-2026-0001">ملف تجريبي</a><span aria-hidden="true">|</span>
+        <a href="admin/">الإدارة</a>
+      </nav>
+      <div class="header-actions">
+        <span class="mode-badge">نموذج أولي ببيانات تجريبية</span>
+      </div>
     </header>
     <main id="main-content" class="home-main">
       <section class="home-hero">
         <div class="home-hero-copy" data-enter>
-          <span class="eyebrow"><i class="eyebrow-dot" aria-hidden="true"></i>نظام واحد · ثلاثة مسارات واضحة</span>
-          <h1 class="line-mask"><span class="line">من طلب الفنان</span><span class="line"><em>إلى بطاقته الفنية</em></span></h1>
+          <span class="eyebrow">نظام واحد · ثلاثة مسارات</span>
+          <h1>من طلب الفنان<br /><em>إلى بطاقته الفنية</em></h1>
           <p>يقدّم الفنان أعماله وشهاداته مرة واحدة، تراجعها الإدارة، ثم يرتبط رمز البطاقة بملف عام جاهز للمسح.</p>
           <div class="home-hero-actions">
             <a class="button button-primary" href="apply/">ابدأ تقديم الفنان</a>
@@ -53,31 +59,39 @@
           </div>
         </aside>
       </section>
-      <section class="path-grid" aria-label="مسارات النظام">
-        <a class="path-card path-apply" href="apply/">
-          <span class="path-number">01</span>
-          <span class="path-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-          <h2>تقديم الفنان</h2>
-          <p>بيانات بسيطة، أعمال، وشهادات مع معاينة الملفات قبل الإرسال.</p>
-          <span class="path-link">فتح نموذج التقديم <b aria-hidden="true">←</b></span>
-        </a>
-        <a class="path-card path-profile" href="profile/?id=AM-ARTIST-2026-0001">
-          <span class="path-number">02</span>
-          <span class="path-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3z"/><path d="M15 15h3v3h-3zM21 15v3M15 21h6"/></svg></span>
-          <h2>ملف يظهر عند المسح</h2>
-          <p>صفحة عامة للفنان وأعماله المنشورة، بلا بيانات التواصل الخاصة.</p>
-          <span class="path-link">عرض ملف تجريبي <b aria-hidden="true">←</b></span>
-        </a>
-        <a class="path-card path-admin" href="admin/">
-          <span class="path-number">03</span>
-          <span class="path-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 17.5h7M17.5 14v7"/></svg></span>
-          <h2>إدارة البطاقات</h2>
-          <p>مراجعة الطلبات، اعتماد الملف، وإصدار رابط ورمز QR للبطاقة.</p>
-          <span class="path-link">فتح لوحة الإدارة <b aria-hidden="true">←</b></span>
-        </a>
+      <section class="path-index" aria-labelledby="paths-title">
+        <div class="index-head">
+          <h2 id="paths-title">ثلاثة مسارات</h2>
+          <span class="index-note">من التقديم إلى المسح</span>
+        </div>
+        <ol class="index-list">
+          <li>
+            <a class="index-row" href="apply/">
+              <span class="index-num">01</span>
+              <span class="index-body"><strong>تقديم الفنان</strong><span>بيانات بسيطة، أعمال، وشهادات مع معاينة الملفات قبل الإرسال.</span></span>
+              <span class="index-arrow" aria-hidden="true">←</span>
+            </a>
+          </li>
+          <li>
+            <a class="index-row" href="profile/?id=AM-ARTIST-2026-0001">
+              <span class="index-num">02</span>
+              <span class="index-body"><strong>ملف يظهر عند المسح</strong><span>صفحة عامة للفنان وأعماله المنشورة، بلا بيانات التواصل الخاصة.</span></span>
+              <span class="index-arrow" aria-hidden="true">←</span>
+            </a>
+          </li>
+          <li>
+            <a class="index-row" href="admin/">
+              <span class="index-num">03</span>
+              <span class="index-body"><strong>إدارة البطاقات</strong><span>مراجعة الطلبات، اعتماد الملف، وإصدار رابط ورمز QR للبطاقة.</span></span>
+              <span class="index-arrow" aria-hidden="true">←</span>
+            </a>
+          </li>
+        </ol>
       </section>
-      <aside class="prototype-note"><span aria-hidden="true">i</span><p><strong>هذه معاينة فقط.</strong> لا يوجد اتصال حي بجدول Google حتى الآن؛ التعديلات والطلبات محفوظة مؤقتًا في ذاكرة خادم المعاينة.</p></aside>
+      <aside class="prototype-note"><p><strong>هذه معاينة فقط.</strong> لا يوجد اتصال حي بجدول Google حتى الآن؛ التعديلات والطلبات محفوظة مؤقتًا في ذاكرة خادم المعاينة.</p></aside>
     </main>
-    <footer class="site-footer"><span>بصمات فن</span><span>الفنان أولًا · النشر بعد المراجعة</span></footer>
+    <footer class="site-footer site-colophon"><span class="footer-mark"><span class="footer-barcode" data-barcode="BM-2026-0001" aria-hidden="true"></span><span class="footer-card">BM-2026-0001</span></span><span class="footer-brand"><img src="assets/brand/basamat-mark-black.png" alt="بصمات فن" width="88" height="107" /></span><span class="footer-end"><span class="footer-legal"><span class="footer-cr" dir="ltr">C.R.1010867661</span><span class="footer-year">© <span data-footer-year>2026</span></span></span><span class="footer-qr-group"><a class="footer-qr" href="https://artmarks.net/" target="_blank" rel="noopener noreferrer" aria-label="المنصة — artmarks.net"><img src="assets/brand/qr-platform.svg" alt="" width="54" height="54" loading="lazy" /><span>المنصة</span></a><a class="footer-qr" href="https://artmarksgallary.shop/store/" target="_blank" rel="noopener noreferrer" aria-label="الجالري — artmarksgallary.shop"><img src="assets/brand/qr-gallery.svg" alt="" width="54" height="54" loading="lazy" /><span>الجالري</span></a></span></span></footer>
+    <script type="module" src="assets/js/barcode-mount.js"></script>
+    <script type="module" src="assets/js/footer-year.js"></script>
   </body>
 </html>

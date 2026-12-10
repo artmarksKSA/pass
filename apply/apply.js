@@ -47,7 +47,16 @@ const strings = {
     specialtyPh: 'مثال: رسم، نحت، تصوير',
     bio: 'نبذة قصيرة',
     bioPh: 'اكتب نبذة موجزة عن تجربتك الفنية…',
-    portfolio: 'رابط موقع أو حساب فني (اختياري)',
+    socialsTitle: 'حسابات التواصل (اختياري)',
+    instagram: 'إنستغرام',
+    x: 'إكس',
+    facebook: 'فيسبوك',
+    linkedin: 'لينكدإن',
+    youtube: 'يوتيوب',
+    tiktok: 'تيك توك',
+    behance: 'بيهانس',
+    snapchat: 'سناب شات',
+    website: 'موقع الفنان',
     privateTitle: 'بيانات التواصل — للإدارة فقط',
     privateHint: 'لن تظهر في صفحة الفنان عند مسح البطاقة.',
     email: 'البريد الإلكتروني',
@@ -133,7 +142,16 @@ const strings = {
     specialtyPh: 'Example: painting, sculpture, photography',
     bio: 'Short bio',
     bioPh: 'Write a brief note about your artistic experience…',
-    portfolio: 'Website or art account link (optional)',
+    socialsTitle: 'Social accounts (optional)',
+    instagram: 'Instagram',
+    x: 'X',
+    facebook: 'Facebook',
+    linkedin: 'LinkedIn',
+    youtube: 'YouTube',
+    tiktok: 'TikTok',
+    behance: 'Behance',
+    snapchat: 'Snapchat',
+    website: 'Artist website',
     privateTitle: 'Contact details — admin only',
     privateHint: 'They will not appear on the artist page when the card is scanned.',
     email: 'Email address',
@@ -305,7 +323,6 @@ function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
   wrapper.className = 'upload-field';
   wrapper.innerHTML = `
     <label class="upload-box" for="${id}">
-      <span class="upload-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
       <span class="upload-copy"><strong data-i18n="${titleKey}">${escapeHtml(t(titleKey))}</strong><small data-i18n="${hintKey}">${escapeHtml(t(hintKey))}</small></span>
       <span class="upload-action" aria-hidden="true" data-i18n="chooseFile">${escapeHtml(t('chooseFile'))}</span>
       <input class="upload-input" id="${id}" type="file" accept="${accept}" ${kind === 'work' ? 'required' : ''} aria-label="${escapeHtml(t(titleKey))}" data-i18n-aria-label="${titleKey}" />
@@ -568,7 +585,9 @@ form.addEventListener('submit', async (event) => {
       city: localizedProfileValue('city'),
       specialty: localizedProfileValue('specialty'),
       bio: localizedProfileValue('bio'),
-      portfolioUrl: form.elements.namedItem('portfolioUrl').value.trim(),
+      socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']
+        .map((platform) => ({ platform, url: form.elements.namedItem(`social-${platform}`).value.trim() }))
+        .filter((item) => item.url),
       imageField: artistImageFile ? 'profile-image' : null
     },
     contact: {

@@ -111,6 +111,14 @@ function renderList() {
   }
 }
 
+const socialNames = { instagram: 'إنستغرام', x: 'إكس', facebook: 'فيسبوك', linkedin: 'لينكدإن', youtube: 'يوتيوب', tiktok: 'تيك توك', behance: 'بيهانس', snapchat: 'سناب شات', website: 'الموقع' };
+
+function renderSocials(socials) {
+  const list = (Array.isArray(socials) ? socials : []).filter((item) => item?.url);
+  if (!list.length) return renderField('روابط الفنان', '—');
+  return `<div class="detail-value detail-socials"><span>روابط الفنان</span><div class="detail-social-links">${list.map((item) => `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(socialNames[item.platform] || item.platform)}</a>`).join('')}</div></div>`;
+}
+
 function renderField(label, value, direction = '') {
   return `<div class="detail-value"><span>${escapeHtml(label)}</span><strong${direction ? ` dir="${direction}"` : ''}>${escapeHtml(value || '—')}</strong></div>`;
 }
@@ -137,7 +145,7 @@ function renderIssuedCard(artist) {
 
 function renderDetail(app) {
   if (!app) {
-    detailMount.innerHTML = '<div class="detail-empty"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></span><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div>';
+    detailMount.innerHTML = '<div class="detail-empty"><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div>';
     return;
   }
   const artist = app.artistId ? state.artists.find((entry) => entry.id === app.artistId) : null;
@@ -150,7 +158,7 @@ function renderDetail(app) {
   const certificateItems = Array.isArray(app.certificates) ? app.certificates : [];
   detailMount.innerHTML = `<article class="detail-content" data-current-application="${escapeHtml(app.id)}">
     <header class="detail-top"><div><span class="eyebrow">تفاصيل الطلب</span><h2>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</h2><span class="detail-id" dir="ltr">${escapeHtml(app.id)}</span></div>${statusPill(app.status)}</header>
-    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderField('رابط فني', app.profile?.portfolioUrl, 'ltr')}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
+    <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
     <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index)).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
     <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index)).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
     ${artist ? renderIssuedCard(artist) : ''}
@@ -320,6 +328,7 @@ function downloadQr(id) {
   announce('تم تنزيل رمز QR بصيغة SVG.');
 }
 
+document.querySelectorAll('[data-footer-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });
 document.querySelector('#tab-applications').addEventListener('click', () => setTab('applications'));
 document.querySelector('#tab-cards').addEventListener('click', () => setTab('cards'));
 document.querySelectorAll('[data-content-lang]').forEach((button) => {

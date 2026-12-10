@@ -158,6 +158,21 @@ async function readJson(request, maxBytes = 64 * 1024) {
   }
 }
 
+const socialPlatforms = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
+
+function normalizeSocials(profileInput) {
+  const list = Array.isArray(profileInput?.socials)
+    ? profileInput.socials
+    : (profileInput?.portfolioUrl ? [{ platform: 'website', url: profileInput.portfolioUrl }] : []);
+  const socials = [];
+  for (const item of list) {
+    if (!item || !socialPlatforms.has(item.platform) || socials.some((entry) => entry.platform === item.platform)) continue;
+    const url = normalizeUrl(item.url);
+    if (url) socials.push({ platform: item.platform, url });
+  }
+  return socials;
+}
+
 function normalizeUrl(value) {
   if (!value) return '';
   const text = safeText(value, 'الرابط الفني', 240, { required: false });
@@ -211,7 +226,7 @@ function normalizeApplication(payload, uploadedFiles) {
     city: localizedText(profileInput.city, 'المدينة', 70),
     specialty: localizedText(profileInput.specialty, 'التخصص', 100),
     bio: localizedText(profileInput.bio, 'النبذة', 900),
-    portfolioUrl: normalizeUrl(profileInput.portfolioUrl),
+    socials: normalizeSocials(profileInput),
     image: profileImage
   };
   const email = safeText(contactInput.email, 'البريد الإلكتروني', 140).toLowerCase();
@@ -291,7 +306,7 @@ function serveStatic(request, response, pathname) {
     if (!info.isFile()) throw new Error('not a file');
     const contentType = mimeByExtension.get(extname(target).toLowerCase());
     if (!contentType) return json(response, 404, { ok: false, error: 'نوع الملف غير مسموح.' });
-    response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
+    response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': info.size, 'Cache-Control': 'no-store' });
     if (request.method === 'HEAD') response.end();
     else createReadStream(target).pipe(response);
   } catch {

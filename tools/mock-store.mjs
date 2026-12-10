@@ -6,6 +6,18 @@ const seedData = JSON.parse(readFileSync(seedPath, 'utf8'));
 const clone = (value) => structuredClone(value);
 const reviewStatuses = new Set(['in_review', 'needs_info', 'rejected']);
 
+function cleanSocials(value) {
+  const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
+  if (!Array.isArray(value)) return [];
+  const socials = [];
+  for (const item of value) {
+    if (!item || !allowed.has(item.platform)) continue;
+    const url = cleanPortfolioUrl(item.url);
+    if (url) socials.push({ platform: item.platform, url });
+  }
+  return socials;
+}
+
 function cleanPortfolioUrl(value) {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
@@ -40,7 +52,7 @@ export function createMockStore(seed = seedData) {
         city: profile.city,
         specialty: profile.specialty,
         bio: profile.bio,
-        portfolioUrl: cleanPortfolioUrl(profile.portfolioUrl),
+        socials: cleanSocials(profile.socials),
         image: profile.image ? clone(profile.image) : null
       },
       contact: { email: contact.email, phone: contact.phone },
@@ -95,7 +107,7 @@ export function createMockStore(seed = seedData) {
       city: application.profile.city,
       specialty: application.profile.specialty,
       bio: application.profile.bio,
-      portfolioUrl: cleanPortfolioUrl(application.profile.portfolioUrl),
+      socials: cleanSocials(application.profile.socials),
       image: application.profile.image ? clone(application.profile.image) : null
     };
     const selectedWorks = new Set(Array.isArray(publishWorkIds) ? publishWorkIds : []);
@@ -133,7 +145,7 @@ export function createMockStore(seed = seedData) {
       specialty: artist.profile.specialty,
       bio: artist.profile.bio,
       imageUrl: artist.profile.image ? toPublicFileUrl(artist.profile.image) : '',
-      socials: artist.profile.portfolioUrl ? [{ label: { ar: 'موقع الفنان', en: 'Artist website' }, url: artist.profile.portfolioUrl }] : [],
+      socials: Array.isArray(artist.profile.socials) ? artist.profile.socials : [],
       works: artist.works.filter((work) => work.public).map((work) => ({
         id: work.id,
         title: work.title,

@@ -184,11 +184,24 @@ function applyStaticTranslations() {
 }
 
 function updateLanguageButtons() {
+  const year = String(new Date().getFullYear());
   const footerYear = document.querySelector('[data-footer-year]');
-if (footerYear) footerYear.textContent = String(new Date().getFullYear());
-document.querySelectorAll('[data-cover-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });
+  if (footerYear) footerYear.textContent = year;
+  /* The year is set digit by digit so the four digits can be spread across
+     the width of the language switch; the hidden text keeps it readable. */
+  document.querySelectorAll('[data-cover-year]').forEach((node) => {
+    const text = node.querySelector('[data-year-text]');
+    if (text) text.textContent = year;
+    const digits = node.querySelector('.profile-year-digits');
+    if (!digits) return;
+    digits.replaceChildren(...Array.from(year, (digit) => {
+      const cell = document.createElement('span');
+      cell.textContent = digit;
+      return cell;
+    }));
+  });
 
-languageButtons.forEach((button) => {
+  languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.profileLang === currentLang));
   });
 }
@@ -297,9 +310,6 @@ function renderProfile(artist) {
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
   mount.innerHTML = `
     <div class="profile-layout">
-      <div class="profile-slate">
-        <span data-cover-year>2026</span>
-      </div>
       <section class="artist-hero" aria-labelledby="artist-name">
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>

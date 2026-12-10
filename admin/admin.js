@@ -1,5 +1,5 @@
 import { pickText } from '../assets/js/i18n.js';
-import { readSheet, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js';
+import { readSheet, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209s';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -277,7 +277,7 @@ function renderDetail(app) {
 function renderCards() {
   cardsMount.innerHTML = state.artists.map((artist) => {
     const url = publicUrl(artist.cardNumber || artist.id);
-    return `<article class="artist-card"><div><span class="eyebrow">${artist.active ? 'بطاقة فعّالة' : 'بطاقة موقوفة'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${artist.active ? '' : ' is-inactive'}">${artist.active ? 'الرابط يعمل' : 'الملف مخفي مؤقتًا'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button><button class="button ${artist.active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-next-active="${artist.active ? 'false' : 'true'}">${artist.active ? 'إيقاف البطاقة' : 'إعادة التفعيل'}</button></div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
+    return `<article class="artist-card"><div><span class="eyebrow">${artist.active ? 'بطاقة فعّالة' : 'بطاقة موقوفة'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${artist.active ? '' : ' is-inactive'}">${artist.active ? 'الرابط يعمل' : 'الملف مخفي مؤقتًا'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button>${artist.source === 'sheet' ? '' : `<button class="button ${artist.active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-next-active="${artist.active ? 'false' : 'true'}">${artist.active ? 'إيقاف البطاقة' : 'إعادة التفعيل'}</button>`}</div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
   }).join('') || '<p class="empty-review">لا توجد بطاقات صادرة بعد.</p>';
   cardsMount.querySelectorAll('[data-qr-for]').forEach((mount) => {
     const artist = state.artists.find((entry) => entry.id === mount.dataset.qrFor);
@@ -334,9 +334,21 @@ async function localRegistry() {
 /* The demo registry ships one sample artist; a live dashboard must not show it. */
 const DEMO_ARTIST_IDS = new Set(['AM-ARTIST-2026-0001']);
 
-async function liveArtists() {
+async function liveArtists(applications = []) {
   const { artists } = await localRegistry();
-  return artists.filter((artist) => !DEMO_ARTIST_IDS.has(artist.id));
+  const localArtists = artists.filter((artist) => !DEMO_ARTIST_IDS.has(artist.id));
+  const knownIds = new Set(localArtists.flatMap((artist) => [artist.id, artist.cardNumber].filter(Boolean)));
+  const sheetArtists = applications
+    .filter((app) => app.source === 'sheet' && app.status === 'approved' && app.cardNumber)
+    .filter((app) => !knownIds.has(app.id) && !knownIds.has(app.cardNumber))
+    .map((app) => ({
+      id: app.id,
+      cardNumber: app.cardNumber,
+      active: true,
+      source: 'sheet',
+      profile: app.profile
+    }));
+  return [...localArtists, ...sheetArtists];
 }
 
 function sheetBanner(payload) {
@@ -369,7 +381,7 @@ async function loadDashboard({ keepSelection = true, preloaded = null } = {}) {
       throw new Error(error);
     }
     state.applications = mapSheetData(payload);
-    state.artists = await liveArtists();
+    state.artists = await liveArtists(state.applications);
     if (!keepSelection) state.selectedId = null;
     if (state.selectedId && !state.applications.some((app) => app.id === state.selectedId)) state.selectedId = null;
     updateSummary();
@@ -474,7 +486,7 @@ async function reviewApplication(action) {
       if (result.artist?.id) state.selectedId = id;
     }
     await loadDashboard();
-    announce(action === 'approve' ? 'تم اعتماد الطلب وتحديث الشيت.' : 'تم حفظ قرار المراجعة في الشيت.');
+    announce(action === 'approve' ? 'تم الاعتماد؛ رقم البطاقة والرابط وQR جاهزة في تفاصيل الطلب وقائمة البطاقات.' : 'تم حفظ قرار المراجعة في الشيت.');
   } catch (error) {
     announce(error instanceof Error ? error.message : 'تعذر حفظ القرار.', true);
     buttons.forEach((button) => { button.disabled = false; });

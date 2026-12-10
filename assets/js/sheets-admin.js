@@ -14,7 +14,16 @@ const STATUS_TO_KEY = {
   'معتمد': 'approved',
   'معتذر عنه': 'rejected'
 };
-const KEY_TO_STATUS = Object.fromEntries(Object.entries(STATUS_TO_KEY).map(([label, key]) => [key, label]));
+const KEY_TO_STATUS = {
+  ...Object.fromEntries(Object.entries(STATUS_TO_KEY).map(([label, key]) => [key, label])),
+  /* The review button emits `approve`, while the stored status is `approved`. */
+  approve: 'معتمد'
+};
+
+export function toSheetStatus(status) {
+  const value = String(status ?? '').trim();
+  return KEY_TO_STATUS[value] || value;
+}
 
 let callbackSequence = 0;
 
@@ -77,7 +86,7 @@ export function writeSheet({ key, requestId, status, note, cardNumber }) {
     action: 'update',
     key,
     requestId,
-    status: KEY_TO_STATUS[status] || status,
+    status: toSheetStatus(status),
     note,
     cardNumber
   });

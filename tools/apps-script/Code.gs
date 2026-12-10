@@ -58,6 +58,7 @@ function doGet(e) {
   const params = (e && e.parameter) || {};
   if (params.action === 'list') return listRequests_(params);
   if (params.action === 'update') return updateRequest_(params);
+  if (params.action === 'profiles') return publicProfiles_(params);
   return json_({ ok: true, service: 'basamat-artist-registry' });
 }
 
@@ -104,13 +105,118 @@ function updateRequest_(params) {
     const status = String(params.status || '').trim();
     if (status) sheet.getRange(row, 3).setValue(status);
     sheet.getRange(row, 18).setValue(String(params.note || ''));
-    const cardNumber = String(params.cardNumber || '').trim();
-    if (cardNumber) sheet.getRange(row, 19).setValue(cardNumber);
+    let cardNumber = String(params.cardNumber || '').trim();
+    if (status === 'معتمد') {
+      /* approving issues the card: number + public files + public profile */
+      if (!cardNumber) cardNumber = nextCardNumber_(sheet);
+      sheet.getRange(row, 19).setValue(cardNumber);
+      publishRequestFiles_(requestId, sheet, row);
+    } else if (cardNumber) {
+      sheet.getRange(row, 19).setValue(cardNumber);
+    }
     SpreadsheetApp.flush();
-    return reply_(params, { ok: true, applicationId: requestId, row });
+    return reply_(params, { ok: true, applicationId: requestId, row, cardNumber });
   } catch (error) {
     return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
   }
+}
+
+/* ---------- public profiles (no key: approved artists only) ---------- */
+
+function publicProfiles_(params) {
+  try {
+    const requests = readSheet_(TABS.requests, HEADERS.requests)
+      .filter((row) => row['الحالة'] === 'معتمد');
+    const works = readSheet_(TABS.works, HEADERS.works);
+    const worksByRequest = works.reduce((map, row) => {
+      const id = row['رقم الطلب'];
+      if (!id) return map;
+      (map[id] = map[id] || []).push(row);
+      return map;
+    }, {});
+    const artists = requests.map((row) => {
+      const id = row['رقم الطلب'];
+      return {
+        id,
+        cardNumber: row['رقم البطاقة'] || '',
+        displayName: bilingual_(row['الاسم (عربي)'], row['الاسم (إنجليزي)']),
+        city: bilingual_(row['المدينة (عربي)'], row['المدينة (إنجليزي)']),
+        specialty: bilingual_(row['التخصص (عربي)'], row['التخصص (إنجليزي)']),
+        bio: bilingual_(row['النبذة (عربي)'], row['النبذة (إنجليزي)']),
+        imageUrl: driveThumb_(row['صورة الفنان'], 1200),
+        socials: parseSocials_(row['روابط التواصل']),
+        works: (worksByRequest[id] || []).map((work) => ({
+          title: bilingual_(work['العنوان (عربي)'], work['العنوان (إنجليزي)']),
+          year: String(work['السنة'] || ''),
+          medium: bilingual_(work['الوسيط (عربي)'], work['الوسيط (إنجليزي)']),
+          description: bilingual_(work['الوصف (عربي)'], work['الوصف (إنجليزي)']),
+          imageUrl: driveThumb_(work['رابط الصورة'], 1400)
+        })),
+        certificates: []
+      };
+    });
+    return reply_(params, { ok: true, artists });
+  } catch (error) {
+    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
+  }
+}
+
+function bilingual_(arabic, english) {
+  return { ar: String(arabic || '').trim(), en: String(english || '').trim() };
+}
+
+function parseSocials_(value) {
+  return String(value || '').split(/\r?\n/).map((line) => {
+    const separator = line.indexOf(':');
+    if (separator < 0) return { platform: line.trim(), url: '' };
+    return {
+      platform: line.slice(0, separator).trim().toLowerCase(),
+      url: line.slice(separator + 1).trim()
+    };
+  }).filter((item) => item.url);
+}
+
+function driveId_(url) {
+  const match = String(url || '').match(/\/file\/d\/([A-Za-z0-9_-]+)/)
+    || String(url || '').match(/[?&]id=([A-Za-z0-9_-]+)/);
+  return match ? match[1] : '';
+}
+
+function driveThumb_(url, size) {
+  const id = driveId_(url);
+  return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + size : '';
+}
+
+/* Approval publishes the portrait and work images (anyone with the link);
+   certificates and contact details stay private. */
+function publishRequestFiles_(requestId, sheet, row) {
+  const values = sheet.getRange(row, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
+  shareDriveFile_(values[14]);
+  readSheet_(TABS.works, HEADERS.works)
+    .filter((work) => work['رقم الطلب'] === requestId)
+    .forEach((work) => shareDriveFile_(work['رابط الصورة']));
+}
+
+function shareDriveFile_(url) {
+  const id = driveId_(url);
+  if (!id) return;
+  try {
+    DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (error) {
+    /* the file may have been removed; the link simply stays private */
+  }
+}
+
+function nextCardNumber_(sheet) {
+  const lastRow = sheet.getLastRow();
+  let highest = 0;
+  if (lastRow > 1) {
+    sheet.getRange(2, 19, lastRow - 1, 1).getDisplayValues().forEach(([value]) => {
+      const digits = String(value || '').match(/(\d+)\s*$/);
+      if (digits) highest = Math.max(highest, parseInt(digits[1], 10));
+    });
+  }
+  return 'BM-2026-' + String(highest + 1).padStart(4, '0');
 }
 
 function readSheet_(name, headers) {

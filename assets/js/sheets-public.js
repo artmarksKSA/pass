@@ -1,0 +1,67 @@
+/*
+ * Published artist profiles, read from the registry sheet.
+ *
+ * This is the public side of the bridge: no admin key, and the script only
+ * answers with requests that were approved, without contact details or
+ * certificates. The profile page falls back to the local registry when the
+ * sheet is unreachable.
+ */
+
+const CALLBACK_PREFIX = '__basamatPublic';
+let callbackSequence = 0;
+
+function scriptUrl() {
+  const url = window.SHEETS_WEB_APP_URL;
+  if (!url) throw new Error('sheets-not-configured');
+  return new URL(url);
+}
+
+function publicRequest(params, { timeout = 15000 } = {}) {
+  const callbackName = `${CALLBACK_PREFIX}${Date.now().toString(36)}${callbackSequence++}`;
+  const url = scriptUrl();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  });
+  url.searchParams.set('callback', callbackName);
+
+  return new Promise((resolve, reject) => {
+    const previous = window[callbackName];
+    const script = document.createElement('script');
+    let timer = 0;
+    const onWindowError = () => {
+      cleanup();
+      reject(new Error('sheets-script-invalid'));
+    };
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('error', onWindowError);
+      script.remove();
+      if (previous === undefined) delete window[callbackName];
+      else window[callbackName] = previous;
+    };
+    window[callbackName] = (payload) => {
+      cleanup();
+      resolve(payload);
+    };
+    timer = window.setTimeout(() => {
+      cleanup();
+      reject(new Error('sheets-timeout'));
+    }, timeout);
+    window.addEventListener('error', onWindowError);
+    script.addEventListener('error', () => {
+      cleanup();
+      reject(new Error('sheets-network'));
+    });
+    script.src = url.toString();
+    document.head.append(script);
+  });
+}
+
+export async function loadPublishedArtist(id) {
+  const wanted = String(id || '').trim().toLowerCase();
+  if (!wanted) return null;
+  const payload = await publicRequest({ action: 'profiles' });
+  if (!payload?.ok || !Array.isArray(payload.artists)) return null;
+  return payload.artists.find((artist) => [artist.id, artist.cardNumber]
+    .some((value) => String(value || '').trim().toLowerCase() === wanted)) || null;
+}

@@ -11,8 +11,8 @@
     <link rel="stylesheet" href="../apply/apply.css?v=20261209q" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
-    <script src="../assets/js/sheets-config.js?v=20261209s"></script>
-    <script type="module" src="../apply/apply.js?v=20261209q"></script>
+    <script src="../assets/js/sheets-config.js?v=20261209ab"></script>
+    <script type="module" src="../apply/apply.js?v=20261209aa"></script>
     <script type="module" src="../assets/js/footer-year.js"></script>
   <script src="../assets/js/static-api.js"></script>
   </head>
@@ -54,6 +54,7 @@
             <label class="field"><span><span data-i18n="city">المدينة</span> <b aria-hidden="true">*</b></span><input name="city" data-lang-field="city" data-required-lang aria-required="true" maxlength="70" placeholder="مثال: الرياض" data-i18n-placeholder="cityPh" /></label>
             <label class="field field-wide"><span><span data-i18n="specialty">التخصص الفني</span> <b aria-hidden="true">*</b></span><input name="specialty" data-lang-field="specialty" data-required-lang aria-required="true" maxlength="100" placeholder="مثال: رسم، نحت، تصوير" data-i18n-placeholder="specialtyPh" /></label>
             <label class="field field-wide"><span><span data-i18n="bio">نبذة قصيرة</span> <b aria-hidden="true">*</b></span><textarea name="bio" data-lang-field="bio" data-required-lang aria-required="true" maxlength="900" rows="4" placeholder="اكتب نبذة موجزة عن تجربتك الفنية…" data-i18n-placeholder="bioPh"></textarea><small><span id="bio-count">0</span> / 900</small></label>
+            <label class="field"><span><span data-i18n="exhibitionCount">عدد المعارض التي شاركت فيها</span> <b aria-hidden="true">*</b></span><input name="exhibitionCount" type="number" min="0" max="9999" step="1" value="0" required /><small data-i18n="exhibitionCountHint">أدخل 0 إذا لم تشارك في معارض. سيظهر العدد في ملخص ملفك العام.</small></label>
             <div class="field field-wide socials-field">
               <span data-i18n="socialsTitle">حسابات التواصل (اختياري)</span>
               <div class="social-grid">
@@ -78,13 +79,13 @@
         </section>
 
         <section class="form-section" aria-labelledby="works-title">
-          <div class="section-heading"><span class="section-index" data-i18n="num2">٢</span><div><h2 id="works-title" data-i18n="worksTitle">الأعمال الفنية</h2><p data-i18n="worksHint">حقل رفع واحد لكل عمل. الصيغ المقبولة: JPG أو PNG أو WebP، وأضف عملًا آخر عند الحاجة.</p></div></div>
+          <div class="section-heading"><span class="section-index" data-i18n="num2">٢</span><div><h2 id="works-title" data-i18n="worksTitle">الأعمال الفنية</h2><p data-i18n="worksHint">حقل رفع لكل عمل، حتى 500 عمل. الصيغ المقبولة: JPG أو PNG أو WebP؛ قد يستغرق رفع المجموعات الكبيرة وقتًا أطول.</p></div></div>
           <div id="works-list" class="repeat-list"></div>
           <button id="add-work" class="repeat-add" type="button" data-i18n="addWork">+ أضف عملًا آخر</button>
         </section>
 
         <section class="form-section" aria-labelledby="certificates-title">
-          <div class="section-heading"><span class="section-index" data-i18n="num3">٣</span><div><h2 id="certificates-title" data-i18n="certificatesTitle">الشهادات والمستندات</h2><p data-i18n="certificatesHint">اختياري — أضف ما يدعم ملفك الفني، وستراجعه الإدارة قبل النشر.</p></div></div>
+          <div class="section-heading"><span class="section-index" data-i18n="num3">٣</span><div><h2 id="certificates-title" data-i18n="certificatesTitle">الشهادات والمستندات</h2><p data-i18n="certificatesHint">اختياري — أضف ما يدعم ملفك الفني. الحد الأقصى 500 شهادة أو مستند، وستراجعه الإدارة قبل النشر.</p></div></div>
           <div id="certificates-list" class="repeat-list"></div>
           <button id="add-certificate" class="repeat-add" type="button" data-i18n="addCertificate">+ أضف شهادة أخرى</button>
           <p class="section-hint" data-i18n="certificatesHint2">يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.</p>

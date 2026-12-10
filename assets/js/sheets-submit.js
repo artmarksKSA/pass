@@ -1,18 +1,26 @@
 /*
- * Sends a finished application to the Google Sheet through its Apps Script
- * web app. The sheet is the team's record; the site itself stays static.
- *
- * The request is JSON with the files as base64: the sheet script decodes them
- * into a Drive folder and stores the links. Images are resized before upload
- * so a full submission stays well inside the Apps Script request limit.
+ * Sends applications to Google Sheets through Apps Script. Large submissions
+ * use small sequential batches so portfolios with hundreds of files stay under
+ * the web app's request-size limit.
  */
+
+import { loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209aa';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
+const MAX_ITEMS_PER_TYPE = 500;
+const BATCH_SIZE = 4;
+const LEGACY_MAX_ITEMS_PER_TYPE = 4;
+const EXTENSION_BY_MIME = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['application/pdf', '.pdf']
+]);
 
 function createRequestId() {
   const year = new Date().getFullYear();
-  const bytes = crypto.getRandomValues(new Uint8Array(3));
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
   const suffix = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
   return `REQ-${year}-${suffix}`;
 }
@@ -50,9 +58,12 @@ async function compressImage(file) {
 async function filePart(file, name) {
   if (!file) return null;
   const prepared = await compressImage(file);
+  const mime = prepared.type || file.type || 'application/octet-stream';
+  const originalExtension = String(file.name || '').match(/\.[A-Za-z0-9]{1,5}$/)?.[0] || '';
+  const baseName = String(name || file.name || 'attachment').replace(/\.[A-Za-z0-9]{1,5}$/, '') || 'attachment';
   return {
-    name: name || file.name,
-    type: prepared.type || file.type,
+    name: `${baseName}${EXTENSION_BY_MIME.get(mime) || originalExtension}`,
+    type: mime,
     base64: await readAsBase64(prepared)
   };
 }
@@ -74,33 +85,134 @@ export async function buildSheetsPayload({ requestId, payload, profileImage, wor
   };
 }
 
+async function uploadItemBatches(url, requestId, kind, records, files, batchSize, onBatchUploaded) {
+  for (let offset = 0; offset < records.length; offset += batchSize) {
+    const items = await Promise.all(records.slice(offset, offset + batchSize).map(async (record, indexInBatch) => {
+      const index = offset + indexInBatch;
+      const { fileField, ...details } = record;
+      const packedFile = await filePart(files[index], `${kind}-${index + 1}`);
+      return kind === 'works'
+        ? { ...details, index, image: packedFile }
+        : { ...details, index, file: packedFile };
+    }));
+    await submitToSheets(url, { action: 'append', requestId, kind, items });
+    onBatchUploaded?.(items.length, kind);
+  }
+}
+
+export async function submitApplicationInChunks(url, {
+  requestId,
+  payload,
+  profileImage,
+  workFiles,
+  certificateFiles,
+  onProgress
+}) {
+  const works = Array.isArray(payload?.works) ? payload.works : [];
+  const certificates = Array.isArray(payload?.certificates) ? payload.certificates : [];
+  if (works.length < 1 || works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE) {
+    throw new Error('application-item-limit');
+  }
+  if (!Array.isArray(workFiles) || workFiles.length !== works.length
+    || !Array.isArray(certificateFiles) || certificateFiles.length !== certificates.length) {
+    throw new Error('application-files-missing');
+  }
+
+  let capabilities;
+  try {
+    capabilities = await loadSubmissionCapabilities();
+  } catch {
+    if (works.length <= LEGACY_MAX_ITEMS_PER_TYPE && certificates.length <= LEGACY_MAX_ITEMS_PER_TYPE) {
+      const legacyPayload = await buildSheetsPayload({ requestId, payload, profileImage, workFiles, certificateFiles });
+      return submitToSheets(url, legacyPayload);
+    }
+    throw new Error('sheets-upload-protocol-outdated');
+  }
+  if (Math.max(works.length, certificates.length) > Math.min(MAX_ITEMS_PER_TYPE, capabilities.maxItemsPerType)) {
+    throw new Error('application-item-limit');
+  }
+
+  const existingStatus = await loadSubmissionStatus(requestId).catch(() => null);
+  if (existingStatus?.status === 'complete') {
+    if (Number(existingStatus.expectedWorks) !== works.length
+      || Number(existingStatus.expectedCertificates) !== certificates.length
+      || Number(existingStatus.savedWorks) !== works.length
+      || Number(existingStatus.savedCertificates) !== certificates.length) {
+      throw new Error('sheets-upload-incomplete');
+    }
+    return { ok: true, applicationId: existingStatus.applicationId || requestId, verified: true, duplicate: true };
+  }
+
+  const batchSize = Math.min(BATCH_SIZE, capabilities.maxItemsPerChunk);
+  const startResult = await submitToSheets(url, {
+    action: 'start',
+    requestId,
+    submittedAt: new Date().toISOString(),
+    profile: payload.profile,
+    contact: payload.contact,
+    worksCount: works.length,
+    certificatesCount: certificates.length,
+    profileImage: await filePart(profileImage, 'portrait')
+  });
+  if (!startResult?.ok) throw new Error(startResult?.error || 'sheets-error');
+
+  const totalItems = works.length + certificates.length + (profileImage ? 1 : 0);
+  let uploadedItems = profileImage ? 1 : 0;
+  const onBatchUploaded = (count, kind) => {
+    uploadedItems += count;
+    onProgress?.({ completed: uploadedItems, total: totalItems, kind });
+  };
+  await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded);
+  await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded);
+
+  const result = await submitToSheets(url, { action: 'complete', requestId });
+  if (!result?.ok) throw new Error(result?.error || 'sheets-error');
+  let status;
+  try {
+    status = await loadSubmissionStatus(requestId);
+  } catch {
+    throw new Error('sheets-upload-unverified');
+  }
+  if (status.status !== 'complete'
+    || Number(status.expectedWorks) !== works.length
+    || Number(status.expectedCertificates) !== certificates.length
+    || Number(status.savedWorks) !== works.length
+    || Number(status.savedCertificates) !== certificates.length) {
+    throw new Error('sheets-upload-incomplete');
+  }
+  return { ok: true, applicationId: status.applicationId || result.applicationId || requestId, verified: true };
+}
+
 export async function submitToSheets(url, payload) {
   const body = JSON.stringify(payload);
-  let response;
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body
     });
+    const text = await response.text();
+    let result = null;
+    try {
+      result = JSON.parse(text);
+    } catch {
+      /* Some Apps Script deployments return a redirect page instead of JSON. */
+    }
+    if (!response.ok || !result || !result.ok) {
+      throw new Error((result && result.error) || 'sheets-error');
+    }
+    return result;
   } catch (error) {
-    /* Some hosts answer the preflight but hide the reply; the request ID is
-       generated on the page, so the submission is still complete. */
+    /* Apps Script may save the POST but hide its response behind CORS. */
     if (!(error instanceof TypeError)) throw error;
-    await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body });
-    return { ok: true, applicationId: payload.requestId };
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body
+    });
+    return { ok: true, applicationId: payload.requestId, responseOpaque: true };
   }
-  const text = await response.text();
-  let result = null;
-  try {
-    result = JSON.parse(text);
-  } catch {
-    /* The script answers JSON; anything else means the deployment is wrong. */
-  }
-  if (!response.ok || !result || !result.ok) {
-    throw new Error((result && result.error) || 'sheets-error');
-  }
-  return result;
 }
 
 export { createRequestId };

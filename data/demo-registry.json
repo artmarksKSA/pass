@@ -121,6 +121,7 @@
           "ar": "ملف تجريبي يوضح ما قد يظهر بعد مسح البطاقة. كل البيانات والأعمال والشهادات في هذه المعاينة غير حقيقية. يكتب الفنان هنا نبذة أطول عن مسيرته ومواده وأفكاره، وعن المدارس التي أثرت فيه، والمعارض التي شارك فيها، والطريقة التي يختار بها موضوعاته. تُقصّ النبذة تلقائيًا إلى أربعة أسطر مع زر «اقرأ المزيد» حتى يبقى الغلاف خفيفًا وسهل التصفح، ويستطيع الزائر فتح النص كاملًا متى شاء.",
           "en": "A demo profile showing what may appear after scanning the card. All data, works, and certificates in this preview are fictional. The artist writes a longer note here about their practice, their materials, the ideas that shape it, the schools that influenced them, and the exhibitions they took part in. The note is clipped to four lines with a read-more link so the cover stays light and easy to scan, and the visitor can open the full text whenever they like."
         },
+        "exhibitionCount": 4,
         "image": {
           "id": "",
           "name": "artist-portrait.svg",

@@ -124,6 +124,11 @@ function driveThumb(file, size = 480) {
   return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.driveId)}&sz=w${size}`;
 }
 
+function safeCount(value) {
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
+}
+
 /* Sheet rows become the same shape the dashboard already renders. */
 export function mapSheetData(data) {
   const requests = Array.isArray(data?.requests) ? data.requests : [];
@@ -179,6 +184,7 @@ export function mapSheetData(data) {
         city: bilingual(row['المدينة (عربي)'], row['المدينة (إنجليزي)']),
         specialty: bilingual(row['التخصص (عربي)'], row['التخصص (إنجليزي)']),
         bio: bilingual(row['النبذة (عربي)'], row['النبذة (إنجليزي)']),
+        exhibitionCount: safeCount(row['عدد المعارض']),
         socials,
         image: profileImage
       },

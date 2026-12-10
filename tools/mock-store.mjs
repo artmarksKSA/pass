@@ -6,6 +6,11 @@ const seedData = JSON.parse(readFileSync(seedPath, 'utf8'));
 const clone = (value) => structuredClone(value);
 const reviewStatuses = new Set(['in_review', 'needs_info', 'rejected']);
 
+function safeCount(value) {
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
+}
+
 function cleanSocials(value) {
   const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
   if (!Array.isArray(value)) return [];
@@ -52,6 +57,7 @@ export function createMockStore(seed = seedData) {
         city: profile.city,
         specialty: profile.specialty,
         bio: profile.bio,
+        exhibitionCount: safeCount(profile.exhibitionCount),
         socials: cleanSocials(profile.socials),
         image: profile.image ? clone(profile.image) : null
       },
@@ -107,6 +113,7 @@ export function createMockStore(seed = seedData) {
       city: application.profile.city,
       specialty: application.profile.specialty,
       bio: application.profile.bio,
+      exhibitionCount: safeCount(application.profile.exhibitionCount),
       socials: cleanSocials(application.profile.socials),
       image: application.profile.image ? clone(application.profile.image) : null
     };
@@ -137,6 +144,9 @@ export function createMockStore(seed = seedData) {
       if (typeof file.url === 'string' && file.url.startsWith('/assets/demo/')) return file.url;
       return file.id ? `/api/public/media/${encodeURIComponent(file.id)}` : '';
     };
+    const publicWorks = (Array.isArray(artist.works) ? artist.works : []).filter((work) => work.public);
+    const publicCertificates = (Array.isArray(artist.certificates) ? artist.certificates : []).filter((certificate) => certificate.public);
+    const exhibitions = safeCount(artist.profile.exhibitionCount);
     return {
       id: artist.id,
       cardNumber: artist.cardNumber,
@@ -146,7 +156,13 @@ export function createMockStore(seed = seedData) {
       bio: artist.profile.bio,
       imageUrl: artist.profile.image ? toPublicFileUrl(artist.profile.image) : '',
       socials: Array.isArray(artist.profile.socials) ? artist.profile.socials : [],
-      works: artist.works.filter((work) => work.public).map((work) => ({
+      stats: {
+        works: publicWorks.length,
+        achievements: publicCertificates.length,
+        certificates: publicCertificates.length,
+        exhibitions
+      },
+      works: publicWorks.map((work) => ({
         id: work.id,
         title: work.title,
         year: work.year,
@@ -154,7 +170,7 @@ export function createMockStore(seed = seedData) {
         description: work.description,
         imageUrl: toPublicFileUrl(work.file)
       })),
-      certificates: artist.certificates.filter((certificate) => certificate.public).map((certificate) => ({
+      certificates: publicCertificates.map((certificate) => ({
         id: certificate.id,
         title: certificate.title,
         issuer: certificate.issuer,

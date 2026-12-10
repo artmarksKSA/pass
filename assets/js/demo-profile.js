@@ -41,6 +41,12 @@ export const demoProfile = {
       "url": "https://tiktok.com/@demoartist"
     }
   ],
+  "stats": {
+    "works": 7,
+    "achievements": 7,
+    "certificates": 7,
+    "exhibitions": 4
+  },
   "works": [
     {
       "id": "DEMO-WORK-01",

@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0E4A45" />
     <meta name="description" content="لوحة معاينة لمراجعة طلبات الفنانين وإدارة روابط البطاقات." />
+    <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="../styles.css?v=20261209j" />
-    <link rel="stylesheet" href="../admin/admin.css?v=20261209j" />
+    <link rel="stylesheet" href="../styles.css?v=20261209n" />
+    <link rel="stylesheet" href="../admin/admin.css?v=20261209n" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>إدارة الفنانين والبطاقات | بصمات فن</title>
     <script src="../assets/js/qrcode-generator.js"></script>
+    <script src="../assets/js/sheets-config.js?v=20261209n"></script>
     <script type="module" src="../admin/admin.js"></script>
   <script src="../assets/js/static-api.js"></script>
   </head>
@@ -19,11 +21,26 @@
     <header class="site-header admin-header">
       <a class="skip-link" href="#dashboard-main">انتقل إلى لوحة الإدارة</a>
       <a class="brand" href="../" aria-label="بصمات فن — الرئيسية"><img src="../assets/brand/basamat-mark.png" alt="" /></a>
-      <div class="header-actions"><div class="language-switch" role="group" aria-label="لغة المحتوى"><button type="button" data-content-lang="ar" aria-pressed="true">العربية</button><span class="language-switch-sep" aria-hidden="true">|</span><button type="button" data-content-lang="en" aria-pressed="false">English</button></div><span class="mode-badge">بيانات تجريبية</span><a class="header-link" href="../apply/">فتح نموذج الفنان</a></div>
+      <div class="header-actions"><div class="language-switch" role="group" aria-label="لغة المحتوى"><button type="button" data-content-lang="ar" aria-pressed="true">العربية</button><span class="language-switch-sep" aria-hidden="true">|</span><button type="button" data-content-lang="en" aria-pressed="false">English</button></div><span id="mode-badge" class="mode-badge">غير متصل</span><button id="sign-out" class="header-link" type="button" hidden>خروج</button><a class="header-link" href="../apply/">فتح نموذج الفنان</a></div>
     </header>
-    <main id="dashboard-main" class="admin-main" tabindex="-1">
+    <section class="admin-gate" id="admin-gate" aria-labelledby="gate-title">
+      <div class="gate-card">
+        <span class="gate-mark" aria-hidden="true"><img src="../assets/brand/basamat-mark.png" alt="" /></span>
+        <span class="eyebrow">مساحة خاصة</span>
+        <h1 id="gate-title">دخول لوحة الإدارة</h1>
+        <p class="gate-lede">تُقرأ الطلبات من شيت «بصمات فن» مباشرةً. البيانات خاصة بالإدارة ولا تظهر للفنانين أو الزوار.</p>
+        <form id="gate-form" class="gate-form" autocomplete="off">
+          <label class="field"><span>مفتاح الإدارة</span><input id="admin-key" name="admin-key" type="password" autocomplete="current-password" required dir="ltr" placeholder="••••••••••••" /></label>
+          <label class="gate-remember"><input id="admin-remember" type="checkbox" /><span>ابقَ مسجّلًا على هذا الجهاز</span></label>
+          <button class="button button-primary" type="submit">فتح اللوحة</button>
+          <p id="gate-error" class="gate-error" role="alert"></p>
+        </form>
+        <p class="gate-hint">المفتاح مضبوط في إعدادات مشروع Apps Script ← Script Properties باسم <code dir="ltr">ADMIN_KEY</code>.</p>
+      </div>
+    </section>
+    <main id="dashboard-main" class="admin-main" tabindex="-1" hidden>
       <section class="dashboard-intro" data-enter><div><span class="eyebrow">مساحة الإدارة</span><h1>طلبات الفنانين<br /><em>والبطاقات الصادرة</em></h1><p>راجع الطلب، اختر ما يظهر للجمهور، ثم أنشئ ملف الفنان ورمز QR لبطاقته.</p></div><button id="refresh-button" class="button button-secondary" type="button">تحديث البيانات <span aria-hidden="true">↻</span></button></section>
-      <aside class="mock-banner"><p><strong>وضع المعاينة.</strong> لا يوجد اتصال حي بالشيت بعد؛ البيانات والطلبات مؤقتة وتُعاد عند تشغيل الخادم.</p></aside>
+      <aside class="sheet-banner"><p><strong id="sheet-banner-title">متصل بالشيت.</strong> <span id="sheet-banner-copy">تُحدَّث الطلبات عند كل تحديث للوحة.</span></p></aside>
       <section class="stats-grid" aria-label="ملخص الطلبات والبطاقات"><article class="stat-card"><span>طلبات جديدة</span><strong id="count-pending">—</strong></article><article class="stat-card"><span>قيد المراجعة</span><strong id="count-review">—</strong></article><article class="stat-card"><span>فنانون معتمدون</span><strong id="count-artists">—</strong></article><article class="stat-card"><span>بطاقات فعّالة</span><strong id="count-active">—</strong></article></section>
       <div class="dashboard-tabs" role="tablist" aria-label="أقسام الإدارة"><button id="tab-applications" class="dashboard-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="applications-view">طلبات التقديم <span id="tab-application-count">0</span></button><button id="tab-cards" class="dashboard-tab" type="button" role="tab" aria-selected="false" aria-controls="cards-view">الفنانون والبطاقات <span id="tab-card-count">0</span></button></div>
       <section id="applications-view" class="dashboard-view" role="tabpanel" aria-labelledby="tab-applications">

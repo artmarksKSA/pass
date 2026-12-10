@@ -178,8 +178,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 
 /* Footer with barcode */
 .site-footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: clamp(14px, 3vw, 34px); width: min(1280px, calc(100% - 64px)); margin: 0 auto; padding-block: 22px 34px; border-top: 1px solid var(--line); }
-.footer-mark { display: grid; gap: 5px; width: 132px; justify-items: stretch; }
-.footer-barcode { display: block; width: 132px; height: 44px; color: var(--ink); }
+.footer-mark { display: grid; gap: 5px; width: min(132px, 34vw); justify-items: stretch; }
+.footer-barcode { display: block; width: 100%; height: 44px; color: var(--ink); }
+.footer-barcode .barcode-svg { display: block; width: 100%; height: 100%; }
 .footer-card { color: var(--ink-soft); font-size: 8.5px; font-weight: 700; letter-spacing: .14em; text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
 .barcode-svg { width: 100%; height: 100%; }
 .footer-brand { font-size: 17px; font-weight: 800; }
@@ -190,7 +191,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .site-colophon .footer-mark { justify-self: start; }
 .site-colophon .footer-brand { display: inline-flex; align-items: center; justify-self: center; }
 .site-colophon .footer-brand img { display: block; width: 88px; height: auto; object-fit: contain; }
-.site-colophon .footer-end { display: flex; align-items: center; justify-content: flex-end; gap: clamp(14px, 2.4vw, 30px); }
+.site-colophon .footer-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: clamp(14px, 2.4vw, 30px); }
 .site-colophon .footer-legal { display: grid; gap: 5px; justify-items: end; }
 .footer-qr-group { display: inline-flex; align-items: flex-end; gap: 10px; }
 .footer-qr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .05em; text-decoration: none; }

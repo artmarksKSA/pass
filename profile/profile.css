@@ -1,16 +1,13 @@
 .artist-profile-page { background: var(--paper); }
 .profile-topbar { display: flex; align-items: center; width: min(1200px, calc(100% - 64px)); min-height: 68px; margin-inline: auto; padding-block: 10px; }
-.profile-language-switch { margin-inline-start: auto; gap: 0; background: var(--paper-deep); }
-.profile-language-switch button + button { position: relative; }
-.profile-language-switch button + button::before { position: absolute; inset-block: 9px; inset-inline-start: 0; width: 1px; background: var(--line); content: ""; }
-.profile-language-switch button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+.profile-language-switch { margin-inline-start: auto; }
 .profile-main { width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding-block: 0 0; }
 .profile-main .loading-state { min-height: 56vh; }
 .profile-layout { display: grid; }
 
-/* Slate: two small labels at the corners, over an ink rule. */
-.profile-slate { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 6px 2px 12px; border-bottom: 1px solid var(--ink); color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .22em; }
-.profile-slate span:last-child { font-variant-numeric: tabular-nums; }
+/* Slate: the year, printed like a masthead date over an ink rule. */
+.profile-slate { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 2px 2px 12px; border-bottom: 1px solid var(--ink); color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .22em; }
+.profile-slate [data-cover-year] { color: var(--ink); font-size: 18px; font-weight: 800; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 
 /* Cover: portrait plate, the artist's name, and a vertical wordmark. */
 .artist-hero { display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; padding: clamp(26px, 4vw, 56px) 0 clamp(28px, 3.6vw, 48px); }

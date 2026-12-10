@@ -72,7 +72,7 @@ const strings = {
     coverIssue: 'بطاقة فنان',
     aboutKicker: 'عن الفنان',
     portfolioRibbon: 'بورتفوليو',
-    thanks: 'شكرًا.',
+    thanks: 'شكرًا',
     thanksNote: 'على وقتكم واهتمامكم.',
     errorHeading: 'هذا الرابط غير متاح',
     notFound: 'لا يوجد ملف منشور بهذا الرقم.',
@@ -128,7 +128,7 @@ const strings = {
     coverIssue: 'Artist card',
     aboutKicker: 'About the artist',
     portfolioRibbon: 'PORTFOLIO',
-    thanks: 'Thank you.',
+    thanks: 'Thank you',
     thanksNote: 'For your time and interest.',
     errorHeading: 'This link is not available',
     notFound: 'No published profile with this number.',
@@ -187,19 +187,7 @@ function updateLanguageButtons() {
   const year = String(new Date().getFullYear());
   const footerYear = document.querySelector('[data-footer-year]');
   if (footerYear) footerYear.textContent = year;
-  /* The year is set digit by digit so the four digits can be spread across
-     the width of the language switch; the hidden text keeps it readable. */
-  document.querySelectorAll('[data-cover-year]').forEach((node) => {
-    const text = node.querySelector('[data-year-text]');
-    if (text) text.textContent = year;
-    const digits = node.querySelector('.profile-year-digits');
-    if (!digits) return;
-    digits.replaceChildren(...Array.from(year, (digit) => {
-      const cell = document.createElement('span');
-      cell.textContent = digit;
-      return cell;
-    }));
-  });
+  document.querySelectorAll('[data-cover-year]').forEach((node) => { node.textContent = year; });
 
   languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.profileLang === currentLang));

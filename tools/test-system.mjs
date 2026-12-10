@@ -75,6 +75,7 @@ try {
   const profileScript = await fetch(`${base}/profile/profile.js`).then((response) => response.text());
   const profileStyles = await fetch(`${base}/profile/profile.css`).then((response) => response.text());
   const applyHtml = await fetch(`${base}/apply/`).then((response) => response.text());
+  const sheetsConfig = await fetch(`${base}/assets/js/sheets-config.js`).then((response) => response.text());
   const applyScript = await fetch(`${base}/apply/apply.js`).then((response) => response.text());
   const sheetsSubmit = await fetch(`${base}/assets/js/sheets-submit.js`).then((response) => response.text());
   const sheetsPublic = await fetch(`${base}/assets/js/sheets-public.js`).then((response) => response.text());
@@ -88,7 +89,10 @@ try {
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /profile\.css\?v=20261209aa/);
   assert.match(profileHtml, /profile\.js\?v=20261209aa/);
+  assert.match(profileHtml, /sheets-config\.js\?v=20261209ab/);
   assert.match(applyHtml, /apply\.js\?v=20261209aa/);
+  assert.match(applyHtml, /sheets-config\.js\?v=20261209ab/);
+  assert.match(sheetsConfig, /AKfycby1TJq-MDm3oI1EXfI8FlWkjfMkCTX1pSfz-E3TPjDdk5tszi_KpXxZxWHthgR8y8Jg/);
   assert.doesNotMatch(profileScript, /href=["']\/apply\//i, 'the rendered artist profile must not link to the application');
   assert.doesNotMatch(profileScript, /تقديم فنان|طلب انضمام فنان/, 'the scanned profile is focused on the artist');
   assert.match(profileScript, /هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/);

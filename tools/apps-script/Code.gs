@@ -8,8 +8,6 @@
  *        Execute as: Me
  *        Who has access: Anyone
  *   4. Authorize، ثم انسخ Web app URL والصقه في assets/js/sheets-config.js
- *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
- *      (بدونه ترفض لوحة الإدارة قراءة الطلبات)
  *
  * الشيت يحتاج ثلاث تبويبات: الطلبات، الأعمال، الشهادات (تُنشأ تلقائيًا إن لم توجد).
  * المرفقات تُحفظ في مجلد Drive باسم "بصمات فن — مرفقات الطلبات".
@@ -26,7 +24,7 @@ const HEADERS = {
     'رقم الطلب', 'التاريخ', 'الحالة', 'الاسم (عربي)', 'الاسم (إنجليزي)',
     'المدينة (عربي)', 'المدينة (إنجليزي)', 'التخصص (عربي)', 'التخصص (إنجليزي)',
     'النبذة (عربي)', 'النبذة (إنجليزي)', 'البريد', 'الجوال', 'روابط التواصل',
-    'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة'
+    'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة'
   ],
   works: [
     'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
@@ -40,90 +38,12 @@ const HEADERS = {
 
 const FOLDER_NAME = 'بصمات فن — مرفقات الطلبات';
 
-/* مفتاح الإدارة: يُقرأ من Script Properties (المفتاح ADMIN_KEY).
-   لا تضع مفتاحًا فعليًا في هذا الملف — المستودع عام. */
-const ADMIN_KEY_PROPERTY = 'ADMIN_KEY';
-const ADMIN_KEY_FALLBACK = '';
-
-function adminKey_() {
-  const stored = PropertiesService.getScriptProperties().getProperty(ADMIN_KEY_PROPERTY);
-  return String(stored || ADMIN_KEY_FALLBACK || '').trim();
-}
-
 function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet(e) {
-  const params = (e && e.parameter) || {};
-  if (params.action === 'list') return listRequests_(params);
-  if (params.action === 'update') return updateRequest_(params);
+function doGet() {
   return json_({ ok: true, service: 'basamat-artist-registry' });
-}
-
-/* الرد يُغلّف كـ JSONP عند طلب callback: المتصفح يقرأه من نطاق آخر
-   دون الحاجة إلى ترويسات CORS (لا يضيفها Apps Script على GET). */
-function reply_(params, value) {
-  const payload = JSON.stringify(value);
-  const callback = String(params.callback || '').replace(/[^A-Za-z0-9_.]/g, '');
-  if (!callback) {
-    return ContentService.createTextOutput(payload).setMimeType(ContentService.MimeType.JSON);
-  }
-  return ContentService.createTextOutput(callback + '(' + payload + ');')
-    .setMimeType(ContentService.MimeType.JAVASCRIPT);
-}
-
-function listRequests_(params) {
-  const expected = adminKey_();
-  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
-  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
-  try {
-    return reply_(params, {
-      ok: true,
-      requests: readSheet_(TABS.requests, HEADERS.requests),
-      works: readSheet_(TABS.works, HEADERS.works),
-      certificates: readSheet_(TABS.certificates, HEADERS.certificates),
-      generatedAt: new Date().toISOString()
-    });
-  } catch (error) {
-    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
-  }
-}
-
-function updateRequest_(params) {
-  const expected = adminKey_();
-  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
-  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
-  const requestId = String(params.requestId || '').trim();
-  if (!requestId) return reply_(params, { ok: false, error: 'رقم الطلب مفقود.' });
-  try {
-    const sheet = sheet_(TABS.requests, HEADERS.requests);
-    const found = sheet.getRange('A:A').createTextFinder(requestId).findNext();
-    if (!found) return reply_(params, { ok: false, error: 'الطلب غير موجود في الشيت.' });
-    const row = found.getRow();
-    const status = String(params.status || '').trim();
-    if (status) sheet.getRange(row, 3).setValue(status);
-    sheet.getRange(row, 18).setValue(String(params.note || ''));
-    const cardNumber = String(params.cardNumber || '').trim();
-    if (cardNumber) sheet.getRange(row, 19).setValue(cardNumber);
-    SpreadsheetApp.flush();
-    return reply_(params, { ok: true, applicationId: requestId, row });
-  } catch (error) {
-    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
-  }
-}
-
-function readSheet_(name, headers) {
-  const sheet = sheet_(name, headers);
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return [];
-  const rows = sheet.getRange(2, 1, lastRow - 1, headers.length).getDisplayValues();
-  return rows
-    .filter((row) => row.some((cell) => String(cell).trim() !== ''))
-    .map((row) => headers.reduce((record, header, index) => {
-      record[header] = String(row[index] || '').trim();
-      return record;
-    }, {}));
 }
 
 function doPost(e) {
@@ -220,13 +140,7 @@ function sheet_(name, headers) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#F2EDE2');
     sheet.setFrozenRows(1);
-    return sheet;
   }
-  /* أعمدة أُضيفت لاحقًا (مثل رقم البطاقة): يُكتب العنوان الناقص فقط. */
-  const existing = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).getDisplayValues()[0];
-  headers.forEach((header, index) => {
-    if (!String(existing[index] || '').trim()) sheet.getRange(1, index + 1).setValue(header).setFontWeight('bold').setBackground('#F2EDE2');
-  });
   return sheet;
 }
 

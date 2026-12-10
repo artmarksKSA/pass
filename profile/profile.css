@@ -1,8 +1,12 @@
 .artist-profile-page { background: var(--paper); }
 .profile-topbar { display: flex; align-items: flex-start; width: min(1200px, calc(100% - 64px)); margin-inline: auto; padding-block: 14px 12px; border-bottom: 1px solid var(--ink); }
 .profile-masthead { display: flex; flex-direction: column; gap: 5px; margin-inline-start: auto; }
-/* The year sits under the two languages, set as one compact date. */
-.profile-year { color: var(--ink); font-size: 28px; font-weight: 800; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+/* The year sits under the two languages and takes their exact width. Its
+   size is chosen so the four digits nearly touch: it reads as one date,
+   with the 2 on the English edge and the 6 on the Arabic edge. */
+.profile-year { position: relative; display: flex; color: var(--ink); font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.profile-year-digits { display: flex; justify-content: space-between; width: 100%; }
+.profile-year-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .profile-main { width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding-block: 0 0; }
 .profile-main .loading-state { min-height: 56vh; }
 .profile-layout { display: grid; }
@@ -90,6 +94,7 @@
 .profile-source-note p { margin: 0; font-size: 12px; line-height: 1.95; }
 
 /* Social links at the end of the page */
+.profile-socials .profile-section-heading h2 { margin: 0; }
 .profile-socials .social-links { margin-block-start: 4px; }
 .social-links { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 16px; }
 .social-link {

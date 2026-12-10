@@ -1,7 +1,8 @@
 import { pickText } from '../assets/js/i18n.js';
+import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209ac';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209u';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209aj';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ad';
 
 const state = document.querySelector('#profile-state');
@@ -30,6 +31,9 @@ const strings = {
     loading: 'يتم تجهيز مساحة الفنان…',
     activeCard: 'بطاقة فعّالة',
     cardNumber: 'رقم البطاقة',
+    validUntil: 'صالحة حتى',
+    validityLabel: 'تاريخ الصلاحية',
+    validityUnknown: 'غير محدد',
     defaultSpecialty: 'فنان',
     unknownLocation: 'الموقع غير محدد',
     worksKicker: 'المعرض الفني',
@@ -102,6 +106,9 @@ const strings = {
     loading: 'Preparing the artist profile…',
     activeCard: 'Active card',
     cardNumber: 'Card number',
+    validUntil: 'Valid until',
+    validityLabel: 'Validity date',
+    validityUnknown: 'Not set',
     defaultSpecialty: 'Artist',
     unknownLocation: 'Location not specified',
     worksKicker: 'Art gallery',
@@ -220,23 +227,26 @@ function updateLanguageButtons() {
   const year = String(new Date().getFullYear());
   const footerYear = document.querySelector('[data-footer-year]');
   if (footerYear) footerYear.textContent = year;
-  /* The year is set digit by digit so the four digits can be spread across
-     the width of the language switch; the hidden text keeps it readable. */
-  document.querySelectorAll('[data-cover-year]').forEach((node) => {
-    const text = node.querySelector('[data-year-text]');
-    if (text) text.textContent = year;
-    const digits = node.querySelector('.profile-year-digits');
-    if (!digits) return;
-    digits.replaceChildren(...Array.from(year, (digit) => {
-      const cell = document.createElement('span');
-      cell.textContent = digit;
-      return cell;
-    }));
-  });
 
   languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.profileLang === currentLang));
   });
+}
+
+function updateCoverValidity(artist) {
+  const label = document.querySelector('[data-validity-label]');
+  const dateLabel = document.querySelector('[data-validity-date]');
+  if (!label || !dateLabel) return;
+  const expiry = artistExpiryDate(artist);
+  if (!expiry) {
+    label.textContent = t('validityLabel');
+    dateLabel.textContent = t('validityUnknown');
+    dateLabel.removeAttribute('datetime');
+    return;
+  }
+  label.textContent = t('validUntil');
+  dateLabel.dateTime = expiry.toISOString();
+  dateLabel.textContent = formatArtistExpiry(expiry, currentLang) || t('validityUnknown');
 }
 
 function updateUrl() {
@@ -397,6 +407,7 @@ function renderProfile(artist) {
   mountBarcode(document.querySelector('[data-profile-barcode]'), artist.cardNumber || '', { height: 44 });
   const cardLabel = document.querySelector('[data-profile-card-number]');
   if (cardLabel) cardLabel.textContent = artist.cardNumber || '';
+  updateCoverValidity(artist);
 }
 
 function showError(message) {

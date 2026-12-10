@@ -30,7 +30,8 @@ const HEADERS = {
     'رقم الطلب', 'التاريخ', 'الحالة', 'الاسم (عربي)', 'الاسم (إنجليزي)',
     'المدينة (عربي)', 'المدينة (إنجليزي)', 'التخصص (عربي)', 'التخصص (إنجليزي)',
     'النبذة (عربي)', 'النبذة (إنجليزي)', 'البريد', 'الجوال', 'روابط التواصل',
-    'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة', 'عدد المعارض'
+    'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة', 'عدد المعارض',
+    'تاريخ الاعتماد', 'تاريخ انتهاء الصلاحية'
   ],
   works: [
     'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
@@ -268,11 +269,28 @@ function updateRequest_(params) {
     const found = sheet.getRange('A:A').createTextFinder(requestId).matchEntireCell(true).findNext();
     if (!found) return reply_(params, { ok: false, error: 'الطلب غير موجود في الشيت.' });
     const row = found.getRow();
+    const previousStatus = sheet.getRange(row, 3).getDisplayValue();
     const status = String(params.status || '').trim();
     if (status) sheet.getRange(row, 3).setValue(status);
     sheet.getRange(row, 18).setValue(String(params.note || ''));
     let cardNumber = String(params.cardNumber || '').trim();
+    let approvedAt = '';
+    let expiresAt = '';
     if (status === 'معتمد') {
+      /* Keep the original approval date on repeated note saves; start a one-year
+         validity period only when the request first moves into approved status. */
+      const savedApproval = normalizeIsoTimestamp_(sheet.getRange(row, 21).getValue());
+      const savedExpiry = normalizeIsoTimestamp_(sheet.getRange(row, 22).getValue());
+      if (previousStatus !== 'معتمد') {
+        approvedAt = new Date().toISOString();
+        expiresAt = addOneCalendarYear_(approvedAt);
+        sheet.getRange(row, 21).setValue(approvedAt);
+        sheet.getRange(row, 22).setValue(expiresAt);
+      } else if (savedApproval) {
+        approvedAt = savedApproval;
+        expiresAt = savedExpiry || addOneCalendarYear_(approvedAt);
+        if (!savedExpiry) sheet.getRange(row, 22).setValue(expiresAt);
+      }
       /* approving issues the card: number + public files + public profile */
       if (!cardNumber) cardNumber = nextCardNumber_(sheet);
       sheet.getRange(row, 19).setValue(cardNumber);
@@ -281,7 +299,7 @@ function updateRequest_(params) {
       sheet.getRange(row, 19).setValue(cardNumber);
     }
     SpreadsheetApp.flush();
-    return reply_(params, { ok: true, applicationId: requestId, row, cardNumber });
+    return reply_(params, { ok: true, applicationId: requestId, row, cardNumber, approvedAt, expiresAt });
   } catch (error) {
     return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
   }
@@ -323,6 +341,9 @@ function publicProfiles_(params) {
       return {
         id,
         cardNumber: row['رقم البطاقة'] || '',
+        approvedAt: normalizeIsoTimestamp_(row['تاريخ الاعتماد']),
+        expiresAt: normalizeIsoTimestamp_(row['تاريخ انتهاء الصلاحية'])
+          || (row['تاريخ الاعتماد'] ? addOneCalendarYear_(row['تاريخ الاعتماد']) : ''),
         displayName: bilingual_(row['الاسم (عربي)'], row['الاسم (إنجليزي)']),
         city: bilingual_(row['المدينة (عربي)'], row['المدينة (إنجليزي)']),
         specialty: bilingual_(row['التخصص (عربي)'], row['التخصص (إنجليزي)']),
@@ -884,6 +905,31 @@ function bilingual_(arabic, english) {
 function safeCount_(value) {
   const count = Number(value);
   return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
+}
+
+function normalizeIsoTimestamp_(value) {
+  if (value === null || value === undefined || value === '') return '';
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+function addOneCalendarYear_(value) {
+  const normalized = normalizeIsoTimestamp_(value);
+  if (!normalized) return '';
+  const source = new Date(normalized);
+  const year = source.getUTCFullYear() + 1;
+  const month = source.getUTCMonth();
+  const day = source.getUTCDate();
+  const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(
+    year,
+    month,
+    Math.min(day, lastDayOfTargetMonth),
+    source.getUTCHours(),
+    source.getUTCMinutes(),
+    source.getUTCSeconds(),
+    source.getUTCMilliseconds()
+  )).toISOString();
 }
 
 function parseSocials_(value) {

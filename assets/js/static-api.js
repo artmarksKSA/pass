@@ -20,6 +20,18 @@
   const STORE_KEY = 'basamat.artist-registry.v1';
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  const addOneCalendarYear = (value) => {
+    const source = new Date(value);
+    if (Number.isNaN(source.getTime())) return '';
+    const year = source.getUTCFullYear() + 1;
+    const month = source.getUTCMonth();
+    const day = source.getUTCDate();
+    const lastDayOfTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(
+      year, month, Math.min(day, lastDayOfTargetMonth),
+      source.getUTCHours(), source.getUTCMinutes(), source.getUTCSeconds(), source.getUTCMilliseconds()
+    )).toISOString();
+  };
 
   const nativeFetch = window.fetch.bind(window);
   let statePromise = null;
@@ -109,6 +121,8 @@
     return {
       id: artist.id,
       cardNumber: artist.cardNumber,
+      approvedAt: artist.approvedAt || '',
+      expiresAt: artist.expiresAt || (artist.approvedAt ? addOneCalendarYear(artist.approvedAt) : ''),
       displayName: artist.profile.displayName,
       city: artist.profile.city,
       specialty: artist.profile.specialty,
@@ -262,9 +276,10 @@
     }
     if (action !== 'approve') return null;
 
-    const approvedAt = new Date().toISOString();
-    const year = new Date(approvedAt).getUTCFullYear();
     let artist = application.artistId ? current.artists.find((entry) => entry.id === application.artistId) : null;
+    const approvedAt = application.approvedAt || artist?.approvedAt || new Date().toISOString();
+    const expiresAt = application.expiresAt || artist?.expiresAt || addOneCalendarYear(approvedAt);
+    const year = new Date(approvedAt).getUTCFullYear();
     if (!artist) {
       const sequence = current.artists.filter((entry) => entry.id.startsWith(`AM-ARTIST-${year}-`)).length + 1;
       artist = {
@@ -283,6 +298,7 @@
     artist.cardNumber = String(body.cardNumber || application.cardNumber || artist.cardNumber || `BM-${year}-${artist.id.slice(-4)}`).trim().slice(0, 40);
     artist.active = true;
     artist.approvedAt = approvedAt;
+    artist.expiresAt = expiresAt;
     artist.applicationId = application.id;
     artist.profile = {
       displayName: clone(application.profile.displayName),
@@ -303,6 +319,7 @@
     application.status = 'approved';
     application.cardNumber = artist.cardNumber;
     application.approvedAt = approvedAt;
+    application.expiresAt = expiresAt;
     save(current);
     return { application: clone(application), artist: clone(artist) };
   }

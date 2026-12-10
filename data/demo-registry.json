@@ -103,6 +103,7 @@
       "cardNumber": "BM-2026-0001",
       "active": true,
       "approvedAt": "2026-12-01T12:00:00.000Z",
+      "expiresAt": "2027-12-01T12:00:00.000Z",
       "applicationId": null,
       "profile": {
         "displayName": {

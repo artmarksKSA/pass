@@ -1,4 +1,5 @@
 import { pickText } from '../assets/js/i18n.js';
+import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209ac';
 import { mountBarcode } from '../assets/js/barcode.js';
 import { demoProfile } from '../assets/js/demo-profile.js?v=20261209u';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aa';
@@ -12,6 +13,7 @@ let toastTimer = 0;
 let artistCache = null;
 let errorCache = null;
 let hasRendered = false;
+let translationSequence = 0;
 let currentLang = readInitialLanguage();
 const WORKS_PREVIEW = 6;
 const CERTIFICATES_PREVIEW = 6;
@@ -46,6 +48,9 @@ const strings = {
     certificatesCount: (count) => (count === 1 ? 'شهادة واحدة' : count === 2 ? 'شهادتان' : `${count} شهادات`),
     privacyTitle: 'اعتماد وخصوصية',
     privacyText: 'هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة. لا يعرض الملف بيانات الاتصال الخاصة بالفنان.',
+    translationLoading: 'جارٍ ترجمة المعلومات الناقصة…',
+    translationReview: 'هذه ترجمة آلية؛ قد لا تعبّر تمامًا عن المقصود.',
+    translationUnavailable: 'تعذرت الترجمة الآن؛ يُعرض النص المتاح كما هو.',
     share: 'مشاركة مساحة الفنان',
     readMore: 'اقرأ المزيد',
     readLess: 'أقل',
@@ -110,6 +115,9 @@ const strings = {
     certificatesCount: (count) => (count === 1 ? '1 certificate' : `${count} certificates`),
     privacyTitle: 'Verification & privacy',
     privacyText: 'This profile and its visible files are published after admin review. The profile does not show the artist’s private contact details.',
+    translationLoading: 'Translating missing information…',
+    translationReview: 'This is machine-translated text; some wording may not fully reflect the artist’s intent.',
+    translationUnavailable: 'Translation is unavailable right now; available text is shown as-is.',
     share: 'Share artist profile',
     portraitAlt: 'Artist photo or logo',
     workAlt: (title) => `Artwork image: ${title}`,
@@ -232,14 +240,17 @@ function updateUrl() {
 }
 
 function setLanguage(lang) {
+  const requestId = ++translationSequence;
   currentLang = lang;
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = t('docTitle');
   updateLanguageButtons();
   applyStaticTranslations();
-  if (artistCache) renderProfile(artistCache);
-  else if (errorCache) showError(errorCache);
+  if (artistCache) {
+    renderProfile(artistCache);
+    void translateProfileContent(lang, requestId);
+  } else if (errorCache) showError(errorCache);
   else if (state && !state.hidden) state.textContent = t('loading');
   updateUrl();
   try {
@@ -247,6 +258,17 @@ function setLanguage(lang) {
   } catch {
     /* The choice still applies for this page view. */
   }
+}
+
+async function translateProfileContent(lang, requestId) {
+  const skipKeys = ['displayName'];
+  if (!artistCache || !countMissingBilingualFields(artistCache, lang, { skipKeys })) return;
+  showToast(t('translationLoading'));
+  const result = await translateMissingBilingualFields(artistCache, lang, { skipKeys });
+  if (requestId !== translationSequence || currentLang !== lang) return;
+  if (result.translatedCount) renderProfile(artistCache);
+  if (result.failedCount) showToast(t('translationUnavailable'));
+  else if (result.translatedCount) showToast(t('translationReview'));
 }
 
 function renderWork(work, index) {
@@ -412,6 +434,7 @@ async function loadProfile() {
     if (published) {
       artistCache = published;
       renderProfile(published);
+      void translateProfileContent(currentLang, ++translationSequence);
       return;
     }
   } catch {
@@ -432,6 +455,7 @@ async function loadProfile() {
     if (fallback) {
       artistCache = fallback;
       renderProfile(artistCache);
+      void translateProfileContent(currentLang, ++translationSequence);
       return;
     }
     showError(error instanceof Error ? error.message : t('errorFallback'));

@@ -1,4 +1,5 @@
 import { createRequestId, submitApplicationInChunks } from '../assets/js/sheets-submit.js?v=20261209aa';
+import { translateTexts } from '../assets/js/translation.js?v=20261209ac';
 
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');
@@ -16,6 +17,7 @@ let workSequence = 0;
 let certificateSequence = 0;
 let currentLang = readInitialLanguage();
 let retryableRequestId = '';
+let draftTranslationPromise = Promise.resolve();
 
 const contentDrafts = { ar: new Map(), en: new Map() };
 
@@ -26,6 +28,10 @@ const strings = {
     brandTag: 'تقديم الفنان',
     viewSample: 'عرض مثال',
     languageLabel: 'اللغة',
+    translatingContent: 'جارٍ إعداد الترجمة الآلية للمعلومات…',
+    translationNotice: 'تُترجم الحقول العامة الناقصة عبر خدمة Google عند تبديل اللغة. راجع الترجمة؛ الاسم الفني يحتاج تهجئة إنجليزية يكتبها الفنان، ولا تُرسل بيانات التواصل.',
+    translationReview: 'أُضيفت ترجمة آلية؛ راجعها وصححها قبل الإرسال.',
+    translationUnavailable: 'تعذر إكمال بعض الترجمات؛ يمكنك كتابتها يدويًا أو المحاولة لاحقًا.',
     eyebrow: 'خطوة واحدة لبداية ملفك الفني',
     title: 'قدّم أعمالك<br /><em>بثقة واحترافية</em>',
     intro: 'أدخل معلوماتك، أضف أعمالك وشهاداتك، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.',
@@ -130,6 +136,10 @@ const strings = {
     brandTag: 'Artist application',
     viewSample: 'View sample',
     languageLabel: 'Language',
+    translatingContent: 'Translating the information automatically…',
+    translationNotice: 'Missing public fields are translated through Google when you switch languages. Review the result; the artist name needs a preferred English spelling, and contact details are not sent.',
+    translationReview: 'Automatic translations are ready; review and correct them before sending.',
+    translationUnavailable: 'Some translations could not be completed; enter them manually or try again later.',
     eyebrow: 'One step to start your artist profile',
     title: 'Share your work<br /><em>with confidence</em>',
     intro: 'Enter your details, add your works and certificates, and review every file before sending. Your profile will not be public until it has been reviewed and approved.',
@@ -280,6 +290,37 @@ function applyDraftsToDom() {
   });
 }
 
+async function translateMissingDrafts(targetLang, sourceLang) {
+  const fields = [...document.querySelectorAll('[data-lang-field]')]
+    .filter((input) => !fieldKey(input).endsWith(':displayName'))
+    .map((input) => ({ input, key: fieldKey(input) }))
+    .filter(({ key }) => !(contentDrafts[targetLang].get(key) || '').trim()
+      && (contentDrafts[sourceLang].get(key) || '').trim());
+  if (!fields.length) return { translatedCount: 0, failedCount: 0 };
+
+  if (currentLang === targetLang) announce(t('translatingContent'));
+  const result = await translateTexts(fields.map(({ key }) => contentDrafts[sourceLang].get(key)), {
+    source: sourceLang,
+    target: targetLang,
+    onProgress: ({ completed, total }) => {
+      if (currentLang === targetLang && total > 1) announce(`${t('translatingContent')} ${completed}/${total}`);
+    }
+  });
+
+  fields.forEach(({ input, key }, index) => {
+    const translated = result.results[index];
+    if (!translated?.translated || (contentDrafts[targetLang].get(key) || '').trim()) return;
+    if (currentLang === targetLang && input.value.trim()) return;
+    contentDrafts[targetLang].set(key, translated.text);
+    if (currentLang === targetLang && input.isConnected) input.value = translated.text;
+  });
+  updateBioCount();
+  if (currentLang === targetLang) {
+    announce(result.failedCount ? t('translationUnavailable') : result.translatedCount ? t('translationReview') : '');
+  }
+  return result;
+}
+
 function updateUploadErrors() {
   document.querySelectorAll('[data-upload-error][data-error-key]').forEach((element) => {
     const message = t(element.dataset.errorKey);
@@ -316,6 +357,7 @@ function clearUploadError(element) {
 }
 
 function setLanguage(lang) {
+  const previousLang = currentLang;
   syncDraftsFromDom();
   currentLang = lang;
   document.documentElement.lang = lang;
@@ -326,6 +368,8 @@ function setLanguage(lang) {
   });
   applyTranslations(document);
   applyDraftsToDom();
+  const sourceLang = previousLang === lang ? (lang === 'ar' ? 'en' : 'ar') : previousLang;
+  draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
   updateRepeatControls();
   updateBioCount();
   updateUploadErrors();
@@ -653,6 +697,11 @@ function validateBilingualFields() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  while (true) {
+    const pendingTranslation = draftTranslationPromise;
+    await pendingTranslation;
+    if (pendingTranslation === draftTranslationPromise) break;
+  }
   announce('');
   syncDraftsFromDom();
   if (!form.reportValidity()) return;

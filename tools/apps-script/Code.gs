@@ -8,7 +8,7 @@
  *      (لأول نشر: New deployment ← Web app؛ وإذا تغيّر الرابط حدّث sheets-config.js)
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Authorize، وتأكد أن action=capabilities يعيد uploadProtocol: 2
+ *   4. Authorize، ووافق على صلاحية LanguageApp إذا طلبها Google؛ تأكد أن action=capabilities يعيد uploadProtocol: 2
  *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
  *      (بدونه ترفض لوحة الإدارة قراءة الطلبات)
  *
@@ -45,6 +45,11 @@ const MAX_ITEMS_PER_TYPE = 500;
 const MAX_ITEMS_PER_BATCH = 4;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_BASE64_LENGTH = 4 * Math.ceil(MAX_FILE_BYTES / 3);
+const MAX_TRANSLATION_TEXTS_PER_REQUEST = 20;
+const MAX_TRANSLATION_TEXT_CHARS = 1200;
+const MAX_TRANSLATION_REQUEST_CHARS = 2500;
+const MAX_DAILY_TRANSLATIONS = 3000;
+const TRANSLATION_CACHE_SECONDS = 21600;
 const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
 /* مفتاح الإدارة: يُقرأ من Script Properties (المفتاح ADMIN_KEY).
@@ -68,6 +73,7 @@ function doGet(e) {
   if (params.action === 'profiles') return publicProfiles_(params);
   if (params.action === 'capabilities') return reply_(params, { ok: true, uploadProtocol: 2, maxItemsPerType: MAX_ITEMS_PER_TYPE, maxItemsPerChunk: MAX_ITEMS_PER_BATCH });
   if (params.action === 'status') return uploadStatus_(params);
+  if (params.action === 'translate') return translateTexts_(params);
   return json_({ ok: true, service: 'basamat-artist-registry' });
 }
 
@@ -118,6 +124,90 @@ function reply_(params, value) {
   }
   return ContentService.createTextOutput(callback + '(' + payload + ');')
     .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+function translateTexts_(params) {
+  const source = String(params.source || 'ar');
+  const target = String(params.target || 'en');
+  if (!['ar', 'en'].includes(source) || !['ar', 'en'].includes(target) || source === target) {
+    return reply_(params, { ok: false, error: 'translation-language-invalid' });
+  }
+
+  let texts;
+  try {
+    texts = JSON.parse(String(params.texts || '[]'));
+  } catch (error) {
+    return reply_(params, { ok: false, error: 'translation-payload-invalid' });
+  }
+  if (!Array.isArray(texts) || !texts.length || texts.length > MAX_TRANSLATION_TEXTS_PER_REQUEST) {
+    return reply_(params, { ok: false, error: 'translation-batch-invalid' });
+  }
+
+  const normalized = texts.map((value) => String(value == null ? '' : value).trim());
+  const totalCharacters = normalized.reduce((total, text) => total + text.length, 0);
+  if (normalized.some((text) => text.length > MAX_TRANSLATION_TEXT_CHARS)
+    || totalCharacters > MAX_TRANSLATION_REQUEST_CHARS) {
+    return reply_(params, { ok: false, error: 'translation-text-too-long' });
+  }
+
+  try {
+    const cache = CacheService.getScriptCache();
+    const translations = new Array(normalized.length);
+    const missing = [];
+    normalized.forEach((text, index) => {
+      if (!text) {
+        translations[index] = '';
+        return;
+      }
+      const key = translationCacheKey_(text, source, target);
+      const cached = cache.get(key);
+      if (cached !== null && cached !== undefined) translations[index] = cached;
+      else missing.push({ index, text, key });
+    });
+
+    if (!reserveTranslationQuota_(missing.length)) {
+      return reply_(params, { ok: false, error: 'translation-daily-limit' });
+    }
+    missing.forEach(({ index, text, key }) => {
+      const translated = String(LanguageApp.translate(text, source, target) || text);
+      translations[index] = translated;
+      cache.put(key, translated, TRANSLATION_CACHE_SECONDS);
+    });
+    return reply_(params, { ok: true, source, target, translations });
+  } catch (error) {
+    return reply_(params, { ok: false, error: 'translation-unavailable' });
+  }
+}
+
+function translationCacheKey_(text, source, target) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    source + '\\n' + target + '\\n' + text,
+    Utilities.Charset.UTF_8
+  );
+  return 'translation-v1:' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+function reserveTranslationQuota_(count) {
+  if (!count) return true;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return false;
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const today = new Date().toISOString().slice(0, 10);
+    const savedDay = properties.getProperty('TRANSLATION_DAY') || '';
+    let used = Number(properties.getProperty('TRANSLATION_COUNT')) || 0;
+    if (savedDay !== today) {
+      used = 0;
+      properties.setProperty('TRANSLATION_DAY', today);
+      properties.setProperty('TRANSLATION_COUNT', '0');
+    }
+    if (used + count > MAX_DAILY_TRANSLATIONS) return false;
+    properties.setProperty('TRANSLATION_COUNT', String(used + count));
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function listRequests_(params) {

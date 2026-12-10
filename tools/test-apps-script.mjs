@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
 const sheets = new Map();
 const driveFiles = [];
+const scriptProperties = new Map();
+const translationCache = new Map();
+let translationCalls = 0;
 let uploadFolder = null;
 
 class MockRange {
@@ -111,7 +115,21 @@ const workbook = {
 const context = {
   SpreadsheetApp: { getActiveSpreadsheet: () => workbook, flush() {} },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'test-admin-key' }) },
+  PropertiesService: {
+    getScriptProperties: () => ({
+      getProperty: (key) => key === 'ADMIN_KEY' ? 'test-admin-key' : (scriptProperties.get(key) ?? null),
+      setProperty(key, value) { scriptProperties.set(key, String(value)); return this; }
+    })
+  },
+  CacheService: {
+    getScriptCache: () => ({
+      get: (key) => translationCache.has(key) ? translationCache.get(key) : null,
+      put: (key, value) => { translationCache.set(key, String(value)); }
+    })
+  },
+  LanguageApp: {
+    translate: (text, source, target) => { translationCalls += 1; return `${target}:${text}`; }
+  },
   DriveApp: {
     getFoldersByName() { return { hasNext: () => Boolean(uploadFolder), next: () => uploadFolder }; },
     createFolder() {
@@ -129,7 +147,11 @@ const context = {
     Permission: { VIEW: 'view' }
   },
   Utilities: {
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF-8' },
     base64Decode: (value) => Buffer.from(value, 'base64'),
+    computeDigest: (_algorithm, value) => createHash('sha256').update(String(value)).digest(),
+    base64EncodeWebSafe: (value) => Buffer.from(value).toString('base64url'),
     newBlob: (bytes, type, name) => ({ bytes, type, name })
   },
   ContentService: {
@@ -167,6 +189,29 @@ assert.deepEqual(capabilities, {
   maxItemsPerType: 500,
   maxItemsPerChunk: 4
 });
+const translationInput = 'نبذة عن فنان';
+const translated = getJsonp({
+  action: 'translate', source: 'ar', target: 'en', texts: JSON.stringify([translationInput, ''])
+}, 'translationCallback');
+assert.deepEqual(translated, { ok: true, source: 'ar', target: 'en', translations: [`en:${translationInput}`, ''] });
+assert.equal(translationCalls, 1, 'the Apps Script translation route should translate non-empty strings only');
+const cachedTranslation = getJsonp({
+  action: 'translate', source: 'ar', target: 'en', texts: JSON.stringify([translationInput])
+}, 'cachedTranslationCallback');
+assert.deepEqual(cachedTranslation.translations, [`en:${translationInput}`]);
+assert.equal(translationCalls, 1, 'repeated translation requests should use script cache');
+assert.equal(getJsonp({
+  action: 'translate', source: 'ar', target: 'ar', texts: JSON.stringify([translationInput])
+}, 'invalidTranslationLanguageCallback').error, 'translation-language-invalid');
+assert.equal(getJsonp({
+  action: 'translate', source: 'ar', target: 'en', texts: JSON.stringify(['x'.repeat(1201)])
+}, 'longTranslationCallback').error, 'translation-text-too-long');
+scriptProperties.set('TRANSLATION_DAY', new Date().toISOString().slice(0, 10));
+scriptProperties.set('TRANSLATION_COUNT', '3000');
+assert.equal(getJsonp({
+  action: 'translate', source: 'ar', target: 'en', texts: JSON.stringify(['كلمة جديدة'])
+}, 'translationQuotaCallback').error, 'translation-daily-limit');
+assert.equal(translationCalls, 1, 'the daily translation limit should reject uncached text without calling LanguageApp');
 assert.equal(getJsonp({ action: 'status', requestId: 'REQ-2026-MISSING00000001' }, 'missingCallback').status, 'missing');
 
 const requestId = 'REQ-2026-TEST000000000001';

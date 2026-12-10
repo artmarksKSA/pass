@@ -1,4 +1,5 @@
 import { pickText } from '../assets/js/i18n.js';
+import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209ac';
 import { readSheet, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209s';
 
 const listMount = document.querySelector('#application-list');
@@ -20,10 +21,19 @@ const filterInput = document.querySelector('#status-filter');
 const state = { applications: [], artists: [], selectedId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar' };
 const statusLabels = { pending: 'جديد', in_review: 'قيد المراجعة', needs_info: 'بحاجة لاستكمال', approved: 'معتمد', rejected: 'معتذر عنه' };
 const contentLabels = {
-  ar: { request: 'طلب فنان', artist: 'فنان', work: 'عمل فني', certificate: 'شهادة', issuer: 'جهة الإصدار غير محددة' },
-  en: { request: 'Artist request', artist: 'Artist', work: 'Artwork', certificate: 'Certificate', issuer: 'Issuer not specified' }
+  ar: {
+    request: 'طلب فنان', artist: 'فنان', work: 'عمل فني', certificate: 'شهادة', issuer: 'جهة الإصدار غير محددة',
+    translating: 'جارٍ ترجمة المعلومات الناقصة…', translationReview: 'أُضيفت ترجمة آلية؛ راجعها قبل اعتماد الملف.',
+    translationUnavailable: 'تعذرت بعض الترجمات؛ عُرض النص المتاح كما هو.'
+  },
+  en: {
+    request: 'Artist request', artist: 'Artist', work: 'Artwork', certificate: 'Certificate', issuer: 'Issuer not specified',
+    translating: 'Translating missing information…', translationReview: 'Automatic translations were added; review them before approving the profile.',
+    translationUnavailable: 'Some translations are unavailable; the original text is shown as-is.'
+  }
 };
 let toastTimer = 0;
+let contentTranslationSequence = 0;
 
 function pick(value) {
   return pickText(value, state.contentLang);
@@ -312,12 +322,28 @@ function setContentLanguage(lang) {
   if (state.contentLang === lang) return;
   const saved = state.selectedId ? captureDetailFormState() : null;
   state.contentLang = lang;
+  const requestId = ++contentTranslationSequence;
   document.querySelectorAll('[data-content-lang]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.contentLang === lang));
   });
   renderList();
   restoreDetailFormState(saved);
   renderCards();
+  void translateAdminContent(lang, requestId);
+}
+
+async function translateAdminContent(lang, requestId) {
+  const content = { applications: state.applications, artists: state.artists };
+  const options = { skipKeys: ['displayName'] };
+  if (!countMissingBilingualFields(content, lang, options)) return;
+  announce(contentLabel('translating'));
+  const result = await translateMissingBilingualFields(content, lang, options);
+  if (requestId !== contentTranslationSequence || state.contentLang !== lang) return;
+  const saved = state.selectedId ? captureDetailFormState() : null;
+  renderList();
+  restoreDetailFormState(saved);
+  renderCards();
+  announce(result.failedCount ? contentLabel('translationUnavailable') : contentLabel('translationReview'));
 }
 
 async function localRegistry() {

@@ -134,7 +134,7 @@ function text_(value, lang) {
 }
 
 function sheet_(name, headers) {
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  const spreadsheet = spreadsheet_();
   let sheet = spreadsheet.getSheetByName(name);
   if (!sheet) sheet = spreadsheet.insertSheet(name);
   if (sheet.getLastRow() === 0) {
@@ -142,6 +142,14 @@ function sheet_(name, headers) {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+/* Works whether the script is bound to the sheet (Extensions ← Apps Script)
+   or created as a standalone project: fall back to the known sheet ID. */
+function spreadsheet_() {
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active;
+  return SpreadsheetApp.openById('1JMGttZolRdVWM9mGG0L6Mqm-MLCPJgTChJOqmXhROGI');
 }
 
 function folder_() {

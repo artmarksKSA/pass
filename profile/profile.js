@@ -2,8 +2,8 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209am';
-import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ap';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209au';
+import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
 
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
@@ -21,6 +21,7 @@ const CERTIFICATES_PER_PAGE = 5;
 const INTERVIEWS_PER_PAGE = 5;
 const RELEASES_PER_PAGE = 5;
 const profilePageIndex = { works: 0, certificates: 0, interviews: 0, releases: 0 };
+let activeCollection = '';
 const expanded = { bio: false };
 const expandedDescriptions = new Set();
 
@@ -80,6 +81,7 @@ const strings = {
     home: 'الصفحة الرئيسية',
     previousPage: 'السابق',
     nextPage: 'التالي',
+    profileHome: 'العودة إلى الملف الرئيسي',
     previousWorks: 'صفحة الأعمال السابقة',
     nextWorks: 'صفحة الأعمال التالية',
     previousCertificates: 'صفحة الشهادات السابقة',
@@ -91,6 +93,8 @@ const strings = {
     readLess: 'أقل',
     showMoreWorks: (count) => `عرض باقي الأعمال (${count})`,
     showMoreCertificates: (count) => `عرض باقي الشهادات (${count})`,
+    showMoreInterviews: (count) => `عرض باقي المقابلات (${count})`,
+    showMoreReleases: (count) => `عرض باقي الإصدارات (${count})`,
     portraitAlt: 'صورة الفنان أو شعاره',
     workAlt: (title) => `صورة العمل ${title}`,
     openWorkPreview: 'فتح معاينة كاملة للعمل',
@@ -184,6 +188,11 @@ const strings = {
     home: 'Home',
     previousPage: 'Previous',
     nextPage: 'Next',
+    profileHome: 'Back to profile',
+    showMoreWorks: (count) => `View remaining works (${count})`,
+    showMoreCertificates: (count) => `View remaining certificates (${count})`,
+    showMoreInterviews: (count) => `View remaining interviews (${count})`,
+    showMoreReleases: (count) => `View remaining releases (${count})`,
     previousWorks: 'Previous artworks page',
     nextWorks: 'Next artworks page',
     previousCertificates: 'Previous certificates page',
@@ -369,7 +378,7 @@ function renderWork(work, index) {
   const media = imageUrl
     ? `<figure class="work-media"><a class="work-preview-trigger" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(title)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></a></figure>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
-  const number = `${String(index + 1).padStart(2, '0')}.`;
+  const number = String(index + 1).padStart(2, '0');
   const descriptionIsLong = description.length > 160;
   const descriptionIsOpen = expandedDescriptions.has(index);
   const descriptionBody = description
@@ -437,6 +446,20 @@ function renderSocials(socials) {
   return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => `<a class="social-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(socialLabel(item.platform))}" title="${escapeHtml(socialLabel(item.platform))}"><span class="social-icon">${socialIcon(item.platform)}</span></a>`).join('')}</div>`;
 }
 
+function collectionItems(artist, kind) {
+  if (kind === 'interviews') {
+    return (Array.isArray(artist?.interviews) ? artist.interviews : [])
+      .filter((interview) => externalHttpsUrl(interview.url));
+  }
+  return Array.isArray(artist?.[kind]) ? artist[kind] : [];
+}
+
+function renderMoreButton(kind, count, pageSize) {
+  if (count <= pageSize) return '';
+  const key = `showMore${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
+  return `<button class="profile-more-button" type="button" data-open-collection="${kind}">${escapeHtml(t(key, count - pageSize))}<span aria-hidden="true">↗</span></button>`;
+}
+
 function renderPagination(kind, count, pageSize) {
   const totalPages = Math.ceil(count / pageSize);
   if (totalPages < 2) return '';
@@ -448,13 +471,79 @@ function renderPagination(kind, count, pageSize) {
   const nextArrow = currentLang === 'ar' ? '←' : '→';
   const number = new Intl.NumberFormat(currentLang === 'ar' ? 'ar' : 'en');
   return `<nav class="profile-pagination" aria-label="${escapeHtml(ariaLabel)}">
-    <button class="profile-page-button" type="button" data-profile-page="${kind}" data-page-step="-1" aria-label="${escapeHtml(previousLabel)}" ${profilePageIndex[kind] === 0 ? 'disabled' : ''}><span aria-hidden="true">${previousArrow}</span><span>${escapeHtml(t('previousPage'))}</span></button>
-    <span class="profile-page-count" aria-live="polite" aria-atomic="true">${escapeHtml(t('pageCount', number.format(currentPage), number.format(totalPages)))}</span>
-    <button class="profile-page-button" type="button" data-profile-page="${kind}" data-page-step="1" aria-label="${escapeHtml(nextLabel)}" ${profilePageIndex[kind] >= totalPages - 1 ? 'disabled' : ''}><span>${escapeHtml(t('nextPage'))}</span><span aria-hidden="true">${nextArrow}</span></button>
+    <div class="profile-pagination-controls">
+      <button class="profile-page-button" type="button" data-profile-page="${kind}" data-page-step="-1" aria-label="${escapeHtml(previousLabel)}" ${profilePageIndex[kind] === 0 ? 'disabled' : ''}><span aria-hidden="true">${previousArrow}</span><span>${escapeHtml(t('previousPage'))}</span></button>
+      <span class="profile-page-count" aria-live="polite" aria-atomic="true">${escapeHtml(t('pageCount', number.format(currentPage), number.format(totalPages)))}</span>
+      <button class="profile-page-button" type="button" data-profile-page="${kind}" data-page-step="1" aria-label="${escapeHtml(nextLabel)}" ${profilePageIndex[kind] >= totalPages - 1 ? 'disabled' : ''}><span>${escapeHtml(t('nextPage'))}</span><span aria-hidden="true">${nextArrow}</span></button>
+    </div>
+    <button class="profile-page-button profile-page-home" type="button" data-profile-home>${escapeHtml(t('profileHome'))}</button>
   </nav>`;
 }
 
+function renderCollection(artist, kind) {
+  const pageSizes = {
+    works: WORKS_PER_PAGE,
+    certificates: CERTIFICATES_PER_PAGE,
+    interviews: INTERVIEWS_PER_PAGE,
+    releases: RELEASES_PER_PAGE
+  };
+  const titleKeys = {
+    works: 'worksTitle',
+    certificates: 'certificatesTitle',
+    interviews: 'interviewsTitle',
+    releases: 'releasesTitle'
+  };
+  const kickerKeys = {
+    works: 'worksKicker',
+    certificates: 'certificatesKicker',
+    interviews: 'interviewsKicker',
+    releases: 'releasesKicker'
+  };
+  const countKeys = {
+    works: 'worksCount',
+    certificates: 'certificatesCount',
+    interviews: 'interviewsCount',
+    releases: 'releasesCount'
+  };
+  const pageSize = pageSizes[kind];
+  const items = collectionItems(artist, kind);
+  if (!pageSize || !items.length) {
+    activeCollection = '';
+    renderProfile(artist);
+    return;
+  }
+  const totalPages = Math.ceil(items.length / pageSize);
+  profilePageIndex[kind] = Math.max(0, Math.min(totalPages - 1, profilePageIndex[kind]));
+  const start = profilePageIndex[kind] * pageSize;
+  const shown = items.slice(start, start + pageSize);
+  const heading = t(titleKeys[kind]);
+  const artistName = pickText(artist.displayName, currentLang) || t('defaultSpecialty');
+  let collectionContent = '';
+  if (kind === 'works') {
+    collectionContent = `<div class="public-work-list">${shown.map((work, index) => renderWork(work, start + index)).join('')}</div>`;
+  } else if (kind === 'certificates') {
+    collectionContent = `<div class="certificate-table" role="table"><div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${shown.map(renderCertificate).join('')}</div>`;
+  } else if (kind === 'interviews') {
+    collectionContent = `<div class="public-interview-list">${shown.map(renderInterview).join('')}</div>`;
+  } else {
+    collectionContent = `<div class="public-release-list">${shown.map(renderRelease).join('')}</div>`;
+  }
+
+  document.body.classList.add('is-collection-view');
+  updateCoverValidity(artist);
+  document.title = `${heading} | ${artistName} | ${t('profileTitle')}`;
+  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>`;
+  mount.hidden = false;
+  state.hidden = true;
+  hasRendered = true;
+}
+
 function renderProfile(artist) {
+  if (activeCollection) {
+    renderCollection(artist, activeCollection);
+    return;
+  }
+  document.body.classList.remove('is-collection-view');
   const lang = currentLang;
   const works = Array.isArray(artist.works) ? artist.works : [];
   const certificates = Array.isArray(artist.certificates) ? artist.certificates : [];
@@ -472,22 +561,10 @@ function renderProfile(artist) {
   const specialty = pickText(artist.specialty, lang) || t('defaultSpecialty');
   const city = pickText(artist.city, lang) || t('unknownLocation');
   const bio = pickText(artist.bio, lang);
-  const worksPageCount = Math.max(1, Math.ceil(works.length / WORKS_PER_PAGE));
-  const certificatesPageCount = Math.max(1, Math.ceil(certificates.length / CERTIFICATES_PER_PAGE));
-  const interviewsPageCount = Math.max(1, Math.ceil(interviews.length / INTERVIEWS_PER_PAGE));
-  const releasesPageCount = Math.max(1, Math.ceil(releases.length / RELEASES_PER_PAGE));
-  profilePageIndex.works = Math.min(profilePageIndex.works, worksPageCount - 1);
-  profilePageIndex.certificates = Math.min(profilePageIndex.certificates, certificatesPageCount - 1);
-  profilePageIndex.interviews = Math.min(profilePageIndex.interviews, interviewsPageCount - 1);
-  profilePageIndex.releases = Math.min(profilePageIndex.releases, releasesPageCount - 1);
-  const worksStart = profilePageIndex.works * WORKS_PER_PAGE;
-  const certificatesStart = profilePageIndex.certificates * CERTIFICATES_PER_PAGE;
-  const worksShown = works.slice(worksStart, worksStart + WORKS_PER_PAGE);
-  const certificatesShown = certificates.slice(certificatesStart, certificatesStart + CERTIFICATES_PER_PAGE);
-  const interviewsStart = profilePageIndex.interviews * INTERVIEWS_PER_PAGE;
-  const interviewsShown = interviews.slice(interviewsStart, interviewsStart + INTERVIEWS_PER_PAGE);
-  const releasesStart = profilePageIndex.releases * RELEASES_PER_PAGE;
-  const releasesShown = releases.slice(releasesStart, releasesStart + RELEASES_PER_PAGE);
+  const worksShown = works.slice(0, WORKS_PER_PAGE);
+  const certificatesShown = certificates.slice(0, CERTIFICATES_PER_PAGE);
+  const interviewsShown = interviews.slice(0, INTERVIEWS_PER_PAGE);
+  const releasesShown = releases.slice(0, RELEASES_PER_PAGE);
   const portraitUrl = mediaUrl(artist.imageUrl);
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
@@ -500,7 +577,7 @@ function renderProfile(artist) {
       <section class="artist-hero" aria-labelledby="artist-name">
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
-          <h1 class="profile-name" id="artist-name">${escapeHtml(displayName)}</h1>
+          <h1 class="profile-name" id="artist-name" tabindex="-1">${escapeHtml(displayName)}</h1>
           ${bio ? `<p class="profile-bio${bio.length > 260 && !expanded.bio ? ' is-clamped' : ''}">${escapeHtml(bio)}</p>${bio.length > 260 ? `<button class="read-more" type="button" data-expand="bio">${escapeHtml(expanded.bio ? t('readLess') : t('readMore'))}</button>` : ''}` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
           <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
@@ -508,13 +585,13 @@ function renderProfile(artist) {
         </div>
       </section>
       <div class="profile-content-column">
-        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, worksStart + index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${renderPagination('works', works.length, WORKS_PER_PAGE)}</section>
+        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${renderMoreButton('works', works.length, WORKS_PER_PAGE)}</section>
         <div class="profile-lower-grid">
-          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderPagination('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>
+          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderMoreButton('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
-        ${interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderPagination('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : ''}
-        ${releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderPagination('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : ''}
+        ${interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderMoreButton('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : ''}
+        ${releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderMoreButton('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : ''}
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${renderSocials(artist.socials)}</section>` : ''}
         <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(interviewsCount))}</strong><span>${escapeHtml(t('interviewsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(releasesCount))}</strong><span>${escapeHtml(t('releasesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
@@ -580,13 +657,32 @@ document.addEventListener('click', (event) => {
     const step = Number(pageButton.dataset.pageStep);
     const pageSizes = { works: WORKS_PER_PAGE, certificates: CERTIFICATES_PER_PAGE, interviews: INTERVIEWS_PER_PAGE, releases: RELEASES_PER_PAGE };
     const pageSize = pageSizes[kind] || WORKS_PER_PAGE;
-    const items = Array.isArray(artistCache[kind]) ? artistCache[kind] : [];
+    const items = collectionItems(artistCache, kind);
     const finalPage = Math.max(0, Math.ceil(items.length / pageSize) - 1);
     profilePageIndex[kind] = Math.max(0, Math.min(finalPage, profilePageIndex[kind] + step));
     renderProfile(artistCache);
     const focusTarget = mount.querySelector(`[data-profile-page="${kind}"][data-page-step="${step}"]:not(:disabled)`)
       || mount.querySelector(`[data-profile-page="${kind}"][data-page-step="${-step}"]:not(:disabled)`);
     focusTarget?.focus({ preventScroll: true });
+    return;
+  }
+  const openCollection = event.target.closest('[data-open-collection]');
+  if (openCollection) {
+    const kind = openCollection.dataset.openCollection;
+    const items = collectionItems(artistCache, kind);
+    if (!artistCache || items.length <= 0) return;
+    activeCollection = kind;
+    profilePageIndex[kind] = 0;
+    renderProfile(artistCache);
+    mount.querySelector('[data-profile-collection-title]')?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return;
+  }
+  if (event.target.closest('[data-profile-home]')) {
+    activeCollection = '';
+    renderProfile(artistCache);
+    mount.querySelector('#artist-name')?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
     return;
   }
   const expand = event.target.closest('[data-expand]');

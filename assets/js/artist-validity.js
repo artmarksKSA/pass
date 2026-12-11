@@ -26,6 +26,22 @@ export function artistExpiryDate(artist) {
   return calculatedExpiry ? new Date(calculatedExpiry) : null;
 }
 
+export function isArtistExpired(artist, now = new Date(), timeZone = 'UTC') {
+  const expiry = artistExpiryDate(artist);
+  const current = parseDate(now);
+  if (!expiry || !current) return false;
+  const currentParts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(current);
+  const currentKey = ['year', 'month', 'day']
+    .map((part) => currentParts.find((entry) => entry.type === part)?.value || '')
+    .join('-');
+  return expiry.toISOString().slice(0, 10) <= currentKey;
+}
+
 export function formatArtistExpiry(value, language = 'ar') {
   const date = parseDate(value);
   if (!date) return '';

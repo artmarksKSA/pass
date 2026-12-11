@@ -50,6 +50,12 @@ class MockRange {
     return value == null ? '' : String(value);
   }
 
+  getSheet() { return this.sheet; }
+  getRow() { return this.row; }
+  getLastRow() { return this.row + this.rowCount - 1; }
+  getColumn() { return this.column; }
+  getLastColumn() { return this.column + this.columnCount - 1; }
+
   setValue(value) {
     this.sheet.ensureRow(this.row);
     this.sheet.rows[this.row - 1][this.column - 1] = value;
@@ -73,6 +79,11 @@ class MockRange {
 
   setFontWeight() { return this; }
   setBackground() { return this; }
+  setFontColor() { return this; }
+  setNumberFormat(format) {
+    this.sheet.numberFormats.push({ row: this.row, column: this.column, rowCount: this.rowCount, columnCount: this.columnCount, format });
+    return this;
+  }
 
   createTextFinder(value) {
     return new MockTextFinder(this.sheet, this.column, String(value));
@@ -98,10 +109,15 @@ class MockSheet {
   constructor(name) {
     this.name = name;
     this.rows = [];
+    this.conditionalFormatRules = [];
+    this.numberFormats = [];
   }
 
   getLastRow() { return this.rows.length; }
   getLastColumn() { return Math.max(0, ...this.rows.map((row) => row.length)); }
+  getMaxRows() { return 1000; }
+  getConditionalFormatRules() { return [...this.conditionalFormatRules]; }
+  setConditionalFormatRules(rules) { this.conditionalFormatRules = [...rules]; }
   setFrozenRows() {}
 
   ensureRow(rowNumber) {
@@ -127,6 +143,7 @@ class MockSheet {
 
 const workbook = {
   getSheetByName(name) { return sheets.get(name) || null; },
+  getSpreadsheetTimeZone: () => 'UTC',
   insertSheet(name) {
     const sheet = new MockSheet(name);
     sheets.set(name, sheet);
@@ -134,8 +151,33 @@ const workbook = {
   }
 };
 
+function conditionalRuleBuilder() {
+  const rule = { formula: '', background: '', fontColor: '', ranges: [] };
+  return {
+    whenFormulaSatisfied(formula) { rule.formula = formula; return this; },
+    setBackground(color) { rule.background = color; return this; },
+    setFontColor(color) { rule.fontColor = color; return this; },
+    setRanges(ranges) { rule.ranges = ranges; return this; },
+    build() {
+      return {
+        ...rule,
+        getBooleanCondition: () => ({
+          getCriteriaType: () => 'CUSTOM_FORMULA',
+          getCriteriaValues: () => [rule.formula]
+        }),
+        getRanges: () => rule.ranges
+      };
+    }
+  };
+}
+
 const context = {
-  SpreadsheetApp: { getActiveSpreadsheet: () => workbook, flush() {} },
+  SpreadsheetApp: {
+    getActiveSpreadsheet: () => workbook,
+    BooleanCriteria: { CUSTOM_FORMULA: 'CUSTOM_FORMULA' },
+    newConditionalFormatRule: conditionalRuleBuilder,
+    flush() {}
+  },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   PropertiesService: {
     getScriptProperties: () => ({
@@ -180,6 +222,7 @@ const context = {
     Charset: { UTF_8: 'UTF-8' },
     base64Decode: (value) => Buffer.from(value, 'base64'),
     getUuid: () => `00000000-0000-4000-8000-${String(++uuidSequence).padStart(12, '0')}`,
+    formatDate: (date) => date.toISOString().slice(0, 10),
     computeDigest: (_algorithm, value) => createHash('sha256').update(String(value)).digest(),
     base64EncodeWebSafe: (value) => Buffer.from(value).toString('base64url'),
     newBlob: (bytes, type, name) => ({ bytes, type, name })
@@ -382,10 +425,10 @@ const publicProfiles = getJsonp({ action: 'profiles' }, 'publicProfilesCallback'
 const publicArtist = publicProfiles.artists.find((artist) => artist.id === requestId);
 assert.ok(publicArtist, 'approved artists should appear in the public profile list');
 assert.deepEqual(publicArtist.socials, [{ platform: 'store', url: 'https://example.org/shop' }], 'the Apps Script profile should preserve the online-store link');
-assert.equal(publicArtist.expiresAt, addOneCalendarYear(publicArtist.approvedAt), 'the public profile should expose a one-year expiry from first approval');
+assert.equal(publicArtist.expiresAt.slice(0, 10), addOneCalendarYear(publicArtist.approvedAt).slice(0, 10), 'the public profile should expire on the one-year approval anniversary');
 const approvedRequestRow = sheets.get('الطلبات').rows.find((row) => row[0] === requestId);
 assert.equal(approvedRequestRow[20], publicArtist.approvedAt, 'approval time should be stored in the request sheet');
-assert.equal(approvedRequestRow[21], publicArtist.expiresAt, 'expiry should be stored in the request sheet');
+assert.equal(new Date(approvedRequestRow[21]).toISOString().slice(0, 10), publicArtist.expiresAt.slice(0, 10), 'expiry should be stored as a date value in the request sheet');
 const repeatedApproval = getJsonp({
   action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', cardNumber: 'BM-2026-0001'
 }, 'repeatedApprovalCallback');
@@ -393,6 +436,28 @@ assert.equal(repeatedApproval.ok, true);
 const profileAfterRepeatedApproval = getJsonp({ action: 'profiles' }, 'profileAfterRepeatedApprovalCallback').artists.find((artist) => artist.id === requestId);
 assert.equal(profileAfterRepeatedApproval.approvedAt, publicArtist.approvedAt, 'repeated approval writes must not renew the validity period');
 assert.equal(profileAfterRepeatedApproval.expiresAt, publicArtist.expiresAt, 'repeated approval writes must preserve the original expiry');
+const requestsSheet = sheets.get('الطلبات');
+const expiryRule = requestsSheet.getConditionalFormatRules()[0];
+assert.ok(expiryRule, 'the request sheet should receive expiry-date conditional formatting');
+assert.match(expiryRule.formula, /TODAY\(\)/, 'the expiry highlight should update against the current date');
+assert.equal(expiryRule.background, '#F4CCCC');
+assert.equal(expiryRule.fontColor, '#9C0006');
+assert.equal(expiryRule.ranges[0].column, 22, 'only the expiry-date column should be highlighted');
+assert.equal(requestsSheet.numberFormats.some((format) => format.column === 22 && format.format === 'yyyy-mm-dd'), true);
+const approvedWorksCount = sheets.get('الأعمال').rows.filter((row) => row[0] === requestId).length;
+approvedRequestRow[21] = '2000-01-01';
+const hiddenAfterExpiry = getJsonp({ action: 'profiles' }, 'hiddenAfterExpiryCallback');
+assert.equal(hiddenAfterExpiry.artists.some((artist) => artist.id === requestId), false, 'expired artists must disappear from the public feed');
+assert.equal(approvedRequestRow[2], 'معتمد', 'expiration must not revoke approval or delete the request');
+assert.equal(approvedRequestRow[18], 'BM-2026-0001', 'expiration must preserve the physical card number');
+assert.equal(sheets.get('الأعمال').rows.filter((row) => row[0] === requestId).length, approvedWorksCount, 'expiration must retain all artist data');
+approvedRequestRow[21] = '2099-12-31';
+const renewedArtist = getJsonp({ action: 'profiles' }, 'renewedAfterExpiryCallback').artists.find((artist) => artist.id === requestId);
+assert.ok(renewedArtist, 'a future date entered in the sheet should restore the public profile automatically');
+assert.equal(renewedArtist.expiresAt.slice(0, 10), '2099-12-31');
+approvedRequestRow[21] = publicArtist.expiresAt;
+const restoredArtist = getJsonp({ action: 'profiles' }, 'restoredAfterExpiryTestCallback').artists.find((artist) => artist.id === requestId);
+assert.ok(restoredArtist, 'the fixture expiry should be restored after testing manual renewal');
 assert.equal(publicArtist.stats.certificates, 500);
 assert.equal(publicArtist.stats.interviews, 1, 'only the explicitly selected interview should count publicly');
 assert.equal(publicArtist.stats.releases, 2, 'all request releases should count after approval');

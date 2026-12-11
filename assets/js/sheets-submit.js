@@ -4,7 +4,7 @@
  * the web app's request-size limit.
  */
 
-import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ap';
+import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209aq';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;

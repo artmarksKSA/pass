@@ -89,6 +89,7 @@ const MAX_TRANSLATION_REQUEST_CHARS = 2500;
 const MAX_DAILY_TRANSLATIONS = 3000;
 const TRANSLATION_CACHE_SECONDS = 21600;
 const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /* مفتاح الإدارة: يُقرأ من Script Properties (المفتاح ADMIN_KEY).
    لا تضع مفتاحًا فعليًا في هذا الملف — المستودع عام. */
@@ -350,11 +351,11 @@ function updateRequest_(params) {
         approvedAt = new Date().toISOString();
         expiresAt = addOneCalendarYear_(approvedAt);
         sheet.getRange(row, 21).setValue(approvedAt);
-        sheet.getRange(row, 22).setValue(expiresAt);
+        sheet.getRange(row, 22).setValue(new Date(expiresAt));
       } else if (savedApproval) {
         approvedAt = savedApproval;
         expiresAt = savedExpiry || addOneCalendarYear_(approvedAt);
-        if (!savedExpiry) sheet.getRange(row, 22).setValue(expiresAt);
+        if (!savedExpiry) sheet.getRange(row, 22).setValue(new Date(expiresAt));
       }
       /* approving issues the card: number + public files + public profile */
       if (!cardNumber) cardNumber = nextCardNumber_(sheet);
@@ -375,8 +376,9 @@ function updateRequest_(params) {
 
 function publicProfiles_(params) {
   try {
+    const today = todayDateKey_();
     const requests = readSheet_(TABS.requests, HEADERS.requests)
-      .filter((row) => row['الحالة'] === 'معتمد');
+      .filter((row) => row['الحالة'] === 'معتمد' && !requestIsExpired_(row, today));
     const editRows = readSheet_(TABS.edits, HEADERS.edits);
     const approvedIds = new Set(editRows.filter((edit) => edit['الحالة'] === 'معتمد')
       .map((edit) => edit['رقم التعديل']));
@@ -1466,6 +1468,31 @@ function normalizeIsoTimestamp_(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 }
 
+function todayDateKey_() {
+  const spreadsheet = spreadsheet_();
+  const timeZone = spreadsheet && typeof spreadsheet.getSpreadsheetTimeZone === 'function'
+    ? spreadsheet.getSpreadsheetTimeZone() : 'UTC';
+  return Utilities.formatDate(new Date(), timeZone || 'UTC', 'yyyy-MM-dd');
+}
+
+function expiryDateKey_(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (value instanceof Date) return Utilities.formatDate(value, 'UTC', 'yyyy-MM-dd');
+  const text = String(value).trim();
+  if (ISO_DATE_PATTERN.test(text)) {
+    const date = new Date(text + 'T00:00:00.000Z');
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : '';
+  }
+  const normalized = normalizeIsoTimestamp_(text);
+  return normalized ? normalized.slice(0, 10) : '';
+}
+
+function requestIsExpired_(row, today) {
+  const explicitExpiry = expiryDateKey_(row['تاريخ انتهاء الصلاحية']);
+  const expiry = explicitExpiry || (row['تاريخ الاعتماد'] ? addOneCalendarYear_(row['تاريخ الاعتماد']).slice(0, 10) : '');
+  return Boolean(expiry && expiry <= today);
+}
+
 function addOneCalendarYear_(value) {
   const normalized = normalizeIsoTimestamp_(value);
   if (!normalized) return '';
@@ -1883,14 +1910,45 @@ function sheet_(name, headers) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#F2EDE2');
     sheet.setFrozenRows(1);
-    return sheet;
+  } else {
+    /* أعمدة أُضيفت لاحقًا (مثل رقم البطاقة): يُكتب العنوان الناقص فقط. */
+    const existing = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).getDisplayValues()[0];
+    headers.forEach((header, index) => {
+      if (!String(existing[index] || '').trim()) sheet.getRange(1, index + 1).setValue(header).setFontWeight('bold').setBackground('#F2EDE2');
+    });
   }
-  /* أعمدة أُضيفت لاحقًا (مثل رقم البطاقة): يُكتب العنوان الناقص فقط. */
-  const existing = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).getDisplayValues()[0];
-  headers.forEach((header, index) => {
-    if (!String(existing[index] || '').trim()) sheet.getRange(1, index + 1).setValue(header).setFontWeight('bold').setBackground('#F2EDE2');
-  });
+  if (name === TABS.requests) ensureExpiryDateFormatting_(sheet);
   return sheet;
+}
+
+function ensureExpiryDateFormatting_(sheet) {
+  const expiryColumn = HEADERS.requests.indexOf('تاريخ انتهاء الصلاحية') + 1;
+  if (expiryColumn < 1) return;
+  const formula = '=AND($V2<>"",IF(ISNUMBER($V2),INT($V2),IFERROR(DATE(VALUE(LEFT($V2,4)),VALUE(MID($V2,6,2)),VALUE(MID($V2,9,2))),DATE(9999,1,1)))<=TODAY())';
+  const maxRows = sheet.getMaxRows();
+  const rules = sheet.getConditionalFormatRules();
+  const isExpiryRule = (rule) => {
+    const condition = rule.getBooleanCondition();
+    if (!condition || condition.getCriteriaType() !== SpreadsheetApp.BooleanCriteria.CUSTOM_FORMULA) return false;
+    const values = condition.getCriteriaValues();
+    return String(values[0] || '') === formula;
+  };
+  const alreadyCoversExpiryColumn = rules.some((rule) => isExpiryRule(rule)
+    && rule.getRanges().some((range) => range.getSheet() === sheet
+      && range.getRow() <= 2 && range.getLastRow() >= maxRows
+      && range.getColumn() <= expiryColumn && range.getLastColumn() >= expiryColumn));
+  if (alreadyCoversExpiryColumn) return;
+
+  const expiryRange = sheet.getRange(2, expiryColumn, Math.max(1, maxRows - 1), 1);
+  expiryRange.setNumberFormat('yyyy-mm-dd');
+  const retainedRules = rules.filter((rule) => !isExpiryRule(rule));
+  retainedRules.push(SpreadsheetApp.newConditionalFormatRule()
+    .whenFormulaSatisfied(formula)
+    .setBackground('#F4CCCC')
+    .setFontColor('#9C0006')
+    .setRanges([expiryRange])
+    .build());
+  sheet.setConditionalFormatRules(retainedRules);
 }
 
 /* Works whether the script is bound to the sheet (Extensions ← Apps Script)

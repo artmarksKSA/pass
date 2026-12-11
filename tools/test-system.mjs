@@ -164,7 +164,7 @@ try {
   assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209bb', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209bb', 'the demo artist icon should stay inside the GitHub Pages project path');
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
-  assert.match(applyHtml, /apply\.css\?v=20261209bb/);
+  assert.match(applyHtml, /apply\.css\?v=20261209bc/);
   assert.match(applyHtml, /apply\.js\?v=20261209ay/);
   assert.match(applyHtml, /data-i18n="viewSample">نموذج<\/a>/, 'the application sample link should be labeled as a model');
   assert.match(applyScript, /viewSample: 'نموذج'/);
@@ -197,7 +197,7 @@ try {
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209bb/);
+  assert.match(applyHtml, /apply\.css\?v=20261209bc/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(adminHtml, /admin\.js\?v=20261209ax/);
   assert.match(applyScript, /translateMissingDrafts/);
@@ -273,7 +273,7 @@ try {
   assert.match(applyScript, /artist: '<img class="upload-artist-icon" src="\.\.\/assets\/icons\/artist-at-work\.svg\?v=20261209ay"/, 'the application form should load the downloaded artist icon in its photo upload control');
   assert.match(applyScript, /const iconKey = kind === 'certificate' \? 'file' : kind === 'profile' \? 'artist' : 'image';/, 'the artist icon should be used for profile photos while work uploads keep the image icon');
   assert.match(applyStyles, /\.upload-artist-icon \{[^}]*object-fit: contain;/, 'the artist icon should keep its proportions in the application form');
-  assert.match(applyStyles, /\.apply-header \.brand img \{ width: 60px; height: 74px; \}/, 'the application page should show a larger brand mark');
+  assert.match(baseStyles, /\.brand img \{ width: 60px; height: 74px; object-fit: contain; \}/, 'all site headers should show the larger brand mark');
   assert.match(profileStyles, /\.artist-portrait > img\[src\*="artist-at-work\.svg"\] \{[^}]*object-fit: contain;/, 'the square artist icon should not be cropped on the sample profile');
   assert.match(applyScript, /profile-image/, 'the application form should upload an artist photo or logo');
   assert.match(applyHtml, /name="social-store"[^>]*type="url"/, 'the artist contact form should collect an online-store URL');

@@ -19,6 +19,7 @@
 .artist-portrait > img[src*="artist-at-work.svg"] { inset: 0; width: 92%; height: 92%; margin: auto; object-fit: contain; }
 .artist-portrait-placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
 .artist-portrait-placeholder img { width: 34%; height: auto; max-height: 46%; object-fit: contain; opacity: .9; }
+.artist-portrait-placeholder img[src*="artist-at-work.svg"] { width: 48%; max-height: 62%; opacity: 1; }
 
 .artist-hero-copy { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; }
 .artist-hero-copy > * { max-width: 100%; }

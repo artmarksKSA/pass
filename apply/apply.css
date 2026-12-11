@@ -30,7 +30,7 @@
 .application-form { display: grid; gap: 16px; }
 .form-section { min-width: 0; padding: clamp(22px, 3vw, 38px); border-radius: var(--r-md); background: var(--surface); box-shadow: none; }
 .section-heading { display: flex; align-items: flex-start; gap: 14px; margin-block-end: 22px; padding-block-end: 18px; border-bottom: 1px solid var(--line); }
-.section-index { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border: 1px solid rgba(14, 74, 69, .16); border-radius: var(--r-sm); color: var(--paper); background: var(--petrol); box-shadow: 0 5px 14px rgba(14, 74, 69, .12); font-size: 18px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; direction: ltr; }
+.section-index { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border: 0; border-radius: 0; color: var(--petrol); background: transparent; box-shadow: none; font-size: 18px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; direction: ltr; }
 .section-heading h2 { margin: 0; color: var(--ink); font-size: 22px; font-weight: 800; line-height: 1.4; }
 .section-heading p { margin: 4px 0 0; color: var(--ink-soft); font-size: 14.5px; }
 .section-heading-with-action { align-items: center; }

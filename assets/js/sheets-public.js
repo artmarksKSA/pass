@@ -80,7 +80,13 @@ export async function loadSubmissionCapabilities() {
     || !Number.isSafeInteger(maxItemsPerChunk) || maxItemsPerChunk < 1) {
     throw new Error('sheets-upload-protocol-outdated');
   }
-  return { ...payload, maxItemsPerType, maxItemsPerChunk };
+  return {
+    ...payload,
+    maxItemsPerType,
+    maxItemsPerChunk,
+    interviewProtocol: Number(payload.interviewProtocol) || 0,
+    releaseProtocol: Number(payload.releaseProtocol) || 0
+  };
 }
 
 export async function loadSubmissionStatus(requestId) {

@@ -218,6 +218,8 @@ assert.deepEqual(capabilities, {
   uploadProtocol: 2,
   maxItemsPerType: 500,
   maxItemsPerChunk: 4,
+  interviewProtocol: 1,
+  releaseProtocol: 1,
   artistLogin: 1,
   artistEditSessions: 1
 });
@@ -251,10 +253,15 @@ const started = post({
   action: 'start',
   requestId,
   submittedAt: '2026-12-09T10:00:00.000Z',
-  profile: { displayName: { ar: 'فنانة اختبار', en: 'Test Artist' }, exhibitionCount: 400 },
+  profile: {
+    displayName: { ar: 'فنانة اختبار', en: 'Test Artist' }, exhibitionCount: 400,
+    socials: [{ platform: 'store', url: 'https://example.org/shop' }]
+  },
   contact: { email: 'artist@example.invalid', phone: '+48 123 456 789' },
   worksCount: 500,
   certificatesCount: 500,
+  interviewsCount: 2,
+  releasesCount: 2,
   profileImage: null
 });
 assert.equal(started.ok, true);
@@ -281,6 +288,24 @@ function makeCertificate(index) {
   };
 }
 
+function makeInterview(index) {
+  return {
+    index,
+    title: { ar: `مقابلة ${index + 1}`, en: `Interview ${index + 1}` },
+    url: `https://example.org/interviews/${index + 1}`
+  };
+}
+
+function makeRelease(index) {
+  return {
+    index,
+    type: { ar: 'برنامج فني', en: 'Art program' },
+    title: { ar: `إصدار ${index + 1}`, en: `Release ${index + 1}` },
+    description: { ar: `وصف الإصدار ${index + 1}`, en: `Description ${index + 1}` },
+    url: index === 1 ? '' : `https://example.org/releases/${index + 1}`
+  };
+}
+
 const firstWorkBatch = [0, 1, 2, 3].map(makeWork);
 assert.equal(post({ action: 'append', requestId, kind: 'works', items: firstWorkBatch }).ok, true);
 assert.equal(post({ action: 'append', requestId, kind: 'works', items: firstWorkBatch }).ok, true, 'replayed batches should be idempotent');
@@ -290,7 +315,19 @@ for (let offset = 4; offset < 500; offset += 4) {
 for (let offset = 0; offset < 500; offset += 4) {
   assert.equal(post({ action: 'append', requestId, kind: 'certificates', items: Array.from({ length: 4 }, (_, index) => makeCertificate(offset + index)) }).ok, true);
 }
-assert.equal(driveFiles.length, 1000, 'replaying a batch must not duplicate Drive files');
+assert.equal(post({
+  action: 'append', requestId, kind: 'interviews', items: [makeInterview(0), makeInterview(1)]
+}).ok, true, 'interview links should be staged without uploading files');
+assert.equal(post({
+  action: 'append', requestId, kind: 'interviews', items: [{ ...makeInterview(1), url: 'http://example.org/not-secure' }]
+}).ok, false, 'interviews must use valid HTTPS URLs');
+assert.equal(post({
+  action: 'append', requestId, kind: 'releases', items: [makeRelease(0), makeRelease(1)]
+}).ok, true, 'releases should be staged without file uploads');
+assert.equal(post({
+  action: 'append', requestId, kind: 'releases', items: [{ ...makeRelease(0), url: 'http://example.org/not-secure' }]
+}).ok, false, 'release links must be HTTPS when supplied');
+assert.equal(driveFiles.length, 1000, 'replaying a batch must not duplicate Drive files and metadata-only items must not create files');
 
 const completed = post({ action: 'complete', requestId });
 assert.equal(completed.ok, true);
@@ -300,6 +337,10 @@ assert.equal(status.expectedWorks, 500);
 assert.equal(status.expectedCertificates, 500);
 assert.equal(status.savedWorks, 500);
 assert.equal(status.savedCertificates, 500);
+assert.equal(status.expectedInterviews, 2);
+assert.equal(status.savedInterviews, 2);
+assert.equal(status.expectedReleases, 2);
+assert.equal(status.savedReleases, 2);
 assert.equal(status.requestId, requestId);
 
 const pendingId = 'REQ-2026-PENDING000000001';
@@ -319,14 +360,28 @@ assert.equal(adminList.ok, true);
 assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === requestId), true);
 assert.equal(adminList.requests.find((row) => row['رقم الطلب'] === requestId)['عدد المعارض'], '400');
 assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === pendingId), false, 'unfinished uploads must stay out of the admin queue');
+const stagedInterviews = adminList.interviews.filter((row) => row['رقم الطلب'] === requestId);
+assert.equal(stagedInterviews.length, 2);
+assert.equal(stagedInterviews.every((row) => row['النشر للعامة'] === ''), true, 'all interview records must remain private before review');
+const stagedReleases = adminList.releases.filter((row) => row['رقم الطلب'] === requestId);
+assert.equal(stagedReleases.length, 2);
+assert.equal(stagedReleases.every((row) => row['النشر للعامة'] === 'لا'), true, 'all release records stay private before request approval');
 assert.equal(post({ action: 'complete', requestId: pendingId }).ok, false, 'an incomplete request cannot be finalized');
+const invalidInterviewApproval = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', publishInterviews: 'true',
+  publishInterviewSelection: '111'
+}, 'invalidInterviewApprovalCallback');
+assert.equal(invalidInterviewApproval.ok, false, 'the backend must reject selections that do not match this request');
+assert.equal(sheets.get('الطلبات').rows.find((row) => row[0] === requestId)[2], 'جديد', 'invalid publication choices must not approve the request');
 const approval = getJsonp({
-  action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', cardNumber: 'BM-2026-0001'
+  action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', cardNumber: 'BM-2026-0001',
+  publishInterviews: 'true', publishInterviewSelection: '01'
 }, 'approvalCallback');
 assert.equal(approval.ok, true);
 const publicProfiles = getJsonp({ action: 'profiles' }, 'publicProfilesCallback');
 const publicArtist = publicProfiles.artists.find((artist) => artist.id === requestId);
 assert.ok(publicArtist, 'approved artists should appear in the public profile list');
+assert.deepEqual(publicArtist.socials, [{ platform: 'store', url: 'https://example.org/shop' }], 'the Apps Script profile should preserve the online-store link');
 assert.equal(publicArtist.expiresAt, addOneCalendarYear(publicArtist.approvedAt), 'the public profile should expose a one-year expiry from first approval');
 const approvedRequestRow = sheets.get('الطلبات').rows.find((row) => row[0] === requestId);
 assert.equal(approvedRequestRow[20], publicArtist.approvedAt, 'approval time should be stored in the request sheet');
@@ -339,6 +394,44 @@ const profileAfterRepeatedApproval = getJsonp({ action: 'profiles' }, 'profileAf
 assert.equal(profileAfterRepeatedApproval.approvedAt, publicArtist.approvedAt, 'repeated approval writes must not renew the validity period');
 assert.equal(profileAfterRepeatedApproval.expiresAt, publicArtist.expiresAt, 'repeated approval writes must preserve the original expiry');
 assert.equal(publicArtist.stats.certificates, 500);
+assert.equal(publicArtist.stats.interviews, 1, 'only the explicitly selected interview should count publicly');
+assert.equal(publicArtist.stats.releases, 2, 'all request releases should count after approval');
+assert.equal(publicArtist.stats.achievements, 503, 'published interviews and releases are included in the achievement counter');
+assert.equal(publicArtist.interviews.length, 1);
+assert.equal(publicArtist.interviews[0].title.en, 'Interview 2');
+assert.equal(publicArtist.releases.length, 2);
+assert.equal(publicArtist.releases[0].title.en, 'Release 1');
+assert.equal(publicArtist.releases[1].url, '', 'release URLs may be empty');
+const requestEditorLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId }, 'requestEditorLinkCallback');
+const requestEditor = getJsonp({ action: 'artist-editor', requestId, token: requestEditorLink.token }, 'requestEditorCallback');
+assert.equal(requestEditor.counts.interviews, 2, 'the artist editor counts published and private links toward the cap');
+assert.equal(requestEditor.limits.maxNewInterviews, 498);
+assert.equal(requestEditor.counts.releases, 2);
+assert.equal(requestEditor.limits.maxNewReleases, 498);
+
+const emptyInterviewSelectionRequestId = 'REQ-2026-EMPTYINT00000001';
+assert.equal(post({
+  action: 'start', requestId: emptyInterviewSelectionRequestId, worksCount: 1, certificatesCount: 0, interviewsCount: 2,
+  profile: { displayName: { ar: 'فنانة اختيار فارغ', en: 'Empty Selection Artist' } }, contact: {}, profileImage: null
+}).ok, true);
+assert.equal(post({ action: 'append', requestId: emptyInterviewSelectionRequestId, kind: 'works', items: [makeWork(0)] }).ok, true);
+assert.equal(post({ action: 'append', requestId: emptyInterviewSelectionRequestId, kind: 'interviews', items: [makeInterview(0), makeInterview(1)] }).ok, true);
+assert.equal(post({ action: 'complete', requestId: emptyInterviewSelectionRequestId }).ok, true);
+const emptySelectionApproval = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId: emptyInterviewSelectionRequestId, status: 'معتمد',
+  cardNumber: 'BM-2026-0002', publishInterviews: 'true', publishInterviewSelection: ''
+}, 'emptyInterviewSelectionApprovalCallback');
+assert.equal(emptySelectionApproval.ok, true, 'an explicit empty selection is valid and keeps all submitted interviews private');
+const emptySelectionArtist = getJsonp({ action: 'profiles' }, 'emptySelectionProfilesCallback').artists
+  .find((artist) => artist.id === emptyInterviewSelectionRequestId);
+assert.equal(emptySelectionArtist.interviews.length, 0);
+assert.equal(emptySelectionArtist.stats.interviews, 0);
+assert.equal(emptySelectionArtist.stats.achievements, 0);
+const unpublishedInterviewRows = getJsonp({ action: 'list', key: 'test-admin-key' }, 'emptySelectionListCallback')
+  .interviews.filter((row) => row['رقم الطلب'] === emptyInterviewSelectionRequestId);
+assert.equal(unpublishedInterviewRows.length, 2);
+assert.equal(unpublishedInterviewRows.every((row) => row['النشر للعامة'] === 'لا'), true);
+
 assert.equal(publicArtist.certificates.length, publicArtist.stats.certificates, 'the visible certificate list should match the public counter');
 assert.deepEqual(publicArtist.certificates[0], {
   title: { ar: 'شهادة 1', en: 'Certificate 1' },
@@ -378,6 +471,8 @@ assert.equal(invalidEditor.error, 'artist-edit-link-invalid');
 const editor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'artistEditorCallback');
 assert.equal(editor.ok, true);
 assert.equal(editor.counts.works, 1);
+assert.equal(editor.counts.interviews, 0);
+assert.equal(editor.limits.maxNewInterviews, 500);
 assert.deepEqual(post({ action: 'artist-login-request', email: 'unknown@example.invalid' }), { ok: true });
 assert.equal(sentEmails.length, 0, 'unknown emails must not receive a sign-in message');
 assert.deepEqual(post({ action: 'artist-login-request', email: ' EDIT@example.invalid ' }), { ok: true });
@@ -419,7 +514,7 @@ const fullProfile = {
 const editChangeId = 'EDIT-APPS-SCRIPT-0001';
 assert.equal(post({
   action: 'artist-edit-start', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId,
-  profile: fullProfile, worksCount: 1, certificatesCount: 1
+  profile: fullProfile, worksCount: 1, certificatesCount: 1, interviewsCount: 2, releasesCount: 1
 }).ok, true);
 const appendedEditWork = post({
   action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'works', items: [makeWork(0)]
@@ -427,6 +522,22 @@ const appendedEditWork = post({
 assert.equal(appendedEditWork.ok, true, JSON.stringify(appendedEditWork));
 assert.equal(post({
   action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'certificates', items: [makeCertificate(0)]
+}).ok, true);
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'interviews',
+  items: [{ ...makeInterview(0), url: 'http://example.org/not-secure' }]
+}).ok, false, 'artist edits must reject non-HTTPS interview links');
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'interviews',
+  items: [makeInterview(0), makeInterview(1)]
+}).ok, true);
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'releases',
+  items: [{ ...makeRelease(0), url: 'http://example.org/not-secure' }]
+}).ok, false, 'artist edits must reject non-HTTPS release URLs');
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'releases',
+  items: [makeRelease(0)]
 }).ok, true);
 assert.equal(getJsonp({ action: 'profiles' }, 'profilesBeforeEditApprovalCallback').artists.find((artist) => artist.id === editRequestId).displayName.en, 'Artist Edit Test', 'staged profile changes stay unpublished');
 assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId }).ok, true);
@@ -438,9 +549,13 @@ assert.equal(editsList.edits.length, 1, 'the admin list should include a pending
 assert.equal(editsList.edits[0]['عدد المعارض قبل التعديل'], '2', 'each proposal should persist its pre-approval exhibition count for recovery');
 assert.equal(editsList.editWorks.length, 1);
 assert.equal(editsList.editCertificates.length, 1);
+assert.equal(editsList.editInterviews.length, 2);
+assert.equal(editsList.editInterviews.every((item) => item['الرابط'].startsWith('https://')), true);
+assert.equal(editsList.editReleases.length, 1);
+assert.equal(editsList.editReleases[0]['العنوان (إنجليزي)'], 'Release 1');
 const rejectedAdminDecision = getJsonp({ action: 'review-artist-edit', key: 'wrong', changeId: editChangeId, decision: 'approve' }, 'wrongEditReviewCallback');
 assert.equal(rejectedAdminDecision.error, 'admin-key-invalid');
-const approvedEdit = getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: editChangeId, decision: 'approve', note: 'تمت المراجعة' }, 'approveArtistEditCallback');
+const approvedEdit = getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: editChangeId, decision: 'approve', note: 'تمت المراجعة', publishInterviewSelection: '10' }, 'approveArtistEditCallback');
 assert.equal(approvedEdit.ok, true, JSON.stringify(approvedEdit));
 const updatedArtist = getJsonp({ action: 'profiles' }, 'profilesAfterEditApprovalCallback').artists.find((artist) => artist.id === editRequestId);
 assert.equal(updatedArtist.displayName.en, 'Artist Edit Test', 'artist-edit proposals must not change name or other identity fields');
@@ -448,27 +563,73 @@ assert.equal(updatedArtist.stats.exhibitions, 7);
 assert.deepEqual(updatedArtist.socials, [{ platform: 'website', url: 'https://example.org/artist' }]);
 assert.equal(updatedArtist.works.length, 2);
 assert.equal(updatedArtist.certificates.length, 2, 'approved certificate details should be included in the public counter');
+assert.equal(updatedArtist.interviews.length, 1, 'only the explicitly selected new interview should be published');
+assert.equal(updatedArtist.stats.interviews, 1);
+assert.equal(updatedArtist.releases.length, 1, 'all releases added in an approved artist edit become public');
+assert.equal(updatedArtist.releases[0].type.en, 'Art program');
+assert.equal(updatedArtist.releases[0].title.en, 'Release 1');
+assert.equal(updatedArtist.stats.releases, 1);
+assert.equal(updatedArtist.stats.achievements, 4, 'the profile achievement counter includes interviews and releases');
+assert.equal(updatedArtist.interviews.some((item) => item.title.en === 'Interview 1'), true);
+assert.equal(updatedArtist.interviews.some((item) => item.title.en === 'Interview 2'), false, 'unchecked artist-edit interviews remain private');
 assert.equal('fileUrl' in updatedArtist.certificates[1], false, 'certificate file URLs must remain private');
 const addedImageId = new URL(updatedArtist.works[1].imageUrl).searchParams.get('id');
 const approvedEditList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'approvedEditListCallback');
 const addedCertificateRow = approvedEditList.certificates.find((row) => row['مصدر التعديل'] === `${editChangeId}:1`);
 const addedCertificateId = addedCertificateRow['رابط الملف'].match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1];
+const addedReleaseRow = approvedEditList.releases.find((row) => row['مصدر التعديل'] === `${editChangeId}:1`);
+assert.equal(addedReleaseRow?.['النشر للعامة'], 'نعم', 'approved release rows should be publicly marked');
 assert.ok(addedImageId && sharedDriveFiles.has(addedImageId), 'the new artwork image should become public only after approval');
 assert.equal(sharedDriveFiles.has(addedCertificateId), false, 'the approved certificate file should still remain private');
+
+const emptyInterviewEditChangeId = 'EDIT-APPS-EMPTY-0001';
+assert.equal(post({
+  action: 'artist-edit-start', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: emptyInterviewEditChangeId,
+  profile: { exhibitionCount: 7 }, worksCount: 0, certificatesCount: 0, interviewsCount: 1
+}).ok, true);
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken,
+  changeId: emptyInterviewEditChangeId, kind: 'interviews',
+  items: [{ ...makeInterview(0), title: { ar: 'مقابلة غير منشورة', en: 'Unpublished Edit Interview' } }]
+}).ok, true);
+assert.equal(post({
+  action: 'artist-edit-complete', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: emptyInterviewEditChangeId
+}).ok, true);
+const emptyInterviewEditApproval = getJsonp({
+  action: 'review-artist-edit', key: 'test-admin-key', changeId: emptyInterviewEditChangeId,
+  decision: 'approve', publishInterviewSelection: ''
+}, 'emptyInterviewEditApprovalCallback');
+assert.equal(emptyInterviewEditApproval.ok, true, 'an empty artist-edit selection is valid');
+const artistAfterEmptyInterviewEdit = getJsonp({ action: 'profiles' }, 'profilesAfterEmptyInterviewEditCallback').artists
+  .find((artist) => artist.id === editRequestId);
+assert.equal(artistAfterEmptyInterviewEdit.interviews.length, 1, 'an empty edit selection preserves prior public interviews only');
+assert.equal(artistAfterEmptyInterviewEdit.stats.interviews, 1);
+assert.equal(artistAfterEmptyInterviewEdit.interviews.some((item) => item.title.en === 'Unpublished Edit Interview'), false);
+const emptyEditInterviewRow = getJsonp({ action: 'list', key: 'test-admin-key' }, 'emptyEditInterviewListCallback')
+  .interviews.find((item) => item['مصدر التعديل'] === `${emptyInterviewEditChangeId}:1`);
+assert.equal(emptyEditInterviewRow['النشر للعامة'], 'لا');
 
 const interruptedChangeId = 'EDIT-APPS-RETRY-0001';
 assert.equal(post({
   action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId,
-  profile: { exhibitionCount: 8 }, worksCount: 1, certificatesCount: 0
+  profile: { exhibitionCount: 8 }, worksCount: 1, certificatesCount: 0, interviewsCount: 2, releasesCount: 1
 }).ok, true);
 assert.equal(post({
   action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId,
   kind: 'works', items: [makeWork(0)]
 }).ok, true);
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId,
+  kind: 'interviews', items: [makeInterview(0), makeInterview(1)]
+}).ok, true);
+assert.equal(post({
+  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId,
+  kind: 'releases', items: [makeRelease(0)]
+}).ok, true);
 assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: interruptedChangeId }).ok, true);
 failAfterNextAppendOnSheet = 'الأعمال';
 const failedApproval = getJsonp({
-  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve'
+  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve', publishInterviewSelection: '10'
 }, 'interruptedArtistEditApprovalCallback');
 assert.equal(failedApproval.ok, false, 'the simulated spreadsheet error should interrupt approval');
 const recoveredStatus = getJsonp({
@@ -499,6 +660,9 @@ const recoverableList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'rec
 const recoverableEdit = recoverableList.edits.find((row) => row['رقم التعديل'] === interruptedChangeId);
 assert.equal(recoverableEdit?.['الحالة'], 'جارٍ الاعتماد', 'the admin endpoint must return interrupted approvals');
 assert.equal(recoverableList.editWorks.some((row) => row['رقم التعديل'] === interruptedChangeId), true);
+assert.equal(recoverableEdit['اختيار نشر المقابلات'], '10', 'the compact publication choices must persist across an interrupted approval');
+assert.equal(recoverableList.editInterviews.filter((row) => row['رقم التعديل'] === interruptedChangeId).length, 2);
+assert.equal(recoverableList.editReleases.filter((row) => row['رقم التعديل'] === interruptedChangeId).length, 1);
 failAfterNextEditStatusValue = 'معتمد';
 const failedRetry = getJsonp({
   action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve'
@@ -508,20 +672,31 @@ const rolledBackCounts = requestSheetForRecovery.getRange(requestRowForRecovery,
 assert.equal(rolledBackCounts[0], 2, 'retry failure must restore the original work count');
 assert.equal(rolledBackCounts[1], 2, 'retry failure must restore the original certificate count');
 assert.equal(rolledBackCounts[4], 7, 'retry failure must restore the original exhibition count, not the interrupted values');
+assert.equal(requestSheetForRecovery.getRange(requestRowForRecovery, 24).getValue(), 1, 'retry failure must restore the prior release count');
 assert.equal(editsSheetForRecovery.getRange(interruptedRow, 4).getDisplayValue(), 'بانتظار الموافقة');
 const stillPrivateAfterRetryFailure = getJsonp({ action: 'profiles' }, 'profileAfterFailedRetryCallback').artists.find((artist) => artist.id === editRequestId);
 assert.equal(stillPrivateAfterRetryFailure.stats.exhibitions, 7);
 assert.equal(stillPrivateAfterRetryFailure.works.length, 2);
 const retriedApproval = getJsonp({
-  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve'
+  action: 'review-artist-edit', key: 'test-admin-key', changeId: interruptedChangeId, decision: 'approve',
+  publishInterviewSelection: recoverableEdit['اختيار نشر المقابلات']
 }, 'retriedArtistEditApprovalCallback');
 assert.equal(retriedApproval.ok, true, JSON.stringify(retriedApproval));
 const afterRetryProfile = getJsonp({ action: 'profiles' }, 'profileAfterApprovalRetryCallback').artists.find((artist) => artist.id === editRequestId);
 assert.equal(afterRetryProfile.stats.exhibitions, 8, 'retry should apply the proposed exhibition count');
 assert.equal(afterRetryProfile.works.length, 3, 'retry should publish the staged work exactly once');
+assert.equal(afterRetryProfile.releases.length, 2, 'retry should publish the staged release exactly once');
+assert.equal(afterRetryProfile.stats.releases, 2);
+assert.equal(afterRetryProfile.interviews.length, 2, 'recovery must restore the saved interview selection without publishing the unchecked item');
+assert.equal(afterRetryProfile.stats.interviews, 2);
+assert.equal(afterRetryProfile.interviews.filter((item) => item.title.en === 'Interview 1').length, 2);
+assert.equal(afterRetryProfile.interviews.some((item) => item.title.en === 'Interview 2'), false);
 const retryWorkRows = getJsonp({ action: 'list', key: 'test-admin-key' }, 'retryApprovalAdminListCallback').works
   .filter((row) => row['مصدر التعديل'] === `${interruptedChangeId}:1`);
 assert.equal(retryWorkRows.length, 1, 'retry should not duplicate a row saved before the failure');
+const retryReleaseRows = getJsonp({ action: 'list', key: 'test-admin-key' }, 'retryApprovalReleaseListCallback').releases
+  .filter((row) => row['مصدر التعديل'] === `${interruptedChangeId}:1`);
+assert.equal(retryReleaseRows.length, 1, 'retry should not duplicate a release row saved before the failure');
 
 const rejectedChangeId = 'EDIT-APPS-SCRIPT-REJECT1';
 assert.equal(post({

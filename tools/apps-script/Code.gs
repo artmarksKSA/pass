@@ -8,11 +8,11 @@
  *      (لأول نشر: New deployment ← Web app؛ وإذا تغيّر الرابط حدّث sheets-config.js)
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Authorize صلاحيات الشيت والبريد (MailApp) والترجمة (LanguageApp) عند الطلب؛ تأكد أن action=capabilities يعيد uploadProtocol: 2
+ *   4. Authorize صلاحيات الشيت والبريد (MailApp) والترجمة (LanguageApp) عند الطلب؛ تأكد أن action=capabilities يعيد uploadProtocol: 2 وinterviewProtocol: 1 وreleaseProtocol: 1
  *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
  *      (بدونه ترفض لوحة الإدارة قراءة الطلبات). ARTIST_ACCESS_URL اختياري لتغيير رابط صفحة دخول الفنان.
  *
- * الشيت يحتاج ثلاث تبويبات: الطلبات، الأعمال، الشهادات (تُنشأ تلقائيًا إن لم توجد).
+ * تُنشأ تلقائيًا عند الحاجة تبويبات الطلبات والأعمال والشهادات والمقابلات والإصدارات وتعديلات الفنانين، وأعمال وشهادات ومقابلات وإصدارات التعديل.
  * المرفقات تُحفظ في مجلد Drive باسم "بصمات فن — مرفقات الطلبات".
  */
 
@@ -20,9 +20,13 @@ const TABS = {
   requests: 'الطلبات',
   works: 'الأعمال',
   certificates: 'الشهادات',
+  interviews: 'المقابلات',
+  releases: 'الإصدارات',
   edits: 'تعديلات الفنانين',
   editWorks: 'أعمال التعديل',
-  editCertificates: 'شهادات التعديل'
+  editCertificates: 'شهادات التعديل',
+  editInterviews: 'مقابلات التعديل',
+  editReleases: 'إصدارات التعديل'
 };
 
 const HEADERS = {
@@ -31,7 +35,7 @@ const HEADERS = {
     'المدينة (عربي)', 'المدينة (إنجليزي)', 'التخصص (عربي)', 'التخصص (إنجليزي)',
     'النبذة (عربي)', 'النبذة (إنجليزي)', 'البريد', 'الجوال', 'روابط التواصل',
     'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة', 'عدد المعارض',
-    'تاريخ الاعتماد', 'تاريخ انتهاء الصلاحية'
+    'تاريخ الاعتماد', 'تاريخ انتهاء الصلاحية', 'عدد المقابلات', 'عدد الإصدارات'
   ],
   works: [
     'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
@@ -41,9 +45,20 @@ const HEADERS = {
     'رقم الطلب', 'ترتيب الشهادة', 'العنوان (عربي)', 'العنوان (إنجليزي)',
     'الجهة (عربي)', 'الجهة (إنجليزي)', 'السنة', 'رابط الملف', 'مصدر التعديل'
   ],
+  interviews: [
+    'رقم الطلب', 'ترتيب المقابلة', 'معرف المقابلة', 'العنوان (عربي)', 'العنوان (إنجليزي)',
+    'الرابط', 'النشر للعامة', 'مصدر التعديل'
+  ],
+  releases: [
+    'رقم الطلب', 'ترتيب الإصدار', 'معرف الإصدار', 'النوع (عربي)', 'النوع (إنجليزي)',
+    'العنوان (عربي)', 'العنوان (إنجليزي)', 'الوصف (عربي)', 'الوصف (إنجليزي)',
+    'الرابط', 'النشر للعامة', 'مصدر التعديل'
+  ],
   edits: [
     'رقم التعديل', 'رقم الطلب', 'تاريخ الإرسال', 'الحالة', 'بيانات الملف المقترحة',
-    'عدد الأعمال الحالية', 'عدد الشهادات الحالية', 'عدد الأعمال الجديدة', 'عدد الشهادات الجديدة', 'ملاحظات الإدارة', 'عدد المعارض قبل التعديل'
+    'عدد الأعمال الحالية', 'عدد الشهادات الحالية', 'عدد الأعمال الجديدة', 'عدد الشهادات الجديدة', 'ملاحظات الإدارة', 'عدد المعارض قبل التعديل',
+    'عدد المقابلات الحالية', 'عدد المقابلات الجديدة', 'اختيار نشر المقابلات',
+    'عدد الإصدارات الحالية', 'عدد الإصدارات الجديدة'
   ],
   editWorks: [
     'رقم التعديل', 'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
@@ -52,6 +67,13 @@ const HEADERS = {
   editCertificates: [
     'رقم التعديل', 'رقم الطلب', 'ترتيب الشهادة', 'العنوان (عربي)', 'العنوان (إنجليزي)',
     'الجهة (عربي)', 'الجهة (إنجليزي)', 'السنة', 'رابط الملف'
+  ],
+  editInterviews: [
+    'رقم التعديل', 'رقم الطلب', 'ترتيب المقابلة', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'الرابط'
+  ],
+  editReleases: [
+    'رقم التعديل', 'رقم الطلب', 'ترتيب الإصدار', 'النوع (عربي)', 'النوع (إنجليزي)',
+    'العنوان (عربي)', 'العنوان (إنجليزي)', 'الوصف (عربي)', 'الوصف (إنجليزي)', 'الرابط'
   ]
 };
 
@@ -106,6 +128,8 @@ function doGet(e) {
     uploadProtocol: 2,
     maxItemsPerType: MAX_ITEMS_PER_TYPE,
     maxItemsPerChunk: MAX_ITEMS_PER_BATCH,
+    interviewProtocol: 1,
+    releaseProtocol: 1,
     artistLogin: 1,
     artistEditSessions: 1
   });
@@ -121,13 +145,20 @@ function uploadStatus_(params) {
   try {
     const requests = sheet_(TABS.requests, HEADERS.requests);
     const found = requests.getRange('A:A').createTextFinder(requestId).matchEntireCell(true).findNext();
-    if (!found) return reply_(params, { ok: true, requestId, status: 'missing', savedWorks: 0, savedCertificates: 0 });
+    if (!found) return reply_(params, {
+      ok: true, requestId, status: 'missing', expectedInterviews: 0, expectedReleases: 0,
+      savedWorks: 0, savedCertificates: 0, savedInterviews: 0, savedReleases: 0
+    });
     const row = found.getRow();
     const currentStatus = requests.getRange(row, 3).getDisplayValue();
     const expectedWorks = Number(requests.getRange(row, 16).getValue()) || 0;
     const expectedCertificates = Number(requests.getRange(row, 17).getValue()) || 0;
+    const expectedInterviews = Number(requests.getRange(row, 23).getValue()) || 0;
+    const expectedReleases = Number(requests.getRange(row, 24).getValue()) || 0;
     const savedWorks = countItemsForRequest_(TABS.works, HEADERS.works, requestId);
     const savedCertificates = countItemsForRequest_(TABS.certificates, HEADERS.certificates, requestId);
+    const savedInterviews = countItemsForRequest_(TABS.interviews, HEADERS.interviews, requestId);
+    const savedReleases = countItemsForRequest_(TABS.releases, HEADERS.releases, requestId);
     return reply_(params, {
       ok: true,
       requestId,
@@ -135,8 +166,12 @@ function uploadStatus_(params) {
       applicationId: requestId,
       expectedWorks,
       expectedCertificates,
+      expectedInterviews,
+      expectedReleases,
       savedWorks,
-      savedCertificates
+      savedCertificates,
+      savedInterviews,
+      savedReleases
     });
   } catch (error) {
     return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
@@ -264,9 +299,13 @@ function listRequests_(params) {
       requests,
       works: readSheet_(TABS.works, HEADERS.works).filter((row) => editItemIsVisible_(row, approvedEditIds)),
       certificates: readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => editItemIsVisible_(row, approvedEditIds)),
+      interviews: readSheet_(TABS.interviews, HEADERS.interviews).filter((row) => editItemIsVisible_(row, approvedEditIds)),
+      releases: readSheet_(TABS.releases, HEADERS.releases).filter((row) => editItemIsVisible_(row, approvedEditIds)),
       edits,
       editWorks: readSheet_(TABS.editWorks, HEADERS.editWorks).filter((row) => editIds.has(row['رقم التعديل'])),
       editCertificates: readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((row) => editIds.has(row['رقم التعديل'])),
+      editInterviews: readSheet_(TABS.editInterviews, HEADERS.editInterviews).filter((row) => editIds.has(row['رقم التعديل'])),
+      editReleases: readSheet_(TABS.editReleases, HEADERS.editReleases).filter((row) => editIds.has(row['رقم التعديل'])),
       generatedAt: new Date().toISOString()
     });
   } catch (error) {
@@ -287,6 +326,16 @@ function updateRequest_(params) {
     const row = found.getRow();
     const previousStatus = sheet.getRange(row, 3).getDisplayValue();
     const status = String(params.status || '').trim();
+    const publishInterviews = String(params.publishInterviews || '') === 'true';
+    let publishInterviewIds = [];
+    if (publishInterviews) {
+      const selection = selectedInterviewIdsForRequest_(requestId, params);
+      if (!selection.ok) return reply_(params, { ok: false, error: selection.error });
+      publishInterviewIds = selection.ids;
+      /* Set the choices before approval: the public feed also requires the
+         request itself to be approved. */
+      if (status === 'معتمد') setInterviewPublication_(requestId, publishInterviewIds);
+    }
     if (status) sheet.getRange(row, 3).setValue(status);
     sheet.getRange(row, 18).setValue(String(params.note || ''));
     let cardNumber = String(params.cardNumber || '').trim();
@@ -311,6 +360,7 @@ function updateRequest_(params) {
       if (!cardNumber) cardNumber = nextCardNumber_(sheet);
       sheet.getRange(row, 19).setValue(cardNumber);
       publishRequestFiles_(requestId, sheet, row);
+      publishRequestReleases_(requestId);
     } else if (cardNumber) {
       sheet.getRange(row, 19).setValue(cardNumber);
     }
@@ -346,6 +396,22 @@ function publicProfiles_(params) {
       return map;
     }, {});
     const certificates = readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => editItemIsVisible_(row, approvedIds));
+    const interviews = readSheet_(TABS.interviews, HEADERS.interviews)
+      .filter((row) => row['النشر للعامة'] === 'نعم' && editItemIsVisible_(row, approvedIds));
+    const releases = readSheet_(TABS.releases, HEADERS.releases)
+      .filter((row) => row['النشر للعامة'] === 'نعم' && editItemIsVisible_(row, approvedIds));
+    const releasesByRequest = releases.reduce((map, row) => {
+      const id = row['رقم الطلب'];
+      if (!id) return map;
+      (map[id] = map[id] || []).push(row);
+      return map;
+    }, {});
+    const interviewsByRequest = interviews.reduce((map, row) => {
+      const id = row['رقم الطلب'];
+      if (!id) return map;
+      (map[id] = map[id] || []).push(row);
+      return map;
+    }, {});
     const certificatesByRequest = certificates.reduce((map, row) => {
       const id = row['رقم الطلب'];
       if (!id) return map;
@@ -368,8 +434,10 @@ function publicProfiles_(params) {
         socials: parseSocials_(row['روابط التواصل']),
         stats: {
           works: (worksByRequest[id] || []).length,
-          achievements: (certificatesByRequest[id] || []).length,
+          achievements: (certificatesByRequest[id] || []).length + (interviewsByRequest[id] || []).length + (releasesByRequest[id] || []).length,
           certificates: (certificatesByRequest[id] || []).length,
+          interviews: (interviewsByRequest[id] || []).length,
+          releases: (releasesByRequest[id] || []).length,
           exhibitions: interruptedExhibitions.has(id)
             ? interruptedExhibitions.get(id)
             : safeCount_(row['عدد المعارض'])
@@ -385,6 +453,18 @@ function publicProfiles_(params) {
           title: bilingual_(certificate['العنوان (عربي)'], certificate['العنوان (إنجليزي)']),
           issuer: bilingual_(certificate['الجهة (عربي)'], certificate['الجهة (إنجليزي)']),
           year: String(certificate['السنة'] || '')
+        })),
+        interviews: (interviewsByRequest[id] || []).map((interview) => ({
+          id: String(interview['معرف المقابلة'] || ''),
+          title: bilingual_(interview['العنوان (عربي)'], interview['العنوان (إنجليزي)']),
+          url: String(interview['الرابط'] || '')
+        })),
+        releases: (releasesByRequest[id] || []).map((release) => ({
+          id: String(release['معرف الإصدار'] || ''),
+          type: bilingual_(release['النوع (عربي)'], release['النوع (إنجليزي)']),
+          title: bilingual_(release['العنوان (عربي)'], release['العنوان (إنجليزي)']),
+          description: bilingual_(release['الوصف (عربي)'], release['الوصف (إنجليزي)']),
+          url: cleanReleaseUrl_(release['الرابط']) || ''
         }))
       };
     });
@@ -566,10 +646,83 @@ function editItemIsVisible_(item, approvedIds) {
 }
 
 function visibleItemsForRequest_(kind, requestId) {
-  const isWorks = kind === 'works';
-  const rows = readSheet_(isWorks ? TABS.works : TABS.certificates, isWorks ? HEADERS.works : HEADERS.certificates);
+  const tab = kind === 'works' ? TABS.works : kind === 'certificates' ? TABS.certificates
+    : kind === 'interviews' ? TABS.interviews : TABS.releases;
+  const headers = kind === 'works' ? HEADERS.works : kind === 'certificates' ? HEADERS.certificates
+    : kind === 'interviews' ? HEADERS.interviews : HEADERS.releases;
+  const rows = readSheet_(tab, headers);
   const approvedIds = approvedEditIds_();
   return rows.filter((item) => item['رقم الطلب'] === requestId && editItemIsVisible_(item, approvedIds));
+}
+
+function interviewId_(requestId, zeroBasedIndex) {
+  return String(requestId) + '-INTERVIEW-' + String(Number(zeroBasedIndex) + 1).padStart(3, '0');
+}
+
+function releaseId_(requestId, zeroBasedIndex) {
+  return String(requestId) + '-RELEASE-' + String(Number(zeroBasedIndex) + 1).padStart(3, '0');
+}
+
+function selectedInterviewIdsForRequest_(requestId, params) {
+  const rows = visibleItemsForRequest_('interviews', requestId).slice()
+    .sort((a, b) => (Number(a['ترتيب المقابلة']) || 0) - (Number(b['ترتيب المقابلة']) || 0));
+  if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewSelection')) {
+    const selection = String(params.publishInterviewSelection || '');
+    if (!/^[01]*$/.test(selection) || selection.length > MAX_ITEMS_PER_TYPE || selection.length > rows.length) {
+      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
+    }
+    return { ok: true, ids: rows.filter((_row, index) => selection.charAt(index) === '1')
+      .map((row) => String(row['معرف المقابلة'] || '')) };
+  }
+  let selectedIds = [];
+  if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewIds')) {
+    try { selectedIds = JSON.parse(String(params.publishInterviewIds || '[]')); } catch (error) {
+      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
+    }
+  }
+  if (!Array.isArray(selectedIds) || !selectedIds.every((id) => typeof id === 'string')
+    || new Set(selectedIds).size !== selectedIds.length) {
+    return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
+  }
+  const knownIds = new Set(rows.map((row) => String(row['معرف المقابلة'] || '')));
+  if (selectedIds.some((id) => !knownIds.has(id))) {
+    return { ok: false, error: 'إحدى المقابلات المحددة لا تتبع هذا الطلب.' };
+  }
+  return { ok: true, ids: selectedIds };
+}
+
+function publishRequestReleases_(requestId) {
+  const sheet = sheet_(TABS.releases, HEADERS.releases);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  const requestIndex = HEADERS.releases.indexOf('رقم الطلب');
+  const publicIndex = HEADERS.releases.indexOf('النشر للعامة');
+  const rows = sheet.getRange(2, 1, lastRow - 1, HEADERS.releases.length).getDisplayValues();
+  rows.forEach((row, index) => {
+    if (row[requestIndex] === requestId) sheet.getRange(index + 2, publicIndex + 1).setValue('نعم');
+  });
+}
+
+function setInterviewPublication_(requestId, selectedIds) {
+  const sheet = sheet_(TABS.interviews, HEADERS.interviews);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    if (selectedIds.length) throw new Error('إحدى المقابلات المحددة لا تتبع هذا الطلب.');
+    return;
+  }
+  const headers = HEADERS.interviews;
+  const requestIndex = headers.indexOf('رقم الطلب');
+  const idIndex = headers.indexOf('معرف المقابلة');
+  const publicIndex = headers.indexOf('النشر للعامة');
+  const rows = sheet.getRange(2, 1, lastRow - 1, headers.length).getDisplayValues();
+  const ownedIds = new Set(rows.filter((row) => row[requestIndex] === requestId).map((row) => row[idIndex]));
+  if (new Set(selectedIds).size !== selectedIds.length || selectedIds.some((id) => !ownedIds.has(id))) {
+    throw new Error('إحدى المقابلات المحددة لا تتبع هذا الطلب.');
+  }
+  const selected = new Set(selectedIds);
+  sheet.getRange(2, publicIndex + 1, lastRow - 1, 1).setValues(rows.map((row) => [
+    row[requestIndex] === requestId ? (selected.has(row[idIndex]) ? 'نعم' : 'لا') : row[publicIndex]
+  ]));
 }
 
 function validateArtistEditToken_(requestId, token) {
@@ -616,6 +769,8 @@ function artistEditor_(params) {
   const request = auth.request;
   const works = visibleItemsForRequest_('works', request['رقم الطلب']);
   const certificates = visibleItemsForRequest_('certificates', request['رقم الطلب']);
+  const interviews = visibleItemsForRequest_('interviews', request['رقم الطلب']);
+  const releases = visibleItemsForRequest_('releases', request['رقم الطلب']);
   const pendingEdit = readSheet_(TABS.edits, HEADERS.edits).find((edit) => edit['رقم الطلب'] === request['رقم الطلب']
     && ['جارٍ الرفع', 'بانتظار الموافقة', 'جارٍ الاعتماد'].includes(edit['الحالة'])) || null;
   const pendingExhibitions = String(pendingEdit?.['عدد المعارض قبل التعديل'] || '').trim();
@@ -634,11 +789,13 @@ function artistEditor_(params) {
       exhibitionCount,
       socials: parseSocials_(request['روابط التواصل'])
     },
-    counts: { works: works.length, certificates: certificates.length },
+    counts: { works: works.length, certificates: certificates.length, interviews: interviews.length, releases: releases.length },
     limits: {
       maxItemsPerType: MAX_ITEMS_PER_TYPE,
       maxNewWorks: Math.max(0, MAX_ITEMS_PER_TYPE - works.length),
-      maxNewCertificates: Math.max(0, MAX_ITEMS_PER_TYPE - certificates.length)
+      maxNewCertificates: Math.max(0, MAX_ITEMS_PER_TYPE - certificates.length),
+      maxNewInterviews: Math.max(0, MAX_ITEMS_PER_TYPE - interviews.length),
+      maxNewReleases: Math.max(0, MAX_ITEMS_PER_TYPE - releases.length)
     },
     pendingEdit: pendingEdit ? {
       changeId: pendingEdit['رقم التعديل'],
@@ -663,8 +820,12 @@ function artistEditStatus_(params) {
     status: edit['الحالة'],
     expectedWorks: Number(edit['عدد الأعمال الجديدة']) || 0,
     expectedCertificates: Number(edit['عدد الشهادات الجديدة']) || 0,
+    expectedInterviews: Number(edit['عدد المقابلات الجديدة']) || 0,
+    expectedReleases: Number(edit['عدد الإصدارات الجديدة']) || 0,
     savedWorks: readSheet_(TABS.editWorks, HEADERS.editWorks).filter((item) => item['رقم التعديل'] === changeId).length,
-    savedCertificates: readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((item) => item['رقم التعديل'] === changeId).length
+    savedCertificates: readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((item) => item['رقم التعديل'] === changeId).length,
+    savedInterviews: readSheet_(TABS.editInterviews, HEADERS.editInterviews).filter((item) => item['رقم التعديل'] === changeId).length,
+    savedReleases: readSheet_(TABS.editReleases, HEADERS.editReleases).filter((item) => item['رقم التعديل'] === changeId).length
   });
 }
 
@@ -681,6 +842,57 @@ function cleanEditBilingual_(value, maxLength) {
   }
   const pair = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   return { ar: cleanEditText_(pair.ar, maxLength), en: cleanEditText_(pair.en, maxLength) };
+}
+
+function cleanInterviewUrl_(value) {
+  const text = cleanEditText_(value, 2048);
+  if (!text || !/^https:\/\//i.test(text)) return '';
+  try {
+    if (typeof URL !== 'undefined') {
+      const url = new URL(text);
+      if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return '';
+      return url.href;
+    }
+  } catch (error) {
+    return '';
+  }
+  const match = text.match(/^https:\/\/([^/?#@]+)(?:[/?#][^\s]*)?$/i);
+  return match && match[1] ? text : '';
+}
+
+function cleanInterviewItem_(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  const title = cleanEditBilingual_(item.title, 180);
+  const url = cleanInterviewUrl_(item.url);
+  if ((!title.ar && !title.en) || !url) return null;
+  return { title, url };
+}
+
+function cleanReleaseUrl_(value) {
+  const text = cleanEditText_(value, 2048);
+  if (!text) return '';
+  if (!/^https:\/\//i.test(text)) return null;
+  try {
+    if (typeof URL !== 'undefined') {
+      const url = new URL(text);
+      if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return null;
+      return url.href;
+    }
+  } catch (error) {
+    return null;
+  }
+  const match = text.match(/^https:\/\/([^/?#@]+)(?:[/?#][^\s]*)?$/i);
+  return match && match[1] ? text : null;
+}
+
+function cleanReleaseItem_(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  const type = cleanEditBilingual_(item.type, 60);
+  const title = cleanEditBilingual_(item.title, 120);
+  const description = cleanEditBilingual_(item.description, 300);
+  const url = cleanReleaseUrl_(item.url);
+  if ((!type.ar && !type.en) || (!title.ar && !title.en) || (!description.ar && !description.en) || url === null) return null;
+  return { type, title, description, url };
 }
 
 function cleanArtistEditProfile_(value) {
@@ -701,18 +913,26 @@ function startArtistEdit_(body) {
     if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)) return json_({ ok: false, error: 'artist-edit-change-invalid' });
     const expectedWorks = Number(body.worksCount ?? 0);
     const expectedCertificates = Number(body.certificatesCount ?? 0);
+    const expectedInterviews = Number(body.interviewsCount ?? 0);
+    const expectedReleases = Number(body.releasesCount ?? 0);
     if (!Number.isSafeInteger(expectedWorks) || expectedWorks < 0 || expectedWorks > MAX_ITEMS_PER_TYPE
-      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0 || expectedCertificates > MAX_ITEMS_PER_TYPE) {
-      return json_({ ok: false, error: 'حجم قائمة الأعمال أو الشهادات غير صالح.' });
+      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0 || expectedCertificates > MAX_ITEMS_PER_TYPE
+      || !Number.isSafeInteger(expectedInterviews) || expectedInterviews < 0 || expectedInterviews > MAX_ITEMS_PER_TYPE
+      || !Number.isSafeInteger(expectedReleases) || expectedReleases < 0 || expectedReleases > MAX_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'حجم قائمة الأعمال أو الشهادات أو المقابلات أو الإصدارات غير صالح.' });
     }
     const profile = cleanArtistEditProfile_(body.profile);
     if (!profile) return json_({ ok: false, error: 'بيانات الملف أو عدد المعارض غير صالح.' });
     const currentWorks = visibleItemsForRequest_('works', requestId);
     const currentCertificates = visibleItemsForRequest_('certificates', requestId);
+    const currentInterviews = visibleItemsForRequest_('interviews', requestId);
+    const currentReleases = visibleItemsForRequest_('releases', requestId);
     const currentExhibitionCount = safeCount_(auth.request['عدد المعارض']);
     if (currentWorks.length + expectedWorks > MAX_ITEMS_PER_TYPE
-      || currentCertificates.length + expectedCertificates > MAX_ITEMS_PER_TYPE) {
-      return json_({ ok: false, error: 'يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.' });
+      || currentCertificates.length + expectedCertificates > MAX_ITEMS_PER_TYPE
+      || currentInterviews.length + expectedInterviews > MAX_ITEMS_PER_TYPE
+      || currentReleases.length + expectedReleases > MAX_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'يمكن أن يحتوي الملف على 500 عنصر من كل نوع كحد أقصى.' });
     }
 
     const edits = sheet_(TABS.edits, HEADERS.edits);
@@ -723,8 +943,10 @@ function startArtistEdit_(body) {
       if (sameChange['رقم الطلب'] === requestId && sameChange['الحالة'] === 'جارٍ الرفع'
         && sameChange['بيانات الملف المقترحة'] === proposalJson
         && Number(sameChange['عدد الأعمال الجديدة']) === expectedWorks
-        && Number(sameChange['عدد الشهادات الجديدة']) === expectedCertificates) {
-        return json_({ ok: true, changeId, duplicate: true, expectedWorks, expectedCertificates });
+        && Number(sameChange['عدد الشهادات الجديدة']) === expectedCertificates
+        && Number(sameChange['عدد المقابلات الجديدة'] || 0) === expectedInterviews
+        && Number(sameChange['عدد الإصدارات الجديدة'] || 0) === expectedReleases) {
+        return json_({ ok: true, changeId, duplicate: true, expectedWorks, expectedCertificates, expectedInterviews, expectedReleases });
       }
       return json_({ ok: false, error: 'رقم التعديل مستخدم أو أن بيانات المحاولة اختلفت؛ أعد الإرسال بمعرّف جديد.' });
     }
@@ -745,10 +967,11 @@ function startArtistEdit_(body) {
 
     edits.appendRow([
       changeId, requestId, new Date(), 'جارٍ الرفع', JSON.stringify(profile),
-      currentWorks.length, currentCertificates.length, expectedWorks, expectedCertificates, '', currentExhibitionCount
+      currentWorks.length, currentCertificates.length, expectedWorks, expectedCertificates, '', currentExhibitionCount,
+      currentInterviews.length, expectedInterviews, '', currentReleases.length, expectedReleases
     ]);
     SpreadsheetApp.flush();
-    return json_({ ok: true, requestId, changeId, expectedWorks, expectedCertificates });
+    return json_({ ok: true, requestId, changeId, expectedWorks, expectedCertificates, expectedInterviews, expectedReleases });
   } catch (error) {
     return json_({ ok: false, error: String(error && error.message ? error.message : error) });
   } finally {
@@ -764,9 +987,21 @@ function cleanEditYear_(value) {
 
 function cleanArtistEditItem_(item, kind) {
   const isWork = kind === 'works';
-  const title = cleanEditBilingual_(item.title, 120);
+  const title = cleanEditBilingual_(item.title, kind === 'interviews' ? 180 : 120);
+  if (!title.ar && !title.en) return null;
+  if (kind === 'interviews') {
+    const url = cleanInterviewUrl_(item.url);
+    return url ? { title, url } : null;
+  }
+  if (kind === 'releases') {
+    const type = cleanEditBilingual_(item.type, 60);
+    const description = cleanEditBilingual_(item.description, 300);
+    const url = cleanReleaseUrl_(item.url);
+    if ((!type.ar && !type.en) || (!description.ar && !description.en) || url === null) return null;
+    return { type, title, description, url };
+  }
   const year = cleanEditYear_(item.year);
-  if ((!title.ar && !title.en) || !year) return null;
+  if (!year) return null;
   if (isWork) {
     const medium = cleanEditBilingual_(item.medium, 120);
     if (!medium.ar && !medium.en) return null;
@@ -792,7 +1027,7 @@ function appendArtistEditItems_(body) {
     const items = Array.isArray(body.items) ? body.items : [];
     const auth = validateArtistEditToken_(requestId, body.token);
     if (!auth.ok) return json_(auth);
-    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId) || !['works', 'certificates'].includes(kind)) {
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId) || !['works', 'certificates', 'interviews', 'releases'].includes(kind)) {
       return json_({ ok: false, error: 'بيانات دفعة التعديل غير صالحة.' });
     }
     if (!items.length || items.length > MAX_ITEMS_PER_BATCH) return json_({ ok: false, error: 'حجم دفعة الرفع غير صالح.' });
@@ -804,10 +1039,16 @@ function appendArtistEditItems_(body) {
       || edits.getRange(editRow, 4).getDisplayValue() !== 'جارٍ الرفع') {
       return json_({ ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' });
     }
-    const expectedCount = Number(edits.getRange(editRow, kind === 'works' ? 8 : 9).getValue()) || 0;
-    const targetSheet = sheet_(kind === 'works' ? TABS.editWorks : TABS.editCertificates, kind === 'works' ? HEADERS.editWorks : HEADERS.editCertificates);
-    const orderHeader = kind === 'works' ? 'ترتيب العمل' : 'ترتيب الشهادة';
-    const existingOrders = new Set(readSheet_(kind === 'works' ? TABS.editWorks : TABS.editCertificates, kind === 'works' ? HEADERS.editWorks : HEADERS.editCertificates)
+    const targetTab = kind === 'works' ? TABS.editWorks : kind === 'certificates' ? TABS.editCertificates
+      : kind === 'interviews' ? TABS.editInterviews : TABS.editReleases;
+    const targetHeaders = kind === 'works' ? HEADERS.editWorks : kind === 'certificates' ? HEADERS.editCertificates
+      : kind === 'interviews' ? HEADERS.editInterviews : HEADERS.editReleases;
+    const expectedColumn = kind === 'works' ? 8 : kind === 'certificates' ? 9 : kind === 'interviews' ? 13 : 16;
+    const expectedCount = Number(edits.getRange(editRow, expectedColumn).getValue()) || 0;
+    const targetSheet = sheet_(targetTab, targetHeaders);
+    const orderHeader = kind === 'works' ? 'ترتيب العمل' : kind === 'certificates' ? 'ترتيب الشهادة'
+      : kind === 'interviews' ? 'ترتيب المقابلة' : 'ترتيب الإصدار';
+    const existingOrders = new Set(readSheet_(targetTab, targetHeaders)
       .filter((row) => row['رقم التعديل'] === changeId)
       .map((row) => Number(row[orderHeader])));
     const incomingOrders = new Set();
@@ -821,18 +1062,27 @@ function appendArtistEditItems_(body) {
       const normalized = cleanArtistEditItem_(item, kind);
       if (!normalized) return json_({ ok: false, error: 'أكمل عنوان الملف وسنته وبياناته المطلوبة.' });
       normalizedItems.set(index, normalized);
-      if (!existingOrders.has(index + 1)) {
+      if (!['interviews', 'releases'].includes(kind) && !existingOrders.has(index + 1)) {
         const file = kind === 'works' ? item.image : item.file;
         if (!file || !file.base64) return json_({ ok: false, error: 'تعذر قراءة أحد الملفات في دفعة الرفع.' });
       }
     }
 
-    const folder = folder_();
+    const folder = ['works', 'certificates'].includes(kind) ? folder_() : null;
     items.forEach((item) => {
       const index = Number(item.index);
       if (existingOrders.has(index + 1)) return;
       const normalized = normalizedItems.get(index);
-      if (kind === 'works') {
+      if (kind === 'interviews') {
+        targetSheet.appendRow([changeId, requestId, index + 1, normalized.title.ar, normalized.title.en, normalized.url]);
+      } else if (kind === 'releases') {
+        targetSheet.appendRow([
+          changeId, requestId, index + 1,
+          normalized.type.ar, normalized.type.en,
+          normalized.title.ar, normalized.title.en,
+          normalized.description.ar, normalized.description.en, normalized.url
+        ]);
+      } else if (kind === 'works') {
         const image = saveFile_(item.image, changeId + '-work-' + (index + 1), folder, true);
         targetSheet.appendRow([
           changeId, requestId, index + 1,
@@ -891,21 +1141,81 @@ function completeArtistEdit_(body) {
     }
     const expectedWorks = Number(edits.getRange(row, 8).getValue()) || 0;
     const expectedCertificates = Number(edits.getRange(row, 9).getValue()) || 0;
+    const expectedInterviews = Number(edits.getRange(row, 13).getValue()) || 0;
+    const expectedReleases = Number(edits.getRange(row, 16).getValue()) || 0;
     const savedWorks = readSheet_(TABS.editWorks, HEADERS.editWorks).filter((item) => item['رقم التعديل'] === changeId).length;
     const savedCertificates = readSheet_(TABS.editCertificates, HEADERS.editCertificates).filter((item) => item['رقم التعديل'] === changeId).length;
+    const savedInterviews = readSheet_(TABS.editInterviews, HEADERS.editInterviews).filter((item) => item['رقم التعديل'] === changeId).length;
+    const savedReleases = readSheet_(TABS.editReleases, HEADERS.editReleases).filter((item) => item['رقم التعديل'] === changeId).length;
     const completeWorks = editOrdersComplete_(TABS.editWorks, HEADERS.editWorks, changeId, 'ترتيب العمل', expectedWorks);
     const completeCertificates = editOrdersComplete_(TABS.editCertificates, HEADERS.editCertificates, changeId, 'ترتيب الشهادة', expectedCertificates);
-    if (!completeWorks || !completeCertificates) {
-      return json_({ ok: false, error: `لم يكتمل رفع التعديل (${savedWorks}/${expectedWorks} عمل، ${savedCertificates}/${expectedCertificates} شهادة).` });
+    const completeInterviews = editOrdersComplete_(TABS.editInterviews, HEADERS.editInterviews, changeId, 'ترتيب المقابلة', expectedInterviews);
+    const completeReleases = editOrdersComplete_(TABS.editReleases, HEADERS.editReleases, changeId, 'ترتيب الإصدار', expectedReleases);
+    if (!completeWorks || !completeCertificates || !completeInterviews || !completeReleases) {
+      return json_({ ok: false, error: `لم يكتمل رفع التعديل (${savedWorks}/${expectedWorks} عمل، ${savedCertificates}/${expectedCertificates} شهادة، ${savedInterviews}/${expectedInterviews} مقابلة، ${savedReleases}/${expectedReleases} إصدار).` });
     }
     edits.getRange(row, 4).setValue('بانتظار الموافقة');
     SpreadsheetApp.flush();
-    return json_({ ok: true, requestId, changeId, status: 'pending', savedWorks, savedCertificates });
+    return json_({ ok: true, requestId, changeId, status: 'pending', savedWorks, savedCertificates, savedInterviews, savedReleases });
   } catch (error) {
     return json_({ ok: false, error: String(error && error.message ? error.message : error) });
   } finally {
     lock.releaseLock();
   }
+}
+
+function artistEditInterviewSelection_(changeId, params, editValues, status) {
+  const staged = readSheet_(TABS.editInterviews, HEADERS.editInterviews)
+    .filter((row) => row['رقم التعديل'] === changeId)
+    .sort((a, b) => (Number(a['ترتيب المقابلة']) || 0) - (Number(b['ترتيب المقابلة']) || 0));
+  const count = staged.length;
+  const normalize = (value) => {
+    const selection = String(value || '');
+    if (!/^[01]*$/.test(selection) || selection.length > count || selection.length > MAX_ITEMS_PER_TYPE) return null;
+    return selection.padEnd(count, '0');
+  };
+  if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewSelection')) {
+    const selection = normalize(params.publishInterviewSelection);
+    return selection === null
+      ? { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' }
+      : { ok: true, value: selection };
+  }
+  if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewIds')) {
+    let ids;
+    try { ids = JSON.parse(String(params.publishInterviewIds || '[]')); } catch (error) {
+      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
+    }
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string') || new Set(ids).size !== ids.length) {
+      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
+    }
+    const known = new Map(staged.map((row, index) => [
+      String(changeId) + '-interview-' + String(Number(row['ترتيب المقابلة']) || index + 1), index
+    ]));
+    if (ids.some((id) => !known.has(id))) return { ok: false, error: 'إحدى المقابلات المحددة لا تتبع هذا التعديل.' };
+    const bits = Array(count).fill('0');
+    ids.forEach((id) => { bits[known.get(id)] = '1'; });
+    return { ok: true, value: bits.join('') };
+  }
+  if (status === 'جارٍ الاعتماد') {
+    const saved = normalize(editValues[HEADERS.edits.indexOf('اختيار نشر المقابلات')]);
+    if (saved !== null) return { ok: true, value: saved };
+  }
+  return { ok: true, value: '0'.repeat(count) };
+}
+
+function setInterviewPublicationForSource_(requestId, source, isPublic) {
+  const sheet = sheet_(TABS.interviews, HEADERS.interviews);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  const requestIndex = HEADERS.interviews.indexOf('رقم الطلب');
+  const publicIndex = HEADERS.interviews.indexOf('النشر للعامة');
+  const sourceIndex = HEADERS.interviews.indexOf('مصدر التعديل');
+  const rows = sheet.getRange(2, 1, lastRow - 1, HEADERS.interviews.length).getDisplayValues();
+  rows.forEach((row, index) => {
+    if (row[requestIndex] === requestId && row[sourceIndex] === source) {
+      sheet.getRange(index + 2, publicIndex + 1).setValue(isPublic ? 'نعم' : 'لا');
+    }
+  });
 }
 
 function reviewArtistEdit_(params) {
@@ -940,6 +1250,10 @@ function reviewArtistEdit_(params) {
     if (!['بانتظار الموافقة', 'جارٍ الاعتماد'].includes(status)) {
       return reply_(params, { ok: false, error: 'طلب التعديل ليس بانتظار الموافقة.' });
     }
+    const interviewSelection = artistEditInterviewSelection_(changeId, params, editValues, status);
+    if (!interviewSelection.ok) return reply_(params, { ok: false, error: interviewSelection.error });
+    editValues[HEADERS.edits.indexOf('اختيار نشر المقابلات')] = interviewSelection.value;
+    editSheet.getRange(editRow, HEADERS.edits.indexOf('اختيار نشر المقابلات') + 1).setValue(interviewSelection.value);
 
     const requestId = String(editValues[1] || '');
     requestSheet = sheet_(TABS.requests, HEADERS.requests);
@@ -950,7 +1264,9 @@ function reviewArtistEdit_(params) {
     const liveSnapshot = {
       works: requestSheet.getRange(requestRow, 16).getValue(),
       certificates: requestSheet.getRange(requestRow, 17).getValue(),
-      exhibitions: requestSheet.getRange(requestRow, 20).getValue()
+      exhibitions: requestSheet.getRange(requestRow, 20).getValue(),
+      interviews: requestSheet.getRange(requestRow, 23).getValue(),
+      releases: requestSheet.getRange(requestRow, 24).getValue()
     };
     const savedCount = (value) => {
       const count = Number(String(value == null ? '' : value).trim());
@@ -959,7 +1275,9 @@ function reviewArtistEdit_(params) {
     snapshot = status === 'جارٍ الاعتماد' ? {
       works: savedCount(editValues[5]) ?? liveSnapshot.works,
       certificates: savedCount(editValues[6]) ?? liveSnapshot.certificates,
-      exhibitions: savedCount(editValues[10]) ?? liveSnapshot.exhibitions
+      exhibitions: savedCount(editValues[10]) ?? liveSnapshot.exhibitions,
+      interviews: savedCount(editValues[11]) ?? liveSnapshot.interviews,
+      releases: savedCount(editValues[14]) ?? liveSnapshot.releases
     } : liveSnapshot;
     approvalStarted = true;
     editSheet.getRange(editRow, 4).setValue('جارٍ الاعتماد');
@@ -979,6 +1297,8 @@ function reviewArtistEdit_(params) {
           requestSheet.getRange(requestRow, 16).setValue(snapshot.works);
           requestSheet.getRange(requestRow, 17).setValue(snapshot.certificates);
           requestSheet.getRange(requestRow, 20).setValue(snapshot.exhibitions);
+          requestSheet.getRange(requestRow, 23).setValue(snapshot.interviews);
+          requestSheet.getRange(requestRow, 24).setValue(snapshot.releases);
           SpreadsheetApp.flush();
         }
         editSheet.getRange(editRow, 4).setValue('بانتظار الموافقة');
@@ -1010,20 +1330,54 @@ function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSh
 
   const workBase = Number(edit['عدد الأعمال الحالية']) || 0;
   const certificateBase = Number(edit['عدد الشهادات الحالية']) || 0;
+  const interviewBase = Number(edit['عدد المقابلات الحالية']) || 0;
+  const releaseBase = Number(edit['عدد الإصدارات الحالية']) || 0;
+  const expectedInterviews = Number(edit['عدد المقابلات الجديدة']) || 0;
+  const expectedReleases = Number(edit['عدد الإصدارات الجديدة']) || 0;
+  const publishInterviewSelection = String(edit['اختيار نشر المقابلات'] || '');
+  if (!/^[01]*$/.test(publishInterviewSelection) || publishInterviewSelection.length > expectedInterviews) {
+    throw new Error('قائمة المقابلات المحددة للنشر غير صالحة.');
+  }
   if (visibleItemsForRequest_('works', requestId).length !== workBase
-    || visibleItemsForRequest_('certificates', requestId).length !== certificateBase) {
-    throw new Error('تغير عدد الأعمال أو الشهادات منذ إرسال التعديل؛ أعد المراجعة قبل الاعتماد.');
+    || visibleItemsForRequest_('certificates', requestId).length !== certificateBase
+    || visibleItemsForRequest_('interviews', requestId).length !== interviewBase
+    || visibleItemsForRequest_('releases', requestId).length !== releaseBase) {
+    throw new Error('تغير عدد الأعمال أو الشهادات أو المقابلات أو الإصدارات منذ إرسال التعديل؛ أعد المراجعة قبل الاعتماد.');
   }
   const existingWorks = readSheet_(TABS.works, HEADERS.works).filter((row) => row['رقم الطلب'] === requestId);
   const existingCertificates = readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => row['رقم الطلب'] === requestId);
+  const existingInterviews = readSheet_(TABS.interviews, HEADERS.interviews).filter((row) => row['رقم الطلب'] === requestId);
+  const existingReleases = readSheet_(TABS.releases, HEADERS.releases).filter((row) => row['رقم الطلب'] === requestId);
   const workMarkers = new Set(existingWorks.map((row) => row['مصدر التعديل']).filter(Boolean));
   const certificateMarkers = new Set(existingCertificates.map((row) => row['مصدر التعديل']).filter(Boolean));
+  const interviewMarkers = new Set(existingInterviews.map((row) => row['مصدر التعديل']).filter(Boolean));
+  const releaseMarkers = new Set(existingReleases.map((row) => row['مصدر التعديل']).filter(Boolean));
+  const interviewBaseOrder = existingInterviews.reduce((max, row) => {
+    if (String(row['مصدر التعديل'] || '').startsWith(changeId + ':')) return max;
+    return Math.max(max, Number(row['ترتيب المقابلة']) || 0);
+  }, 0);
+  const releaseBaseOrder = existingReleases.reduce((max, row) => {
+    if (String(row['مصدر التعديل'] || '').startsWith(changeId + ':')) return max;
+    return Math.max(max, Number(row['ترتيب الإصدار']) || 0);
+  }, 0);
   const proposedWorks = readSheet_(TABS.editWorks, HEADERS.editWorks)
     .filter((row) => row['رقم التعديل'] === changeId)
     .sort((a, b) => Number(a['ترتيب العمل']) - Number(b['ترتيب العمل']));
   const proposedCertificates = readSheet_(TABS.editCertificates, HEADERS.editCertificates)
     .filter((row) => row['رقم التعديل'] === changeId)
     .sort((a, b) => Number(a['ترتيب الشهادة']) - Number(b['ترتيب الشهادة']));
+  const proposedInterviews = readSheet_(TABS.editInterviews, HEADERS.editInterviews)
+    .filter((row) => row['رقم التعديل'] === changeId)
+    .sort((a, b) => Number(a['ترتيب المقابلة']) - Number(b['ترتيب المقابلة']));
+  const proposedReleases = readSheet_(TABS.editReleases, HEADERS.editReleases)
+    .filter((row) => row['رقم التعديل'] === changeId)
+    .sort((a, b) => Number(a['ترتيب الإصدار']) - Number(b['ترتيب الإصدار']));
+  if (!editOrdersComplete_(TABS.editInterviews, HEADERS.editInterviews, changeId, 'ترتيب المقابلة', expectedInterviews)) {
+    throw new Error('لم يكتمل رفع روابط المقابلات المقترحة.');
+  }
+  if (!editOrdersComplete_(TABS.editReleases, HEADERS.editReleases, changeId, 'ترتيب الإصدار', expectedReleases)) {
+    throw new Error('لم يكتمل رفع الإصدارات المقترحة.');
+  }
 
   const worksSheet = sheet_(TABS.works, HEADERS.works);
   proposedWorks.forEach((work) => {
@@ -1057,8 +1411,43 @@ function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSh
   });
 
   requestSheet.getRange(requestRow, 16).setValue(workBase + proposedWorks.length);
+  const interviewsSheet = sheet_(TABS.interviews, HEADERS.interviews);
+  proposedInterviews.forEach((interview) => {
+    const index = Number(interview['ترتيب المقابلة']) || 0;
+    const marker = changeId + ':' + index;
+    const isPublic = publishInterviewSelection.charAt(index - 1) === '1';
+    if (interviewMarkers.has(marker)) {
+      setInterviewPublicationForSource_(requestId, marker, isPublic);
+      return;
+    }
+    interviewsSheet.appendRow([
+      requestId, interviewBaseOrder + index, interviewId_(requestId, interviewBaseOrder + index - 1),
+      interview['العنوان (عربي)'], interview['العنوان (إنجليزي)'], interview['الرابط'], isPublic ? 'نعم' : 'لا', marker
+    ]);
+    interviewMarkers.add(marker);
+  });
+
+  const releasesSheet = sheet_(TABS.releases, HEADERS.releases);
+  proposedReleases.forEach((release) => {
+    const index = Number(release['ترتيب الإصدار']) || 0;
+    const marker = changeId + ':' + index;
+    if (releaseMarkers.has(marker)) return;
+    const absoluteOrder = releaseBaseOrder + index;
+    releasesSheet.appendRow([
+      requestId, absoluteOrder, releaseId_(requestId, absoluteOrder - 1),
+      release['النوع (عربي)'], release['النوع (إنجليزي)'],
+      release['العنوان (عربي)'], release['العنوان (إنجليزي)'],
+      release['الوصف (عربي)'], release['الوصف (إنجليزي)'],
+      release['الرابط'], 'نعم', marker
+    ]);
+    releaseMarkers.add(marker);
+  });
+
+  requestSheet.getRange(requestRow, 16).setValue(workBase + proposedWorks.length);
   requestSheet.getRange(requestRow, 17).setValue(certificateBase + proposedCertificates.length);
   requestSheet.getRange(requestRow, 20).setValue(profile.exhibitionCount);
+  requestSheet.getRange(requestRow, 23).setValue(interviewBase + proposedInterviews.length);
+  requestSheet.getRange(requestRow, 24).setValue(releaseBase + proposedReleases.length);
   SpreadsheetApp.flush();
 }
 
@@ -1198,9 +1587,16 @@ function submitLegacyApplication_(body) {
     const contact = body.contact || {};
     const works = Array.isArray(body.works) ? body.works : [];
     const certificates = Array.isArray(body.certificates) ? body.certificates : [];
-    if (works.length < 1 || works.length > MAX_ITEMS_PER_BATCH || certificates.length > MAX_ITEMS_PER_BATCH) {
-      return json_({ ok: false, error: 'المسار القديم يدعم حتى 4 أعمال و4 شهادات؛ استخدم بروتوكول الرفع الجديد للقوائم الأكبر.' });
+    const interviews = Array.isArray(body.interviews) ? body.interviews : [];
+    const releases = Array.isArray(body.releases) ? body.releases : [];
+    if (works.length < 1 || works.length > MAX_ITEMS_PER_BATCH || certificates.length > MAX_ITEMS_PER_BATCH
+      || interviews.length > MAX_ITEMS_PER_BATCH || releases.length > MAX_ITEMS_PER_BATCH) {
+      return json_({ ok: false, error: 'المسار القديم يدعم حتى 4 عناصر من كل نوع؛ استخدم بروتوكول الرفع الجديد للقوائم الأكبر.' });
     }
+    const normalizedInterviews = interviews.map(cleanInterviewItem_);
+    if (normalizedInterviews.some((item) => !item)) return json_({ ok: false, error: 'بيانات المقابلة أو رابط HTTPS غير صالح.' });
+    const normalizedReleases = releases.map(cleanReleaseItem_);
+    if (normalizedReleases.some((item) => !item)) return json_({ ok: false, error: 'بيانات الإصدار أو رابطه غير صالح.' });
     const socials = Array.isArray(profile.socials) ? profile.socials : [];
     const folder = folder_();
     const portraitUrl = saveFile_(body.profileImage, requestId + '-portrait', folder, true);
@@ -1225,7 +1621,8 @@ function submitLegacyApplication_(body) {
       certificates.length,
       '',
       '',
-      safeCount_(profile.exhibitionCount)
+      safeCount_(profile.exhibitionCount),
+      '', '', interviews.length, releases.length
     ]);
 
     const worksSheet = sheet_(TABS.works, HEADERS.works);
@@ -1257,6 +1654,18 @@ function submitLegacyApplication_(body) {
         saveFile_(certificate.file, requestId + '-cert-' + (index + 1), folder, false)
       ]);
     });
+    const interviewsSheet = sheet_(TABS.interviews, HEADERS.interviews);
+    normalizedInterviews.forEach((interview, index) => {
+      interviewsSheet.appendRow([requestId, index + 1, interviewId_(requestId, index), interview.title.ar, interview.title.en, interview.url, '', '']);
+    });
+    const releasesSheet = sheet_(TABS.releases, HEADERS.releases);
+    normalizedReleases.forEach((release, index) => {
+      releasesSheet.appendRow([
+        requestId, index + 1, releaseId_(requestId, index),
+        release.type.ar, release.type.en, release.title.ar, release.title.en,
+        release.description.ar, release.description.en, release.url, '', ''
+      ]);
+    });
 
     SpreadsheetApp.flush();
     return json_({ ok: true, applicationId: requestId });
@@ -1274,12 +1683,20 @@ function startApplication_(body) {
     const requestId = String(body.requestId || '').trim();
     const worksCount = Number(body.worksCount);
     const certificatesCount = Number(body.certificatesCount);
+    const interviewsCount = Number(body.interviewsCount ?? 0);
+    const releasesCount = Number(body.releasesCount ?? 0);
     if (!requestId) return json_({ ok: false, error: 'رقم الطلب مفقود.' });
     if (!Number.isSafeInteger(worksCount) || worksCount < 1 || worksCount > MAX_ITEMS_PER_TYPE) {
       return json_({ ok: false, error: 'عدد الأعمال يجب أن يكون بين 1 و500.' });
     }
     if (!Number.isSafeInteger(certificatesCount) || certificatesCount < 0 || certificatesCount > MAX_ITEMS_PER_TYPE) {
       return json_({ ok: false, error: 'عدد الشهادات يجب أن يكون بين 0 و500.' });
+    }
+    if (!Number.isSafeInteger(interviewsCount) || interviewsCount < 0 || interviewsCount > MAX_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'عدد المقابلات يجب أن يكون بين 0 و500.' });
+    }
+    if (!Number.isSafeInteger(releasesCount) || releasesCount < 0 || releasesCount > MAX_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'عدد الإصدارات يجب أن يكون بين 0 و500.' });
     }
 
     const requests = sheet_(TABS.requests, HEADERS.requests);
@@ -1320,7 +1737,8 @@ function startApplication_(body) {
       certificatesCount,
       '',
       '',
-      safeCount_(profile.exhibitionCount)
+      safeCount_(profile.exhibitionCount),
+      '', '', interviewsCount, releasesCount
     ]);
     SpreadsheetApp.flush();
     return json_({ ok: true, applicationId: requestId, uploadProtocol: 2 });
@@ -1339,7 +1757,7 @@ function appendApplicationItems_(body) {
     const kind = String(body.kind || '');
     const items = Array.isArray(body.items) ? body.items : [];
     if (!requestId) return json_({ ok: false, error: 'رقم الطلب مفقود.' });
-    if (!['works', 'certificates'].includes(kind)) return json_({ ok: false, error: 'نوع الملفات غير صالح.' });
+    if (!['works', 'certificates', 'interviews', 'releases'].includes(kind)) return json_({ ok: false, error: 'نوع الملفات غير صالح.' });
     if (!items.length || items.length > MAX_ITEMS_PER_BATCH) return json_({ ok: false, error: 'حجم دفعة الرفع غير صالح.' });
 
     const requests = sheet_(TABS.requests, HEADERS.requests);
@@ -1349,30 +1767,46 @@ function appendApplicationItems_(body) {
     if (requests.getRange(requestRow, 3).getDisplayValue() !== UPLOAD_IN_PROGRESS_STATUS) {
       return json_({ ok: false, error: 'الطلب ليس في حالة رفع الملفات.' });
     }
-    const expectedCount = Number(requests.getRange(requestRow, kind === 'works' ? 16 : 17).getValue()) || 0;
+    const expectedColumn = kind === 'works' ? 16 : kind === 'certificates' ? 17 : kind === 'interviews' ? 23 : 24;
+    const expectedCount = Number(requests.getRange(requestRow, expectedColumn).getValue()) || 0;
     const itemSheet = sheet_(TABS[kind], HEADERS[kind]);
-    const orderHeader = kind === 'works' ? 'ترتيب العمل' : 'ترتيب الشهادة';
+    const orderHeader = kind === 'works' ? 'ترتيب العمل' : kind === 'certificates' ? 'ترتيب الشهادة'
+      : kind === 'interviews' ? 'ترتيب المقابلة' : 'ترتيب الإصدار';
     const existingOrders = new Set(readSheet_(TABS[kind], HEADERS[kind])
       .filter((row) => row['رقم الطلب'] === requestId)
       .map((row) => Number(row[orderHeader])));
     const incomingOrders = new Set();
     for (const item of items) {
-      if (!item || typeof item !== 'object') return json_({ ok: false, error: 'عنصر ملف غير صالح.' });
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return json_({ ok: false, error: 'عنصر ملف غير صالح.' });
       const index = Number(item.index);
-      if (!Number.isSafeInteger(index) || index < 0 || index >= expectedCount) return json_({ ok: false, error: 'ترتيب أحد الملفات غير صالح.' });
-      if (incomingOrders.has(index)) return json_({ ok: false, error: 'ترتيب ملف مكرر في دفعة الرفع.' });
+      if (!Number.isSafeInteger(index) || index < 0 || index >= expectedCount) return json_({ ok: false, error: 'ترتيب أحد العناصر غير صالح.' });
+      if (incomingOrders.has(index)) return json_({ ok: false, error: 'ترتيب عنصر مكرر في دفعة الرفع.' });
       incomingOrders.add(index);
-      if (!existingOrders.has(index + 1)) {
+      if (kind === 'interviews') {
+        if (!cleanInterviewItem_(item)) return json_({ ok: false, error: 'أدخل عنوان المقابلة ورابط HTTPS صحيحًا.' });
+      } else if (kind === 'releases') {
+        if (!cleanReleaseItem_(item)) return json_({ ok: false, error: 'تحقق من نوع الإصدار واسمه ووصفه ورابطه.' });
+      } else if (!existingOrders.has(index + 1)) {
         const file = kind === 'works' ? item.image : item.file;
         if (!file || !file.base64) return json_({ ok: false, error: 'تعذر قراءة أحد الملفات في دفعة الرفع.' });
       }
     }
 
-    const folder = folder_();
+    const folder = ['works', 'certificates'].includes(kind) ? folder_() : null;
     items.forEach((item) => {
       const index = Number(item.index);
       if (existingOrders.has(index + 1)) return;
-      if (kind === 'works') {
+      if (kind === 'interviews') {
+        const interview = cleanInterviewItem_(item);
+        itemSheet.appendRow([requestId, index + 1, interviewId_(requestId, index), interview.title.ar, interview.title.en, interview.url, '', '']);
+      } else if (kind === 'releases') {
+        const release = cleanReleaseItem_(item);
+        itemSheet.appendRow([
+          requestId, index + 1, releaseId_(requestId, index),
+          release.type.ar, release.type.en, release.title.ar, release.title.en,
+          release.description.ar, release.description.en, release.url, 'لا', ''
+        ]);
+      } else if (kind === 'works') {
         const imageUrl = saveFile_(item.image, requestId + '-work-' + (index + 1), folder, true);
         itemSheet.appendRow([
           requestId, index + 1,
@@ -1416,10 +1850,15 @@ function completeApplication_(body) {
 
     const expectedWorks = Number(requests.getRange(requestRow, 16).getValue()) || 0;
     const expectedCertificates = Number(requests.getRange(requestRow, 17).getValue()) || 0;
+    const expectedInterviews = Number(requests.getRange(requestRow, 23).getValue()) || 0;
+    const expectedReleases = Number(requests.getRange(requestRow, 24).getValue()) || 0;
     const actualWorks = readSheet_(TABS.works, HEADERS.works).filter((row) => row['رقم الطلب'] === requestId).length;
     const actualCertificates = readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => row['رقم الطلب'] === requestId).length;
-    if (actualWorks !== expectedWorks || actualCertificates !== expectedCertificates) {
-      return json_({ ok: false, error: `لم يكتمل رفع الملفات (${actualWorks}/${expectedWorks} عمل، ${actualCertificates}/${expectedCertificates} شهادة).` });
+    const actualInterviews = readSheet_(TABS.interviews, HEADERS.interviews).filter((row) => row['رقم الطلب'] === requestId).length;
+    const actualReleases = readSheet_(TABS.releases, HEADERS.releases).filter((row) => row['رقم الطلب'] === requestId).length;
+    if (actualWorks !== expectedWorks || actualCertificates !== expectedCertificates
+      || actualInterviews !== expectedInterviews || actualReleases !== expectedReleases) {
+      return json_({ ok: false, error: `لم يكتمل رفع الملفات (${actualWorks}/${expectedWorks} عمل، ${actualCertificates}/${expectedCertificates} شهادة، ${actualInterviews}/${expectedInterviews} مقابلة، ${actualReleases}/${expectedReleases} إصدار).` });
     }
     requests.getRange(requestRow, 3).setValue('جديد');
     SpreadsheetApp.flush();

@@ -1,6 +1,6 @@
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ag';
+import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ai';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -25,12 +25,12 @@ const state = { applications: [], artists: [], pendingEdits: [], selectedId: nul
 const statusLabels = { pending: 'جديد', in_review: 'قيد المراجعة', needs_info: 'بحاجة لاستكمال', approved: 'معتمد', rejected: 'معتذر عنه' };
 const contentLabels = {
   ar: {
-    request: 'طلب فنان', artist: 'فنان', work: 'عمل فني', certificate: 'شهادة', issuer: 'جهة الإصدار غير محددة',
+    request: 'طلب فنان', artist: 'فنان', work: 'عمل فني', certificate: 'شهادة', interview: 'مقابلة', release: 'إصدار', issuer: 'جهة الإصدار غير محددة',
     translating: 'جارٍ ترجمة المعلومات الناقصة…', translationReview: 'أُضيفت ترجمة آلية؛ راجعها قبل اعتماد الملف.',
     translationUnavailable: 'تعذرت بعض الترجمات؛ عُرض النص المتاح كما هو.'
   },
   en: {
-    request: 'Artist request', artist: 'Artist', work: 'Artwork', certificate: 'Certificate', issuer: 'Issuer not specified',
+    request: 'Artist request', artist: 'Artist', work: 'Artwork', certificate: 'Certificate', interview: 'Interview', release: 'Release', issuer: 'Issuer not specified',
     translating: 'Translating missing information…', translationReview: 'Automatic translations were added; review them before approving the profile.',
     translationUnavailable: 'Some translations are unavailable; the original text is shown as-is.'
   }
@@ -201,6 +201,8 @@ function renderArtistEditsNotice() {
     const additions = [
       edit.works?.length ? `${edit.works.length} عمل جديد` : '',
       edit.certificates?.length ? `${edit.certificates.length} شهادة جديدة` : '',
+      edit.interviews?.length ? `${edit.interviews.length} مقابلة جديدة` : '',
+      edit.releases?.length ? `${edit.releases.length} إصدار جديد` : '',
       'تحديث عدد المعارض'
     ].filter(Boolean).join(' · ');
     const reviewState = edit.status === 'approving' ? 'اعتماد غير مكتمل — أعد المحاولة' : 'بانتظار المراجعة';
@@ -240,7 +242,7 @@ function renderList() {
   }
 }
 
-const socialNames = { instagram: 'إنستغرام', x: 'إكس', facebook: 'فيسبوك', linkedin: 'لينكدإن', youtube: 'يوتيوب', tiktok: 'تيك توك', behance: 'بيهانس', snapchat: 'سناب شات', website: 'الموقع' };
+const socialNames = { instagram: 'إنستغرام', x: 'إكس', facebook: 'فيسبوك', linkedin: 'لينكدإن', youtube: 'يوتيوب', tiktok: 'تيك توك', behance: 'بيهانس', snapchat: 'سناب شات', website: 'الموقع', store: 'المتجر الإلكتروني' };
 
 function renderSocials(socials) {
   const list = (Array.isArray(socials) ? socials : []).filter((item) => item?.url);
@@ -252,19 +254,41 @@ function renderField(label, value, direction = '') {
   return `<div class="detail-value"><span>${escapeHtml(label)}</span><strong${direction ? ` dir="${direction}"` : ''}>${escapeHtml(value || '—')}</strong></div>`;
 }
 
+function safeInterviewUrl(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 function renderReviewItem(item, kind, index, { publishable = true } = {}) {
   const fileUrl = safeFileUrl(item.file || item.image);
-  const thumbnail = thumbnailMarkup(item, kind);
+  const interviewUrl = kind === 'interview' ? safeInterviewUrl(item.url) : '';
+  const releaseUrl = kind === 'release' ? safeInterviewUrl(item.url) : '';
+  const thumbnail = kind === 'interview'
+    ? '<span class="review-thumb" aria-hidden="true">مقابلة</span>'
+    : kind === 'release'
+      ? '<span class="review-thumb" aria-hidden="true">إصدار</span>'
+      : thumbnailMarkup(item, kind);
   const detail = kind === 'work'
     ? `${pick(item.medium) || contentLabel('work')} · ${item.year || ''}`
-    : `${pick(item.issuer) || contentLabel('issuer')} · ${item.year || ''}`;
+    : kind === 'certificate'
+      ? `${pick(item.issuer) || contentLabel('issuer')} · ${item.year || ''}`
+      : kind === 'release'
+        ? [pick(item.type), pick(item.description)].filter(Boolean).join(' · ')
+        : interviewUrl;
   const checked = item.public === true;
   const checkboxId = `publish-${kind}-${index}`;
-  const link = fileUrl ? `<a class="review-file-link" href="${escapeHtml(fileUrl)}" target="_blank" rel="noopener noreferrer">فتح الملف</a>` : '';
+  const targetUrl = interviewUrl || releaseUrl || fileUrl;
+  const linkLabel = kind === 'interview' ? 'فتح المقابلة' : kind === 'release' ? 'فتح الإصدار' : 'فتح الملف';
+  const link = targetUrl ? `<a class="review-file-link" href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer">${linkLabel}</a>` : '';
   const toggle = publishable
     ? `<label class="publish-toggle" for="${checkboxId}"><input id="${checkboxId}" type="checkbox" data-publish-file ${checked ? 'checked' : ''} /><span>إظهار في الملف العام</span></label>`
     : '';
-  return `<article class="review-item" data-review-item data-item-kind="${kind}" data-item-id="${escapeHtml(item.id)}">${thumbnail}<div class="review-copy"><strong>${escapeHtml(pick(item.title) || contentLabel(kind === 'work' ? 'work' : 'certificate'))}</strong><span>${escapeHtml(detail)}</span>${toggle}</div>${link}</article>`;
+  const contentKey = kind === 'work' ? 'work' : kind === 'interview' ? 'interview' : kind === 'release' ? 'release' : 'certificate';
+  return `<article class="review-item" data-review-item data-item-kind="${kind}" data-item-id="${escapeHtml(item.id)}">${thumbnail}<div class="review-copy"><strong>${escapeHtml(pick(item.title) || contentLabel(contentKey))}</strong><span>${escapeHtml(detail)}</span>${toggle}</div>${link}</article>`;
 }
 
 function renderEditComparison(label, currentValue, proposedValue) {
@@ -276,12 +300,20 @@ function renderArtistEditReview(edit, app) {
   const proposed = edit.profile || {};
   const editWorks = Array.isArray(edit.works) ? edit.works : [];
   const editCertificates = Array.isArray(edit.certificates) ? edit.certificates : [];
+  const editInterviews = Array.isArray(edit.interviews) ? edit.interviews : [];
+  const editReleases = Array.isArray(edit.releases) ? edit.releases : [];
   const workMarkup = editWorks.length
     ? editWorks.map((item, index) => renderReviewItem(item, 'work', `edit-${index}`, { publishable: false })).join('')
     : '<p class="empty-review">لا توجد أعمال جديدة ضمن هذا التعديل.</p>';
   const certificateMarkup = editCertificates.length
     ? editCertificates.map((item, index) => renderReviewItem(item, 'certificate', `edit-${index}`, { publishable: false })).join('')
     : '<p class="empty-review">لا توجد شهادات جديدة ضمن هذا التعديل.</p>';
+  const interviewMarkup = editInterviews.length
+    ? editInterviews.map((item, index) => renderReviewItem(item, 'interview', `edit-${index}`, { publishable: true })).join('')
+    : '<p class="empty-review">لا توجد مقابلات جديدة ضمن هذا التعديل.</p>';
+  const releaseMarkup = editReleases.length
+    ? editReleases.map((item, index) => renderReviewItem(item, 'release', `edit-${index}`, { publishable: false })).join('')
+    : '<p class="empty-review">لا توجد إصدارات جديدة ضمن هذا التعديل.</p>';
   const approvalInterrupted = edit.status === 'approving';
   const reviewActions = `<button class="button button-primary" type="button" data-review-artist-edit="approve" data-change-id="${escapeHtml(edit.changeId || edit.id)}">${approvalInterrupted ? 'إعادة محاولة الاعتماد' : 'اعتماد التعديلات'}</button>${approvalInterrupted ? '' : `<button class="button button-danger" type="button" data-review-artist-edit="reject" data-change-id="${escapeHtml(edit.changeId || edit.id)}">رفض التعديل</button>`}`;
   return `<section class="artist-edit-review" aria-labelledby="artist-edit-review-title" data-current-edit="${escapeHtml(edit.changeId || edit.id)}">
@@ -291,6 +323,8 @@ function renderArtistEditReview(edit, app) {
     </div>
     <div class="detail-section"><h4>الأعمال الجديدة (${editWorks.length})</h4><div class="review-items">${workMarkup}</div></div>
     <div class="detail-section"><h4>الشهادات الجديدة (${editCertificates.length})</h4><div class="review-items">${certificateMarkup}</div><p class="edit-private-note">ستظهر بيانات الشهادات الوصفية بعد الاعتماد، أما الملفات المرفوعة فتبقى خاصة ولا تُنشر تلقائيًا.</p></div>
+    <div class="detail-section"><h4>المقابلات الجديدة (${editInterviews.length})</h4><div class="review-items">${interviewMarkup}</div><p class="edit-private-note">تبقى المقابلات خاصة حتى الاعتماد؛ حدّد المقابلات التي تريد إظهارها في الملف العام.</p></div>
+    <div class="detail-section"><h4>الإصدارات الجديدة (${editReleases.length})</h4><div class="review-items">${releaseMarkup}</div><p class="edit-private-note">ستظهر جميع الإصدارات الجديدة في الملف العام عند اعتماد التعديل.</p></div>
     <label class="card-number-field"><span>ملاحظة داخلية (اختياري)</span><textarea data-artist-edit-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(edit.reviewNote || '')}</textarea></label>
     <div class="review-actions">${reviewActions}</div>
   </section>`;
@@ -325,6 +359,8 @@ function renderDetail(app) {
     : '';
   const workItems = Array.isArray(app.works) ? app.works : [];
   const certificateItems = Array.isArray(app.certificates) ? app.certificates : [];
+  const interviewItems = Array.isArray(app.interviews) ? app.interviews : [];
+  const releaseItems = Array.isArray(app.releases) ? app.releases : [];
   const pendingEditsForApp = state.pendingEdits.filter((edit) => edit.requestId === app.id);
   const pendingEdit = pendingEditsForApp.find((edit) => edit.changeId === state.selectedEditId)
     || pendingEditsForApp[0];
@@ -337,6 +373,8 @@ function renderDetail(app) {
     <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('عدد المعارض', String(publishedExhibitionCount))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
     <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
     <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
+    <section class="detail-section"><h3>المقابلات (${interviewItems.length})</h3><div class="review-items">${interviewItems.length ? interviewItems.map((item, index) => renderReviewItem(item, 'interview', index, { publishable: app.status !== 'approved' })).join('') : '<p class="empty-review">لا توجد مقابلات مرفقة.</p>'}</div></section>
+    <section class="detail-section"><h3>إصدارات الفنان (${releaseItems.length})</h3><div class="review-items">${releaseItems.length ? releaseItems.map((item, index) => renderReviewItem(item, 'release', index, { publishable: false })).join('') : '<p class="empty-review">لا توجد إصدارات مرفقة.</p>'}</div>${releaseItems.length ? `<p class="edit-private-note">${app.status === 'approved' ? 'الإصدارات ظاهرة في الملف العام.' : 'ستظهر جميع الإصدارات في الملف العام عند اعتماد الطلب.'}</p>` : ''}</section>
     ${issued ? renderIssuedCard(issued) : ''}
     ${pendingEdit ? renderArtistEditReview(pendingEdit, app) : ''}
     ${issued ? renderArtistEditLinkPanel(app.id) : ''}
@@ -578,6 +616,10 @@ async function reviewApplication(action) {
     payload.cardNumber = form.querySelector('[data-card-number]').value.trim();
     payload.publishWorkIds = [...detailMount.querySelectorAll('[data-item-kind="work"] [data-publish-file]:checked')].map((input) => input.closest('[data-review-item]').dataset.itemId);
     payload.publishCertificateIds = [...detailMount.querySelectorAll('[data-item-kind="certificate"] [data-publish-file]:checked')].map((input) => input.closest('[data-review-item]').dataset.itemId);
+    const interviewItems = [...detailMount.querySelectorAll('[data-item-kind="interview"]')];
+    payload.publishInterviewIds = interviewItems.filter((item) => item.querySelector('[data-publish-file]')?.checked)
+      .map((item) => item.dataset.itemId);
+    payload.publishInterviewSelection = interviewItems.map((item) => item.querySelector('[data-publish-file]')?.checked ? '1' : '0').join('');
   }
   const buttons = form.querySelectorAll('button');
   buttons.forEach((button) => { button.disabled = true; });
@@ -588,7 +630,9 @@ async function reviewApplication(action) {
         requestId: id,
         status: action,
         note: payload.reviewNote,
-        cardNumber: payload.cardNumber
+        cardNumber: payload.cardNumber,
+        publishInterviewIds: payload.publishInterviewIds || [],
+        publishInterviewSelection: payload.publishInterviewSelection || ''
       });
       if (!result?.ok) throw new Error(gateMessage(result?.error));
     } else {
@@ -692,7 +736,9 @@ async function reviewPendingArtistEdit(button) {
       key: storedKey(),
       changeId,
       decision,
-      note: section.querySelector('[data-artist-edit-note]')?.value.trim() || ''
+      note: section.querySelector('[data-artist-edit-note]')?.value.trim() || '',
+      publishInterviewIds: [...section.querySelectorAll('[data-item-kind="interview"] [data-publish-file]:checked')]
+        .map((input) => input.closest('[data-review-item]').dataset.itemId)
     });
     if (!result?.ok) throw new Error(result?.error || 'تعذر حفظ قرار التعديل.');
     await loadDashboard();

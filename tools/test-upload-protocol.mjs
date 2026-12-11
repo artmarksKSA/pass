@@ -20,7 +20,7 @@ globalThis.document = {
       const callback = params.get('callback');
       queueMicrotask(() => {
         const payload = params.get('action') === 'capabilities'
-          ? { ok: true, uploadProtocol: 2, maxItemsPerType: 500, maxItemsPerChunk: 4 }
+          ? { ok: true, uploadProtocol: 2, maxItemsPerType: 500, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1 }
           : {
             ok: true,
             requestId: params.get('requestId'),
@@ -28,8 +28,12 @@ globalThis.document = {
             status: state.status,
             expectedWorks: state.expectedWorks,
             expectedCertificates: state.expectedCertificates,
+            expectedInterviews: state.expectedInterviews,
+            expectedReleases: state.expectedReleases,
             savedWorks: state.works.size,
-            savedCertificates: state.certificates.size
+            savedCertificates: state.certificates.size,
+            savedInterviews: state.interviews.size,
+            savedReleases: state.releases.size
           };
         jsonpWindow[callback](payload);
       });
@@ -65,8 +69,12 @@ function emptyState() {
     status: 'missing',
     expectedWorks: 0,
     expectedCertificates: 0,
+    expectedInterviews: 0,
+    expectedReleases: 0,
     works: new Set(),
-    certificates: new Set()
+    certificates: new Set(),
+    interviews: new Set(),
+    releases: new Set()
   };
 }
 
@@ -76,6 +84,8 @@ function receive(payload) {
     state.requestId = payload.requestId;
     state.expectedWorks = payload.worksCount;
     state.expectedCertificates = payload.certificatesCount;
+    state.expectedInterviews = payload.interviewsCount;
+    state.expectedReleases = payload.releasesCount;
     state.status = 'uploading';
     return { ok: true, applicationId: payload.requestId };
   }
@@ -84,12 +94,14 @@ function receive(payload) {
       failNextBatch = false;
       return { ok: false, error: 'simulated-batch-loss' };
     }
-    const saved = payload.kind === 'works' ? state.works : state.certificates;
+    const saved = payload.kind === 'works' ? state.works : payload.kind === 'certificates' ? state.certificates
+      : payload.kind === 'interviews' ? state.interviews : state.releases;
     for (const item of payload.items) saved.add(item.index);
     return { ok: true, applicationId: payload.requestId };
   }
   if (payload.action === 'complete') {
-    if (state.works.size !== state.expectedWorks || state.certificates.size !== state.expectedCertificates) {
+    if (state.works.size !== state.expectedWorks || state.certificates.size !== state.expectedCertificates
+      || state.interviews.size !== state.expectedInterviews || state.releases.size !== state.expectedReleases) {
       return { ok: false, error: 'incomplete' };
     }
     state.status = 'complete';
@@ -114,7 +126,11 @@ globalThis.fetch = async (_url, options = {}) => {
 function makeItems(kind, count) {
   return Array.from({ length: count }, (_, index) => kind === 'works'
     ? { title: { ar: `عمل ${index + 1}`, en: `Work ${index + 1}` }, year: '2025', fileField: `work-${index}` }
-    : { title: { ar: `شهادة ${index + 1}`, en: `Certificate ${index + 1}` }, issuer: { ar: 'جهة', en: 'Issuer' }, year: '2025', fileField: `certificate-${index}` });
+    : kind === 'certificates'
+      ? { title: { ar: `شهادة ${index + 1}`, en: `Certificate ${index + 1}` }, issuer: { ar: 'جهة', en: 'Issuer' }, year: '2025', fileField: `certificate-${index}` }
+      : kind === 'interviews'
+        ? { title: { ar: `مقابلة ${index + 1}`, en: `Interview ${index + 1}` }, url: `https://example.org/interviews/${index + 1}` }
+        : { type: { ar: 'برنامج فني', en: 'Art program' }, title: { ar: `إصدار ${index + 1}`, en: `Release ${index + 1}` }, description: { ar: 'وصف الإصدار', en: 'Release description' }, url: `https://example.org/releases/${index + 1}` });
 }
 
 function makeFiles(count, type) {
@@ -127,10 +143,12 @@ try {
   const progress = [];
   const works = makeItems('works', 500);
   const certificates = makeItems('certificates', 500);
+  const interviews = makeItems('interviews', 500);
+  const releases = makeItems('releases', 500);
   const file = new Blob(['mock portrait'], { type: 'image/png' });
   const result = await submitApplicationInChunks('https://example.test/macros/s/test/exec', {
     requestId: 'REQ-2026-0123456789ABCDEF',
-    payload: { profile: { displayName: { ar: 'فنانة اختبار', en: 'Test Artist' } }, contact: {}, works, certificates },
+    payload: { profile: { displayName: { ar: 'فنانة اختبار', en: 'Test Artist' } }, contact: {}, works, certificates, interviews, releases },
     profileImage: file,
     workFiles: makeFiles(500, 'image/png'),
     certificateFiles: makeFiles(500, 'application/pdf'),
@@ -138,17 +156,23 @@ try {
   });
 
   const appendPayloads = postedPayloads.filter((payload) => payload.action === 'append');
-  assert.equal(appendPayloads.length, 250, '500 works and 500 certificates should be sent in 4-item batches');
+  assert.equal(appendPayloads.length, 500, 'each 500-item category should be sent in 4-item batches');
   assert.ok(appendPayloads.every((payload) => payload.items.length >= 1 && payload.items.length <= 4));
-  assert.equal(appendPayloads.reduce((count, payload) => count + payload.items.length, 0), 1000);
-  assert.equal(appendPayloads.some((payload) => payload.items.some((item) => !item.image?.base64 && !item.file?.base64)), false);
+  assert.equal(appendPayloads.reduce((count, payload) => count + payload.items.length, 0), 2000);
+  assert.equal(appendPayloads.filter((payload) => payload.kind === 'interviews').length, 125);
+  assert.equal(appendPayloads.filter((payload) => payload.kind === 'interviews').every((payload) => payload.items.every((item) => !item.image && !item.file && item.url.startsWith('https://'))), true, 'interview chunks carry only HTTPS links and text, not files');
+  assert.equal(appendPayloads.filter((payload) => payload.kind === 'releases').length, 125);
+  assert.equal(appendPayloads.filter((payload) => payload.kind === 'releases').every((payload) => payload.items.every((item) => !item.image && !item.file && item.url.startsWith('https://') && item.type && item.description)), true, 'release batches carry bilingual metadata and no uploaded files');
+  assert.equal(appendPayloads.filter((payload) => ['works', 'certificates'].includes(payload.kind)).some((payload) => payload.items.some((item) => !item.image?.base64 && !item.file?.base64)), false);
   assert.equal(result.verified, true, 'the completed upload should be confirmed by the read-only status endpoint');
   assert.equal(state.status, 'complete');
   assert.equal(state.works.size, 500);
   assert.equal(state.certificates.size, 500);
-  assert.equal(progress.at(-1).completed, 1001);
-  assert.equal(progress.at(-1).total, 1001);
-  console.log('OK Apps Script upload protocol handles 500 works and 500 certificates in verified 4-file batches');
+  assert.equal(state.interviews.size, 500);
+  assert.equal(state.releases.size, 500);
+  assert.equal(progress.at(-1).completed, 2001);
+  assert.equal(progress.at(-1).total, 2001);
+  console.log('OK Apps Script upload protocol handles 500 works, certificates, interviews, and releases in verified 4-item batches');
 
   state = emptyState();
   failNextBatch = true;

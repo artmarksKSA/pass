@@ -102,6 +102,20 @@
 .certificate-cell-link { display: flex; justify-content: flex-end; }
 .certificate-link { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; color: var(--petrol); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .certificate-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.profile-interviews { padding-block: 28px; }
+.public-interview-list { display: grid; }
+.public-interview { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 0; border-top: 1px solid var(--line); }
+.public-interview h3 { margin: 3px 0 0; color: var(--ink); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.public-interview .section-kicker { font-size: 9px; }
+.public-interview .certificate-link { flex: none; }
+.public-release-list { display: grid; }
+.public-release { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); }
+.public-release-copy { min-width: 0; }
+.public-release .section-kicker { font-size: 9px; }
+.public-release h3 { margin: 3px 0 0; color: var(--ink); font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.public-release p { max-width: 72ch; margin: 6px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.public-release .certificate-link { flex: none; }
 .empty-message { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13px; }
 
 .profile-source-note { min-width: 0; padding: clamp(24px, 3.4vw, 44px) 0 0; color: var(--muted); }
@@ -130,10 +144,10 @@
 /* A compact count summary closes the profile before the thank-you note. */
 .profile-stats { padding: clamp(22px, 3vw, 38px) 0 0; border-top: 1px solid var(--line); }
 .profile-stats-title { margin: 0 0 10px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-align: center; }
-.profile-stats-grid { display: flex; width: fit-content; max-width: 100%; margin-inline: auto; align-items: center; justify-content: center; gap: 10px; }
-.profile-stat { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; text-align: center; }
-.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(40px, 5vw, 58px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.profile-stat span { color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.profile-stats-grid { display: flex; width: min(384px, 100%); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px 0; }
+.profile-stat { display: grid; flex: 0 0 64px; justify-items: center; align-content: center; gap: 3px; min-width: 0; text-align: center; }
+.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(30px, 3.6vw, 38px); font-weight: 800; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.profile-stat span { color: var(--muted); font-size: clamp(8px, 1vw, 11px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
 
 /* Closing plate */
 .profile-thanks { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(28px, 4vw, 56px) 0 clamp(22px, 3vw, 40px); border-top: 0; }
@@ -173,7 +187,7 @@
   .work-index { font-size: 40px; }
   .profile-lower-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .profile-stats { padding-block-start: 22px; }
-  .profile-stat-count { font-size: clamp(28px, 7.5vw, 34px); }
+  .profile-stat-count { font-size: clamp(28px, 7vw, 34px); }
   .profile-stat span { font-size: clamp(8px, 2.6vw, 10px); }
   .certificate-head { display: none; }
   .certificate-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 14px; padding: 12px 0; }
@@ -194,11 +208,14 @@
   .profile-actions .button { width: 100%; }
   .profile-section { padding: 20px 0; }
   .profile-section-heading { margin-block-end: 14px; }
+  .profile-stats-grid { width: min(192px, 100%); gap: 10px 0; }
+  .profile-stat { flex-basis: 64px; }
   .profile-pagination { gap: 6px; }
   .profile-page-button { gap: 5px; min-height: 42px; padding-inline: 9px; font-size: 11px; }
   .profile-page-count { font-size: 10.5px; }
   .public-work-copy h3 { font-size: 22px; }
   .work-index { font-size: 34px; }
+  .public-release { flex-direction: column; align-items: flex-start; gap: 8px; }
   .social-link { min-height: 40px; padding-inline: 12px; }
   .profile-thanks h2 { font-size: clamp(34px, 10vw, 48px); }
   .profile-footer {

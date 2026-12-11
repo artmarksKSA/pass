@@ -2,8 +2,8 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209aj';
-import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ad';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209am';
+import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ap';
 
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
@@ -18,7 +18,9 @@ let translationSequence = 0;
 let currentLang = readInitialLanguage();
 const WORKS_PER_PAGE = 5;
 const CERTIFICATES_PER_PAGE = 5;
-const profilePageIndex = { works: 0, certificates: 0 };
+const INTERVIEWS_PER_PAGE = 5;
+const RELEASES_PER_PAGE = 5;
+const profilePageIndex = { works: 0, certificates: 0, interviews: 0, releases: 0 };
 const expanded = { bio: false };
 const expandedDescriptions = new Set();
 
@@ -46,7 +48,25 @@ const strings = {
     worksStat: 'الأعمال',
     achievementsStat: 'الإنجازات',
     certificatesStat: 'الشهادات',
+    interviewsStat: 'المقابلات',
+    releasesStat: 'الإصدارات',
     exhibitionsStat: 'المعارض',
+    interviewsKicker: 'حضور إعلامي',
+    interviewsTitle: 'المقابلات الصحفية والتلفزيونية',
+    interviewLink: 'فتح المقابلة',
+    interviewsCount: (count) => (count === 1 ? 'مقابلة واحدة' : count === 2 ? 'مقابلتان' : `${count} مقابلات`),
+    emptyInterviews: 'لا توجد مقابلات منشورة.',
+    interviewsPagination: 'صفحات المقابلات',
+    previousInterviews: 'صفحة المقابلات السابقة',
+    nextInterviews: 'صفحة المقابلات التالية',
+    releasesKicker: 'إصدارات الفنان',
+    releasesTitle: 'الإصدارات والبرامج',
+    releasesCount: (count) => (count === 1 ? 'إصدار واحد' : count === 2 ? 'إصداران' : `${count} إصدارات`),
+    emptyReleases: 'لا توجد إصدارات منشورة.',
+    releasesPagination: 'صفحات الإصدارات',
+    previousReleases: 'صفحة الإصدارات السابقة',
+    nextReleases: 'صفحة الإصدارات التالية',
+    releaseLink: 'عرض الإصدار',
     certificateCol: 'الشهادة',
     issuerCol: 'الجهة',
     yearCol: 'السنة',
@@ -95,6 +115,7 @@ const strings = {
     socialBehance: 'بيهانس',
     socialSnapchat: 'سناب شات',
     socialWebsite: 'موقع الفنان',
+    socialStore: 'المتجر الإلكتروني',
     socialsKicker: 'تواصل',
     viewCertificate: 'عرض الشهادة',
     copySuccess: 'نُسخ رابط الملف.',
@@ -131,7 +152,25 @@ const strings = {
     worksStat: 'Artworks',
     achievementsStat: 'Achievements',
     certificatesStat: 'Certificates',
+    interviewsStat: 'Interviews',
+    releasesStat: 'Releases',
     exhibitionsStat: 'Exhibitions',
+    interviewsKicker: 'In the media',
+    interviewsTitle: 'Press and television interviews',
+    interviewLink: 'Open interview',
+    interviewsCount: (count) => (count === 1 ? '1 interview' : `${count} interviews`),
+    emptyInterviews: 'No published interviews.',
+    interviewsPagination: 'Interview pages',
+    previousInterviews: 'Previous interviews page',
+    nextInterviews: 'Next interviews page',
+    releasesKicker: 'Artist releases',
+    releasesTitle: 'Artist releases and programs',
+    releasesCount: (count) => (count === 1 ? '1 release' : `${count} releases`),
+    emptyReleases: 'No published releases.',
+    releasesPagination: 'Release pages',
+    previousReleases: 'Previous releases page',
+    nextReleases: 'Next releases page',
+    releaseLink: 'View release',
     certificateCol: 'Certificate',
     issuerCol: 'Issuer',
     yearCol: 'Year',
@@ -176,6 +215,7 @@ const strings = {
     socialBehance: 'Behance',
     socialSnapchat: 'Snapchat',
     socialWebsite: 'Artist website',
+    socialStore: 'Online store',
     socialsKicker: 'Connect',
     viewCertificate: 'View certificate',
     copySuccess: 'Profile link copied.',
@@ -217,6 +257,15 @@ function escapeHtml(value) {
 function safeProfileCount(value, fallback = 0) {
   const count = Number(value);
   return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : fallback;
+}
+
+function externalHttpsUrl(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 function mediaUrl(value) {
@@ -329,6 +378,24 @@ function renderWork(work, index) {
   return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
 }
 
+function renderInterview(interview) {
+  const url = externalHttpsUrl(interview.url);
+  if (!url) return '';
+  const title = pickText(interview.title, currentLang) || t('interviewsTitle');
+  return `<article class="public-interview"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h3>${escapeHtml(title)}</h3></div><a class="certificate-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('interviewLink'))} <span aria-hidden="true">↗</span></a></article>`;
+}
+
+function renderRelease(release) {
+  const url = externalHttpsUrl(release.url);
+  const type = pickText(release.type, currentLang);
+  const title = pickText(release.title, currentLang) || t('releasesTitle');
+  const description = pickText(release.description, currentLang);
+  const link = url
+    ? `<a class="certificate-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('releaseLink'))} <span aria-hidden="true">↗</span></a>`
+    : '';
+  return `<article class="public-release"><div class="public-release-copy">${type ? `<span class="section-kicker">${escapeHtml(type)}</span>` : ''}<h3>${escapeHtml(title)}</h3>${description ? `<p>${escapeHtml(description)}</p>` : ''}</div>${link}</article>`;
+}
+
 function renderCertificate(certificate) {
   const fileUrl = mediaUrl(certificate.fileUrl);
   const fileLink = fileUrl
@@ -350,6 +417,7 @@ const socialIcons = {
   facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.4V2.2H14c-2.9 0-4 2.1-4 4.3v2H7.5V12H10v9.8h4V12h2.9l.4-3.5H14Z"/></svg>',
   behance: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.6 11.4c1-.5 1.6-1.4 1.6-2.6 0-2.3-1.8-3.1-3.9-3.1H2v12.6h5.5c2.2 0 4.3-1 4.3-3.5 0-1.6-.8-2.9-2.2-3.4ZM4.8 8h2.3c.9 0 1.6.3 1.6 1.3 0 .9-.6 1.3-1.5 1.3h-2.4V8Zm2.6 8H4.8v-3.2h2.7c1.1 0 1.8.5 1.8 1.7 0 1.1-.8 1.5-1.9 1.5ZM21.9 13c0-2.8-1.6-5-4.5-5-2.8 0-4.7 2.1-4.7 4.9 0 2.9 1.8 4.8 4.7 4.8 2.2 0 3.7-1 4.3-3h-2.4c-.3.9-1 1.2-1.9 1.2-1.3 0-2.1-.8-2.2-2.1h6.7V13Zm-6.7-1c.2-1.1.9-1.8 2.1-1.8 1.3 0 1.9.8 2 1.8h-4.1ZM18.6 6.2h-4.4v1.5h4.4V6.2Z"/></svg>',
   snapchat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c3.2 0 5.4 2.3 5.4 5.6 0 .7 0 1.4-.1 2 .4.2.8.1 1.2-.1.5-.2 1.1 0 1.2.4.2.5-.2.9-.8 1.2-.6.3-1.4.5-1.6 1.2-.1.4 0 .9.4 1.5.7 1.2 1.9 2.2 3.3 2.4-.1.7-1.1 1.1-2.3 1.3-.2.3-.3.8-.5 1-.9-.1-1.8-.3-2.7 0-.9.2-1.6.9-2.5.9s-1.6-.7-2.5-.9c-.9-.3-1.8-.1-2.7 0-.2-.2-.3-.7-.5-1-1.2-.2-2.2-.6-2.3-1.3 1.4-.2 2.6-1.2 3.3-2.4.4-.6.5-1.1.4-1.5-.2-.7-1-.9-1.6-1.2-.6-.3-1-.7-.8-1.2.1-.4.7-.6 1.2-.4.4.2.8.3 1.2.1-.1-.6-.1-1.3-.1-2 0-3.3 2.2-5.6 5.4-5.6Z"/></svg>',
+  store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16l-1 12H5L4 9Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/><path d="M9 13v.01M15 13v.01"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.6 1.6"/><path d="M13.5 10.5a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.6-1.6"/></svg>'
 };
 
@@ -373,10 +441,9 @@ function renderPagination(kind, count, pageSize) {
   const totalPages = Math.ceil(count / pageSize);
   if (totalPages < 2) return '';
   const currentPage = profilePageIndex[kind] + 1;
-  const isWorks = kind === 'works';
-  const ariaLabel = t(isWorks ? 'worksPagination' : 'certificatesPagination');
-  const previousLabel = t(isWorks ? 'previousWorks' : 'previousCertificates');
-  const nextLabel = t(isWorks ? 'nextWorks' : 'nextCertificates');
+  const ariaLabel = t(`${kind}Pagination`);
+  const previousLabel = t(`previous${kind.charAt(0).toUpperCase()}${kind.slice(1)}`);
+  const nextLabel = t(`next${kind.charAt(0).toUpperCase()}${kind.slice(1)}`);
   const previousArrow = currentLang === 'ar' ? '→' : '←';
   const nextArrow = currentLang === 'ar' ? '←' : '→';
   const number = new Intl.NumberFormat(currentLang === 'ar' ? 'ar' : 'en');
@@ -391,10 +458,14 @@ function renderProfile(artist) {
   const lang = currentLang;
   const works = Array.isArray(artist.works) ? artist.works : [];
   const certificates = Array.isArray(artist.certificates) ? artist.certificates : [];
+  const interviews = (Array.isArray(artist.interviews) ? artist.interviews : []).filter((interview) => externalHttpsUrl(interview.url));
+  const releases = Array.isArray(artist.releases) ? artist.releases : [];
   const stats = artist.stats && typeof artist.stats === 'object' ? artist.stats : {};
   const worksCount = safeProfileCount(stats.works, works.length);
   const certificatesCount = certificates.length;
-  const achievementsCount = certificatesCount;
+  const interviewsCount = interviews.length;
+  const releasesCount = releases.length;
+  const achievementsCount = certificatesCount + interviewsCount + releasesCount;
   const exhibitionsCount = safeProfileCount(stats.exhibitions, safeProfileCount(artist.exhibitionCount));
   const formatCount = (count) => new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en').format(count);
   const displayName = pickText(artist.displayName, lang) || t('defaultSpecialty');
@@ -403,12 +474,20 @@ function renderProfile(artist) {
   const bio = pickText(artist.bio, lang);
   const worksPageCount = Math.max(1, Math.ceil(works.length / WORKS_PER_PAGE));
   const certificatesPageCount = Math.max(1, Math.ceil(certificates.length / CERTIFICATES_PER_PAGE));
+  const interviewsPageCount = Math.max(1, Math.ceil(interviews.length / INTERVIEWS_PER_PAGE));
+  const releasesPageCount = Math.max(1, Math.ceil(releases.length / RELEASES_PER_PAGE));
   profilePageIndex.works = Math.min(profilePageIndex.works, worksPageCount - 1);
   profilePageIndex.certificates = Math.min(profilePageIndex.certificates, certificatesPageCount - 1);
+  profilePageIndex.interviews = Math.min(profilePageIndex.interviews, interviewsPageCount - 1);
+  profilePageIndex.releases = Math.min(profilePageIndex.releases, releasesPageCount - 1);
   const worksStart = profilePageIndex.works * WORKS_PER_PAGE;
   const certificatesStart = profilePageIndex.certificates * CERTIFICATES_PER_PAGE;
   const worksShown = works.slice(worksStart, worksStart + WORKS_PER_PAGE);
   const certificatesShown = certificates.slice(certificatesStart, certificatesStart + CERTIFICATES_PER_PAGE);
+  const interviewsStart = profilePageIndex.interviews * INTERVIEWS_PER_PAGE;
+  const interviewsShown = interviews.slice(interviewsStart, interviewsStart + INTERVIEWS_PER_PAGE);
+  const releasesStart = profilePageIndex.releases * RELEASES_PER_PAGE;
+  const releasesShown = releases.slice(releasesStart, releasesStart + RELEASES_PER_PAGE);
   const portraitUrl = mediaUrl(artist.imageUrl);
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
@@ -434,8 +513,10 @@ function renderProfile(artist) {
           <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderPagination('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>
           <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
+        ${interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderPagination('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : ''}
+        ${releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderPagination('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : ''}
         ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${renderSocials(artist.socials)}</section>` : ''}
-        <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
+        <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(interviewsCount))}</strong><span>${escapeHtml(t('interviewsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(releasesCount))}</strong><span>${escapeHtml(t('releasesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>
@@ -497,7 +578,8 @@ document.addEventListener('click', (event) => {
     if (!artistCache) return;
     const kind = pageButton.dataset.profilePage;
     const step = Number(pageButton.dataset.pageStep);
-    const pageSize = kind === 'works' ? WORKS_PER_PAGE : CERTIFICATES_PER_PAGE;
+    const pageSizes = { works: WORKS_PER_PAGE, certificates: CERTIFICATES_PER_PAGE, interviews: INTERVIEWS_PER_PAGE, releases: RELEASES_PER_PAGE };
+    const pageSize = pageSizes[kind] || WORKS_PER_PAGE;
     const items = Array.isArray(artistCache[kind]) ? artistCache[kind] : [];
     const finalPage = Math.max(0, Math.ceil(items.length / pageSize) - 1);
     profilePageIndex[kind] = Math.max(0, Math.min(finalPage, profilePageIndex[kind] + step));

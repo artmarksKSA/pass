@@ -118,6 +118,8 @@
       : interruptedEdit.baseExhibitionCount;
     const publicWorks = artist.works.filter(isPublishedEditItem);
     const publicCertificates = artist.certificates.filter(isPublishedEditItem);
+    const publicInterviews = (Array.isArray(artist.interviews) ? artist.interviews : []).filter(isPublishedEditItem);
+    const publicReleases = (Array.isArray(artist.releases) ? artist.releases : []).filter(isPublishedEditItem);
     return {
       id: artist.id,
       cardNumber: artist.cardNumber,
@@ -133,8 +135,10 @@
         : (artist.profile.portfolioUrl ? [{ platform: 'website', url: artist.profile.portfolioUrl }] : []),
       stats: {
         works: publicWorks.length,
-        achievements: publicCertificates.length,
+        achievements: publicCertificates.length + publicInterviews.length + publicReleases.length,
         certificates: publicCertificates.length,
+        interviews: publicInterviews.length,
+        releases: publicReleases.length,
         exhibitions: safeCount(exhibitionCount)
       },
       works: publicWorks.map((work) => ({
@@ -150,7 +154,9 @@
         title: certificate.title,
         issuer: certificate.issuer,
         year: certificate.year
-      }))
+      })),
+      interviews: publicInterviews.map((interview) => ({ id: interview.id, title: interview.title, url: interview.url })),
+      releases: publicReleases.map((release) => ({ id: release.id, type: release.type, title: release.title, description: release.description, url: release.url || '' }))
     };
   }
 
@@ -159,8 +165,30 @@
     return Number.isSafeInteger(count) && count >= 0 && count <= 9999 ? count : 0;
   }
 
+  function cleanInterviewUrl(value) {
+    if (typeof value !== 'string' || !value.trim() || value.trim().length > 2048) return '';
+    try {
+      const url = new URL(value.trim());
+      return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function cleanReleaseUrl(value) {
+    if (value == null || value === '') return '';
+    if (typeof value !== 'string' || value.trim().length > 2048) return null;
+    if (!value.trim()) return '';
+    try {
+      const url = new URL(value.trim());
+      return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+
   function cleanSocials(value) {
-    const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
+    const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
     if (!Array.isArray(value)) return [];
     return value.flatMap((item) => {
       if (!item || !allowed.has(String(item.platform || '').toLowerCase())) return [];
@@ -230,6 +258,34 @@
         public: false
       });
     }
+    const interviewInputs = payload.interviews == null ? [] : payload.interviews;
+    if (!Array.isArray(interviewInputs) || interviewInputs.length > 500) throw new Error('يمكن إرفاق 500 مقابلة كحد أقصى.');
+    const interviews = interviewInputs.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(`تحقق من بيانات المقابلة ${index + 1}.`);
+      const title = localized(item.title);
+      if (title.ar.length > 180 || title.en.length > 180 || (!title.ar && !title.en)) throw new Error('عنوان المقابلة مطلوب ويجب ألا يتجاوز 180 حرفًا.');
+      const url = cleanInterviewUrl(item.url);
+      if (!url) throw new Error('أدخل رابط مقابلة صحيحًا يبدأ بـ https://.');
+      return { id: uuid(), title, url, public: false };
+    });
+    const releaseInputs = payload.releases == null ? [] : payload.releases;
+    if (!Array.isArray(releaseInputs) || releaseInputs.length > 500) throw new Error('يمكن إضافة 500 إصدار كحد أقصى.');
+    const releases = releaseInputs.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(`تحقق من بيانات الإصدار ${index + 1}.`);
+      const type = localized(item.type);
+      const title = localized(item.title);
+      const description = localized(item.description);
+      const url = cleanReleaseUrl(item.url);
+      if ((!type.ar && !type.en) || type.ar.length > 60 || type.en.length > 60
+        || (!title.ar && !title.en) || title.ar.length > 120 || title.en.length > 120) {
+        throw new Error('اكتب نوع الإصدار واسمه، بحد أقصى 60 و120 حرفًا على الترتيب.');
+      }
+      if ((!description.ar && !description.en) || description.ar.length > 300 || description.en.length > 300) {
+        throw new Error('اكتب وصفًا مختصرًا للإصدار، بحد أقصى 300 حرف.');
+      }
+      if (url === null) throw new Error('أدخل رابط إصدار صحيحًا يبدأ بـ https://.');
+      return { id: uuid(), type, title, description, url, public: false };
+    });
     if (!works.length) throw new Error('أرفق عملًا واحدًا على الأقل.');
 
     const year = new Date().getUTCFullYear();
@@ -254,6 +310,8 @@
       },
       works,
       certificates,
+      interviews,
+      releases,
       reviewNote: '',
       artistId: null,
       cardNumber: ''
@@ -290,7 +348,9 @@
         applicationId: application.id,
         profile: {},
         works: [],
-        certificates: []
+        certificates: [],
+        interviews: [],
+        releases: []
       };
       current.artists.push(artist);
       application.artistId = artist.id;
@@ -312,10 +372,15 @@
     };
     const selectedWorks = new Set(Array.isArray(body.publishWorkIds) ? body.publishWorkIds : []);
     const selectedCertificates = new Set(Array.isArray(body.publishCertificateIds) ? body.publishCertificateIds : []);
+    const selectedInterviews = new Set(Array.isArray(body.publishInterviewIds) ? body.publishInterviewIds : []);
     application.works.forEach((work) => { work.public = selectedWorks.has(work.id); });
     application.certificates.forEach((certificate) => { certificate.public = selectedCertificates.has(certificate.id); });
+    (application.interviews || []).forEach((interview) => { interview.public = selectedInterviews.has(interview.id); });
+    (application.releases || []).forEach((release) => { release.public = true; });
     artist.works = clone(application.works);
     artist.certificates = clone(application.certificates);
+    artist.interviews = clone(application.interviews || []);
+    artist.releases = clone(application.releases || []);
     application.status = 'approved';
     application.cardNumber = artist.cardNumber;
     application.approvedAt = approvedAt;
@@ -358,6 +423,8 @@
     if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
     const works = Array.isArray(resolved.artist.works) ? resolved.artist.works : [];
     const certificates = Array.isArray(resolved.artist.certificates) ? resolved.artist.certificates : [];
+    const interviews = Array.isArray(resolved.artist.interviews) ? resolved.artist.interviews : [];
+    const releases = Array.isArray(resolved.artist.releases) ? resolved.artist.releases : [];
     const pendingEdit = (current.artistEdits || []).find((edit) => edit.requestId === resolved.requestId
       && ['uploading', 'pending', 'approving'].includes(edit.status));
     return {
@@ -372,8 +439,14 @@
         exhibitionCount: safeCount(resolved.artist.profile.exhibitionCount),
         socials: cleanSocials(resolved.artist.profile.socials)
       },
-      counts: { works: works.length, certificates: certificates.length },
-      limits: { maxItemsPerType: 500, maxNewWorks: Math.max(0, 500 - works.length), maxNewCertificates: Math.max(0, 500 - certificates.length) },
+      counts: { works: works.length, certificates: certificates.length, interviews: interviews.length, releases: releases.length },
+      limits: {
+        maxItemsPerType: 500,
+        maxNewWorks: Math.max(0, 500 - works.length),
+        maxNewCertificates: Math.max(0, 500 - certificates.length),
+        maxNewInterviews: Math.max(0, 500 - interviews.length),
+        maxNewReleases: Math.max(0, 500 - releases.length)
+      },
       pendingEdit: pendingEdit ? { changeId: pendingEdit.changeId, status: pendingEdit.status, submittedAt: pendingEdit.submittedAt } : null
     };
   }
@@ -384,18 +457,25 @@
     const changeId = String(body.changeId || '');
     const worksCount = Number(body.worksCount);
     const certificatesCount = Number(body.certificatesCount);
+    const interviewsCount = Number(body.interviewsCount ?? 0);
+    const releasesCount = Number(body.releasesCount ?? 0);
     const rawProfile = body.profile || {};
     const exhibitionCount = Number(rawProfile.exhibitionCount);
     const profile = { exhibitionCount };
     if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)
       || !Number.isSafeInteger(worksCount) || worksCount < 0 || worksCount > 500
       || !Number.isSafeInteger(certificatesCount) || certificatesCount < 0 || certificatesCount > 500
+      || !Number.isSafeInteger(interviewsCount) || interviewsCount < 0 || interviewsCount > 500
+      || !Number.isSafeInteger(releasesCount) || releasesCount < 0 || releasesCount > 500
       || !Number.isSafeInteger(exhibitionCount) || exhibitionCount < 0 || exhibitionCount > 9999) {
       return { ok: false, error: 'بيانات التعديل أو عدد الأعمال والشهادات غير صالح.' };
     }
     const works = resolved.artist.works || [];
     const certificates = resolved.artist.certificates || [];
-    if (works.length + worksCount > 500 || certificates.length + certificatesCount > 500) {
+    const interviews = resolved.artist.interviews || [];
+    const releases = resolved.artist.releases || [];
+    if (works.length + worksCount > 500 || certificates.length + certificatesCount > 500
+      || interviews.length + interviewsCount > 500 || releases.length + releasesCount > 500) {
       return { ok: false, error: 'يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.' };
     }
     current.artistEdits ||= [];
@@ -403,8 +483,9 @@
     if (same) {
       if (same.requestId === resolved.requestId && same.status === 'uploading'
         && JSON.stringify(same.profile) === JSON.stringify(profile)
-        && same.expectedWorks === worksCount && same.expectedCertificates === certificatesCount) {
-        return { ok: true, changeId, duplicate: true, expectedWorks: worksCount, expectedCertificates: certificatesCount };
+        && same.expectedWorks === worksCount && same.expectedCertificates === certificatesCount
+        && (same.expectedInterviews || 0) === interviewsCount && (same.expectedReleases || 0) === releasesCount) {
+        return { ok: true, changeId, duplicate: true, expectedWorks: worksCount, expectedCertificates: certificatesCount, expectedInterviews: interviewsCount, expectedReleases: releasesCount };
       }
       return { ok: false, error: 'رقم التعديل مستخدم؛ أعد الإرسال بمعرّف جديد.' };
     }
@@ -415,26 +496,28 @@
     current.artistEdits.push({
       id: changeId, changeId, requestId: resolved.requestId, artistId: resolved.artist.id,
       status: 'uploading', submittedAt: new Date().toISOString(), profile,
-      baseWorks: works.length, baseCertificates: certificates.length,
+      baseWorks: works.length, baseCertificates: certificates.length, baseInterviews: interviews.length, baseReleases: releases.length,
       baseExhibitionCount: safeCount(resolved.artist.profile.exhibitionCount),
-      expectedWorks: worksCount, expectedCertificates: certificatesCount,
-      works: [], certificates: [], reviewNote: ''
+      expectedWorks: worksCount, expectedCertificates: certificatesCount, expectedInterviews: interviewsCount, expectedReleases: releasesCount,
+      works: [], certificates: [], interviews: [], releases: [], reviewNote: ''
     });
     save(current);
-    return { ok: true, requestId: resolved.requestId, changeId, expectedWorks: worksCount, expectedCertificates: certificatesCount };
+    return { ok: true, requestId: resolved.requestId, changeId, expectedWorks: worksCount, expectedCertificates: certificatesCount, expectedInterviews: interviewsCount, expectedReleases: releasesCount };
   }
 
   function appendArtistEdit(current, body) {
     const resolved = validArtistEditor(current, body.requestId, body.token);
     const kind = body.kind;
     if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
-    if (!['works', 'certificates'].includes(kind) || !Array.isArray(body.items) || !body.items.length || body.items.length > 4) {
+    if (!['works', 'certificates', 'interviews', 'releases'].includes(kind) || !Array.isArray(body.items) || !body.items.length || body.items.length > 4) {
       return { ok: false, error: 'حجم دفعة التعديل غير صالح.' };
     }
     const edit = current.artistEdits.find((item) => item.changeId === body.changeId && item.requestId === resolved.requestId && item.status === 'uploading');
     if (!edit) return { ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' };
-    const expected = kind === 'works' ? edit.expectedWorks : edit.expectedCertificates;
-    const target = kind === 'works' ? edit.works : edit.certificates;
+    const expected = kind === 'works' ? edit.expectedWorks : kind === 'certificates' ? edit.expectedCertificates
+      : kind === 'interviews' ? edit.expectedInterviews : edit.expectedReleases || 0;
+    const target = kind === 'works' ? edit.works : kind === 'certificates' ? edit.certificates
+      : kind === 'interviews' ? edit.interviews : (edit.releases ||= []);
     const existingOrders = new Set(target.map((item) => item.index));
     const incoming = new Set();
     const normalized = [];
@@ -443,6 +526,25 @@
       if (!Number.isSafeInteger(index) || index < 0 || index >= expected || incoming.has(index)) return { ok: false, error: 'ترتيب الملف غير صالح أو مكرر.' };
       incoming.add(index);
       const title = localized(item.title);
+      if (!title.ar && !title.en) return { ok: false, error: 'عنوان العنصر مطلوب.' };
+      if (kind === 'interviews') {
+        const url = cleanInterviewUrl(item.url);
+        if (!url || title.ar.length > 180 || title.en.length > 180) return { ok: false, error: 'بيانات المقابلة أو رابطها غير صالح.' };
+        normalized.push({ index, id: uuid(), title, url, public: false });
+        continue;
+      }
+      if (kind === 'releases') {
+        const type = localized(item.type);
+        const description = localized(item.description);
+        const url = cleanReleaseUrl(item.url);
+        if ((!type.ar && !type.en) || type.ar.length > 60 || type.en.length > 60
+          || (!title.ar && !title.en) || title.ar.length > 120 || title.en.length > 120
+          || (!description.ar && !description.en) || description.ar.length > 300 || description.en.length > 300 || url === null) {
+          return { ok: false, error: 'بيانات الإصدار أو رابطه غير صالحة.' };
+        }
+        normalized.push({ index, id: uuid(), type, title, description, url, public: false });
+        continue;
+      }
       const year = Number(item.year);
       const file = kind === 'works' ? item.image : item.file;
       const fileType = String(file?.type || '').split(';')[0];
@@ -487,7 +589,9 @@
     const complete = (items, expected) => items.length === expected
       && new Set(items.map((item) => item.index)).size === expected
       && Array.from({ length: expected }, (_, index) => items.some((item) => item.index === index));
-    if (!complete(edit.works, edit.expectedWorks) || !complete(edit.certificates, edit.expectedCertificates)) return { ok: false, error: 'لم يكتمل رفع كل الملفات.' };
+    if (!complete(edit.works, edit.expectedWorks) || !complete(edit.certificates, edit.expectedCertificates)
+      || !complete(edit.interviews || [], edit.expectedInterviews || 0)
+      || !complete(edit.releases || [], edit.expectedReleases || 0)) return { ok: false, error: 'لم يكتمل رفع كل العناصر.' };
     edit.status = 'pending';
     save(current);
     return { ok: true, requestId: resolved.requestId, changeId: body.changeId, status: 'pending' };
@@ -501,7 +605,9 @@
     return {
       ok: true, requestId: resolved.requestId, changeId, status: edit.status,
       expectedWorks: edit.expectedWorks, expectedCertificates: edit.expectedCertificates,
-      savedWorks: edit.works.length, savedCertificates: edit.certificates.length
+      expectedInterviews: edit.expectedInterviews || 0, expectedReleases: edit.expectedReleases || 0,
+      savedWorks: edit.works.length, savedCertificates: edit.certificates.length,
+      savedInterviews: (edit.interviews || []).length, savedReleases: (edit.releases || []).length
     };
   }
 
@@ -523,10 +629,28 @@
     if (!artist || (application && application.status !== 'approved')) return { ok: false, error: 'ملف الفنان غير معتمد أو غير موجود.' };
     const ownWorkIds = new Set(edit.works.map((work) => work.id));
     const ownCertificateIds = new Set(edit.certificates.map((certificate) => certificate.id));
-    if (artist.works.filter((work) => !ownWorkIds.has(work.id)).length !== edit.baseWorks
-      || artist.certificates.filter((certificate) => !ownCertificateIds.has(certificate.id)).length !== edit.baseCertificates) {
-      return { ok: false, error: 'تغير عدد الأعمال أو الشهادات منذ إرسال التعديل.' };
+    const ownInterviewIds = new Set((edit.interviews || []).map((interview) => interview.id));
+    const ownReleaseIds = new Set((edit.releases || []).map((release) => release.id));
+    if (body.publishInterviewIds !== undefined && !Array.isArray(body.publishInterviewIds)) {
+      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
     }
+    const requestedInterviewIds = body.publishInterviewIds !== undefined
+      ? body.publishInterviewIds
+      : (edit.status === 'approving' ? (edit.publishInterviewIds || []) : []);
+    if (!Array.isArray(requestedInterviewIds) || !requestedInterviewIds.every((id) => typeof id === 'string')
+      || new Set(requestedInterviewIds).size !== requestedInterviewIds.length
+      || requestedInterviewIds.some((id) => !ownInterviewIds.has(id))) {
+      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
+    }
+    const selectedInterviews = new Set(requestedInterviewIds);
+    if (artist.works.filter((work) => !ownWorkIds.has(work.id)).length !== edit.baseWorks
+      || artist.certificates.filter((certificate) => !ownCertificateIds.has(certificate.id)).length !== edit.baseCertificates
+      || (artist.interviews || []).filter((interview) => !ownInterviewIds.has(interview.id)).length !== (edit.baseInterviews || 0)
+      || (artist.releases || []).filter((release) => !ownReleaseIds.has(release.id)).length !== (edit.baseReleases || 0)) {
+      return { ok: false, error: 'تغير عدد الأعمال أو الشهادات أو المقابلات أو الإصدارات منذ إرسال التعديل.' };
+    }
+    edit.publishInterviewIds = [...selectedInterviews];
+    (edit.interviews || []).forEach((interview) => { interview.public = selectedInterviews.has(interview.id); });
     edit.status = 'approving';
     save(current);
     const newWorks = edit.works.slice().sort((a, b) => a.index - b.index).map(({ index, ...work }) => ({
@@ -535,17 +659,35 @@
     const newCertificates = edit.certificates.slice().sort((a, b) => a.index - b.index).map(({ index, ...certificate }) => ({
       ...clone(certificate), public: true, sourceEditId: changeId
     }));
+    const newInterviews = (edit.interviews || []).slice().sort((a, b) => a.index - b.index).map(({ index, ...interview }) => ({
+      ...clone(interview), public: selectedInterviews.has(interview.id), sourceEditId: changeId
+    }));
+    const newReleases = (edit.releases || []).slice().sort((a, b) => a.index - b.index).map(({ index, ...release }) => ({
+      ...clone(release), public: true, sourceEditId: changeId
+    }));
     const artistWorkIds = new Set(artist.works.map((work) => work.id));
     const artistCertificateIds = new Set(artist.certificates.map((certificate) => certificate.id));
+    const artistInterviewIds = new Set((artist.interviews || []).map((interview) => interview.id));
+    const artistReleaseIds = new Set((artist.releases || []).map((release) => release.id));
     newWorks.forEach((work) => { if (!artistWorkIds.has(work.id)) artist.works.push(clone(work)); });
     newCertificates.forEach((certificate) => { if (!artistCertificateIds.has(certificate.id)) artist.certificates.push(clone(certificate)); });
+    artist.interviews ||= [];
+    newInterviews.forEach((interview) => { if (!artistInterviewIds.has(interview.id)) artist.interviews.push(clone(interview)); });
+    artist.releases ||= [];
+    newReleases.forEach((release) => { if (!artistReleaseIds.has(release.id)) artist.releases.push(clone(release)); });
     artist.profile.exhibitionCount = edit.profile.exhibitionCount;
     if (application) {
       const appWorkIds = new Set(application.works.map((work) => work.id));
       const appCertificateIds = new Set(application.certificates.map((certificate) => certificate.id));
+      const appInterviewIds = new Set((application.interviews || []).map((interview) => interview.id));
       application.profile.exhibitionCount = edit.profile.exhibitionCount;
       newWorks.forEach((work) => { if (!appWorkIds.has(work.id)) application.works.push(clone(work)); });
       newCertificates.forEach((certificate) => { if (!appCertificateIds.has(certificate.id)) application.certificates.push(clone(certificate)); });
+      application.interviews ||= [];
+      newInterviews.forEach((interview) => { if (!appInterviewIds.has(interview.id)) application.interviews.push(clone(interview)); });
+      const appReleaseIds = new Set((application.releases || []).map((release) => release.id));
+      application.releases ||= [];
+      newReleases.forEach((release) => { if (!appReleaseIds.has(release.id)) application.releases.push(clone(release)); });
     }
     edit.status = 'approved';
     save(current);

@@ -4,7 +4,7 @@
  * the web app's request-size limit.
  */
 
-import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ad';
+import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ap';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
@@ -68,6 +68,53 @@ async function filePart(file, name) {
   };
 }
 
+function interviewRecords(value) {
+  if (!Array.isArray(value)) return [];
+  if (value.length > MAX_ITEMS_PER_TYPE) throw new Error('application-item-limit');
+  return value.map((item) => {
+    if (!item || typeof item !== 'object') throw new Error('interview-url-invalid');
+    if (typeof item.url !== 'string') throw new Error('interview-url-invalid');
+    const rawUrl = item.url.trim();
+    let url;
+    try { url = new URL(rawUrl); } catch { throw new Error('interview-url-invalid'); }
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password || rawUrl.length > 2048) {
+      throw new Error('interview-url-invalid');
+    }
+    const title = item.title;
+    const hasTitle = typeof title === 'string' ? Boolean(title.trim())
+      : Boolean(title && typeof title === 'object' && (String(title.ar || '').trim() || String(title.en || '').trim()));
+    if (!hasTitle) throw new Error('interview-title-required');
+    return { ...item, url: url.href };
+  });
+}
+
+function hasLocalizedText(value, maxLength) {
+  if (typeof value === 'string') return value.trim().length > 0 && value.trim().length <= maxLength;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const arabic = String(value.ar || '').trim();
+  const english = String(value.en || '').trim();
+  return (arabic.length > 0 || english.length > 0) && arabic.length <= maxLength && english.length <= maxLength;
+}
+
+function releaseRecords(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value)) throw new Error('release-records-invalid');
+  if (value.length > MAX_ITEMS_PER_TYPE) throw new Error('application-item-limit');
+  return value.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('release-record-invalid');
+    if (!hasLocalizedText(item.type, 60)) throw new Error('release-type-required');
+    if (!hasLocalizedText(item.title, 120)) throw new Error('release-title-required');
+    if (!hasLocalizedText(item.description, 300)) throw new Error('release-description-required');
+    const rawUrl = item.url == null ? '' : String(item.url).trim();
+    if (rawUrl.length > 2048) throw new Error('release-url-invalid');
+    if (!rawUrl) return { ...item, url: '' };
+    let url;
+    try { url = new URL(rawUrl); } catch { throw new Error('release-url-invalid'); }
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) throw new Error('release-url-invalid');
+    return { ...item, url: url.href };
+  });
+}
+
 export async function buildSheetsPayload({ requestId, payload, profileImage, workFiles, certificateFiles }) {
   const files = await Promise.all([
     filePart(profileImage, 'portrait'),
@@ -81,6 +128,8 @@ export async function buildSheetsPayload({ requestId, payload, profileImage, wor
     contact: payload.contact,
     works: payload.works.map((work, index) => ({ ...work, image: files[1 + index] })),
     certificates: payload.certificates.map((certificate, index) => ({ ...certificate, file: files[1 + workFiles.length + index] })),
+    interviews: interviewRecords(payload.interviews),
+    releases: releaseRecords(payload.releases),
     profileImage: files[0]
   };
 }
@@ -97,6 +146,26 @@ async function uploadItemBatches(url, requestId, kind, records, files, batchSize
     }));
     await postAction(url, { action: 'append', requestId, kind, items, ...extra });
     onBatchUploaded?.(items.length, kind);
+  }
+}
+
+async function uploadInterviewBatches(url, requestId, records, batchSize, onBatchUploaded, postAction = submitToSheets, extra = {}) {
+  for (let offset = 0; offset < records.length; offset += batchSize) {
+    const items = records.slice(offset, offset + batchSize).map((record, indexInBatch) => ({
+      ...record, index: offset + indexInBatch
+    }));
+    await postAction(url, { action: 'append', requestId, kind: 'interviews', items, ...extra });
+    onBatchUploaded?.(items.length, 'interviews');
+  }
+}
+
+async function uploadReleaseBatches(url, requestId, records, batchSize, onBatchUploaded, postAction = submitToSheets, extra = {}) {
+  for (let offset = 0; offset < records.length; offset += batchSize) {
+    const items = records.slice(offset, offset + batchSize).map((record, indexInBatch) => ({
+      ...record, index: offset + indexInBatch
+    }));
+    await postAction(url, { action: 'append', requestId, kind: 'releases', items, ...extra });
+    onBatchUploaded?.(items.length, 'releases');
   }
 }
 
@@ -125,6 +194,8 @@ export async function submitArtistEditInChunks(url, {
   profile,
   works: workRecords = [],
   certificates: certificateRecords = [],
+  interviews: interviewRecordsInput = [],
+  releases: releaseRecordsInput = [],
   workFiles = [],
   certificateFiles = [],
   limits = {},
@@ -132,10 +203,15 @@ export async function submitArtistEditInChunks(url, {
 }) {
   const works = Array.isArray(workRecords) ? workRecords : [];
   const certificates = Array.isArray(certificateRecords) ? certificateRecords : [];
+  const interviews = interviewRecords(interviewRecordsInput);
+  const releases = releaseRecords(releaseRecordsInput);
   const maxNewWorks = Math.max(0, Number(limits.maxNewWorks ?? MAX_ITEMS_PER_TYPE));
   const maxNewCertificates = Math.max(0, Number(limits.maxNewCertificates ?? MAX_ITEMS_PER_TYPE));
-  if (works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE
-    || works.length > maxNewWorks || certificates.length > maxNewCertificates) {
+  const maxNewInterviews = Math.max(0, Number(limits.maxNewInterviews ?? MAX_ITEMS_PER_TYPE));
+  const maxNewReleases = Math.max(0, Number(limits.maxNewReleases ?? MAX_ITEMS_PER_TYPE));
+  if (works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE || interviews.length > MAX_ITEMS_PER_TYPE
+    || releases.length > MAX_ITEMS_PER_TYPE || works.length > maxNewWorks || certificates.length > maxNewCertificates
+    || interviews.length > maxNewInterviews || releases.length > maxNewReleases) {
     throw new Error('application-item-limit');
   }
   if (!requestId || !token || !changeId || !profile
@@ -144,16 +220,24 @@ export async function submitArtistEditInChunks(url, {
     throw new Error('application-files-missing');
   }
 
+  if (url && (interviews.length || releases.length)) {
+    const capabilities = await loadSubmissionCapabilities();
+    if (interviews.length && Number(capabilities.interviewProtocol) !== 1) throw new Error('sheets-interviews-outdated');
+    if (releases.length && Number(capabilities.releaseProtocol) !== 1) throw new Error('sheets-releases-outdated');
+  }
+
   const start = await postArtistEditAction(url, {
     action: 'artist-edit-start', requestId, token, changeId,
     profile,
     worksCount: works.length,
-    certificatesCount: certificates.length
+    certificatesCount: certificates.length,
+    interviewsCount: interviews.length,
+    releasesCount: releases.length
   });
   if (!start?.ok) throw new Error(start?.error || 'sheets-error');
 
   const batchSize = BATCH_SIZE;
-  const totalItems = works.length + certificates.length;
+  const totalItems = works.length + certificates.length + interviews.length + releases.length;
   let uploadedItems = 0;
   const onBatchUploaded = (count, kind) => {
     uploadedItems += count;
@@ -162,6 +246,8 @@ export async function submitArtistEditInChunks(url, {
   const context = { token, changeId, action: 'artist-edit-append' };
   await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
+  await uploadInterviewBatches(url, requestId, interviews, batchSize, onBatchUploaded, postArtistEditAction, context);
+  await uploadReleaseBatches(url, requestId, releases, batchSize, onBatchUploaded, postArtistEditAction, context);
 
   const complete = await postArtistEditAction(url, {
     action: 'artist-edit-complete', requestId, token, changeId
@@ -178,7 +264,11 @@ export async function submitArtistEditInChunks(url, {
   if (!isPending || Number(status.expectedWorks) !== works.length
     || Number(status.expectedCertificates) !== certificates.length
     || Number(status.savedWorks) !== works.length
-    || Number(status.savedCertificates) !== certificates.length) {
+    || Number(status.savedCertificates) !== certificates.length
+    || Number(status.expectedInterviews ?? 0) !== interviews.length
+    || Number(status.savedInterviews ?? 0) !== interviews.length
+    || Number(status.expectedReleases ?? 0) !== releases.length
+    || Number(status.savedReleases ?? 0) !== releases.length) {
     throw new Error('sheets-upload-incomplete');
   }
   return { ok: true, changeId, status: 'pending', verified: true };
@@ -194,7 +284,10 @@ export async function submitApplicationInChunks(url, {
 }) {
   const works = Array.isArray(payload?.works) ? payload.works : [];
   const certificates = Array.isArray(payload?.certificates) ? payload.certificates : [];
-  if (works.length < 1 || works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE) {
+  const interviews = interviewRecords(payload?.interviews);
+  const releases = releaseRecords(payload?.releases);
+  if (works.length < 1 || works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE
+    || interviews.length > MAX_ITEMS_PER_TYPE || releases.length > MAX_ITEMS_PER_TYPE) {
     throw new Error('application-item-limit');
   }
   if (!Array.isArray(workFiles) || workFiles.length !== works.length
@@ -206,22 +299,34 @@ export async function submitApplicationInChunks(url, {
   try {
     capabilities = await loadSubmissionCapabilities();
   } catch {
+    if (releases.length) throw new Error('sheets-releases-outdated');
+    if (interviews.length) throw new Error('sheets-interviews-outdated');
     if (works.length <= LEGACY_MAX_ITEMS_PER_TYPE && certificates.length <= LEGACY_MAX_ITEMS_PER_TYPE) {
       const legacyPayload = await buildSheetsPayload({ requestId, payload, profileImage, workFiles, certificateFiles });
       return submitToSheets(url, legacyPayload);
     }
     throw new Error('sheets-upload-protocol-outdated');
   }
-  if (Math.max(works.length, certificates.length) > Math.min(MAX_ITEMS_PER_TYPE, capabilities.maxItemsPerType)) {
+  if (Math.max(works.length, certificates.length, interviews.length, releases.length) > Math.min(MAX_ITEMS_PER_TYPE, capabilities.maxItemsPerType)) {
     throw new Error('application-item-limit');
+  }
+  if (interviews.length && Number(capabilities.interviewProtocol) !== 1) {
+    throw new Error('sheets-interviews-outdated');
+  }
+  if (releases.length && Number(capabilities.releaseProtocol) !== 1) {
+    throw new Error('sheets-releases-outdated');
   }
 
   const existingStatus = await loadSubmissionStatus(requestId).catch(() => null);
   if (existingStatus?.status === 'complete') {
     if (Number(existingStatus.expectedWorks) !== works.length
       || Number(existingStatus.expectedCertificates) !== certificates.length
+      || Number(existingStatus.expectedInterviews ?? 0) !== interviews.length
+      || Number(existingStatus.expectedReleases ?? 0) !== releases.length
       || Number(existingStatus.savedWorks) !== works.length
-      || Number(existingStatus.savedCertificates) !== certificates.length) {
+      || Number(existingStatus.savedCertificates) !== certificates.length
+      || Number(existingStatus.savedInterviews ?? 0) !== interviews.length
+      || Number(existingStatus.savedReleases ?? 0) !== releases.length) {
       throw new Error('sheets-upload-incomplete');
     }
     return { ok: true, applicationId: existingStatus.applicationId || requestId, verified: true, duplicate: true };
@@ -236,11 +341,13 @@ export async function submitApplicationInChunks(url, {
     contact: payload.contact,
     worksCount: works.length,
     certificatesCount: certificates.length,
+    interviewsCount: interviews.length,
+    releasesCount: releases.length,
     profileImage: await filePart(profileImage, 'portrait')
   });
   if (!startResult?.ok) throw new Error(startResult?.error || 'sheets-error');
 
-  const totalItems = works.length + certificates.length + (profileImage ? 1 : 0);
+  const totalItems = works.length + certificates.length + interviews.length + releases.length + (profileImage ? 1 : 0);
   let uploadedItems = profileImage ? 1 : 0;
   const onBatchUploaded = (count, kind) => {
     uploadedItems += count;
@@ -248,6 +355,8 @@ export async function submitApplicationInChunks(url, {
   };
   await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded);
   await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded);
+  await uploadInterviewBatches(url, requestId, interviews, batchSize, onBatchUploaded);
+  await uploadReleaseBatches(url, requestId, releases, batchSize, onBatchUploaded);
 
   const result = await submitToSheets(url, { action: 'complete', requestId });
   if (!result?.ok) throw new Error(result?.error || 'sheets-error');
@@ -261,7 +370,11 @@ export async function submitApplicationInChunks(url, {
     || Number(status.expectedWorks) !== works.length
     || Number(status.expectedCertificates) !== certificates.length
     || Number(status.savedWorks) !== works.length
-    || Number(status.savedCertificates) !== certificates.length) {
+    || Number(status.savedCertificates) !== certificates.length
+    || Number(status.expectedInterviews ?? 0) !== interviews.length
+    || Number(status.savedInterviews ?? 0) !== interviews.length
+    || Number(status.expectedReleases ?? 0) !== releases.length
+    || Number(status.savedReleases ?? 0) !== releases.length) {
     throw new Error('sheets-upload-incomplete');
   }
   return { ok: true, applicationId: status.applicationId || result.applicationId || requestId, verified: true };

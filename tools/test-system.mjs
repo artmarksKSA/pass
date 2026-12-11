@@ -95,6 +95,7 @@ try {
   assert.equal(cardArtResponse.status, 200, 'the supplied card artwork should be served');
   assert.match(cardArtResponse.headers.get('content-type') || '', /^image\/jpeg/, 'the card artwork should retain its JPEG format');
   assert.ok((await cardArtResponse.arrayBuffer()).byteLength > 1000, 'the served card artwork should not be empty');
+  assert.match(homeHtml, /<h1>أصدر<br \/><em>جوازك الفني<\/em><\/h1>/, 'the homepage headline should say “Issue your art passport”');
   assert.match(homeHtml, /class="home-preview-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage card should use the supplied artwork');
   assert.match(homeHtml, /class="home-preview-serial"><bdi dir="ltr">BM-2026-0001<\/bdi>/, 'the card should show only its serial number');
   assert.doesNotMatch(homeHtml, /home-preview-(?:card|top|body|copy|qr|mark|live|kicker)|data-preview-qr|فنان تجريبي|فن تجريدي/, 'the card should have no surrounding UI, QR code, or artist details');

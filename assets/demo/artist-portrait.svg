@@ -5,7 +5,7 @@
       <stop offset=".55" stop-color="#E6DDC7"/>
       <stop offset="1" stop-color="#C9D8CB"/>
     </linearGradient>
-    <linearGradient id="portrait-figure" x1="0" y1="0" x2=".85" y2="1">
+    <linearGradient id="portrait-figure" x1="260" y1="150" x2="620" y2="1000" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#3F7168"/>
       <stop offset="1" stop-color="#123B37"/>
     </linearGradient>
@@ -19,8 +19,7 @@
   <circle cx="250" cy="196" r="30" fill="#C9A96A" opacity=".45"/>
   <circle cx="608" cy="146" r="16" fill="#2D704D" opacity=".3"/>
   <circle cx="662" cy="560" r="44" fill="#FFFFFF" opacity=".16"/>
-  <circle cx="400" cy="352" r="150" fill="url(#portrait-figure)"/>
-  <path d="M126 1000c0-176 122-298 274-298s274 122 274 298Z" fill="url(#portrait-figure)"/>
+  <path d="M12 1000c6-126 28-224 82-300 48-68 120-116 213-148 31-10 43-32 43-60-40-29-70-82-70-154 0-110 50-184 120-184s120 74 120 184c0 72-30 125-70 154 0 28 12 50 43 60 93 32 165 80 213 148 54 76 76 174 82 300Z" fill="url(#portrait-figure)"/>
   <path d="M176 742c74-30 146-34 224-12" stroke="#F7F2E4" stroke-width="12" stroke-linecap="round" fill="none" opacity=".45"/>
   <path d="M596 780c44 16 78 42 102 78" stroke="#F7F2E4" stroke-width="9" stroke-linecap="round" fill="none" opacity=".3"/>
 </svg>

@@ -65,17 +65,33 @@
       .catch(() => ({ applications: [], artists: [] }));
   }
 
+  function syncDemoArtistFromSeed(current, seed) {
+    const demoSeed = (seed.artists || []).find((artist) => artist.id === 'AM-ARTIST-2026-0001');
+    const storedDemo = (current.artists || []).find((artist) => artist.id === 'AM-ARTIST-2026-0001');
+    if (!demoSeed?.profile || !storedDemo?.profile) return false;
+    const fields = ['bio', 'image', 'socials'];
+    const changed = fields.some((field) => JSON.stringify(storedDemo.profile[field])
+      !== JSON.stringify(demoSeed.profile[field]));
+    if (!changed) return false;
+    fields.forEach((field) => {
+      storedDemo.profile[field] = clone(demoSeed.profile[field]);
+    });
+    return true;
+  }
+
   function state() {
     if (!statePromise) {
       statePromise = loadSeed().then((seed) => {
         try {
           const stored = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
           if (stored && Array.isArray(stored.applications) && Array.isArray(stored.artists)) {
-            return {
+            const current = {
               ...stored,
               artistEdits: Array.isArray(stored.artistEdits) ? stored.artistEdits : [],
               artistEditTokens: stored.artistEditTokens && typeof stored.artistEditTokens === 'object' ? stored.artistEditTokens : {}
             };
+            if (syncDemoArtistFromSeed(current, seed)) save(current);
+            return current;
           }
         } catch {
           /* Storage can be unavailable in private modes; the demo still works in memory. */

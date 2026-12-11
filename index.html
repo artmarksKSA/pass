@@ -7,10 +7,8 @@
     <meta name="description" content="نظام بصمات فن لملفات الفنانين، طلبات الانضمام، وبطاقات QR." />
     <link rel="icon" type="image/png" href="assets/brand/basamat-mark.png" />
     <link rel="preload" href="assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=20261209n" />
+    <link rel="stylesheet" href="styles.css?v=20261209p" />
     <title>بصمات فن | نظام الفنانين</title>
-    <script src="assets/js/qrcode-generator.js"></script>
-    <script type="module" src="assets/js/home-preview.js"></script>
     <script src="assets/js/static-api.js?v=20261209aj"></script>
   </head>
   <body>
@@ -40,24 +38,11 @@
             <a class="button button-secondary" href="profile/?id=AM-ARTIST-2026-0001">جرّب مسح البطاقة</a>
           </div>
         </div>
-        <aside class="home-preview" data-enter aria-label="معاينة الملف العام">
-          <span class="home-preview-kicker">ما يظهر عند مسح البطاقة</span>
-          <div class="home-preview-card">
-            <div class="home-preview-top">
-              <img class="home-preview-mark" src="assets/brand/basamat-mark.png" alt="" />
-              <span>بطاقة الفنان</span>
-              <span class="home-preview-live"><i aria-hidden="true"></i> فعّالة</span>
-            </div>
-            <div class="home-preview-body">
-              <img class="home-preview-portrait" src="assets/demo/artist-portrait.svg" alt="صورة الفنان التجريبي" />
-              <div class="home-preview-copy">
-                <strong>فنان تجريبي</strong>
-                <span>فن تجريدي ومواد طبيعية</span>
-                <small>جدة · BM-2026-0001</small>
-              </div>
-              <span class="home-preview-qr" data-preview-qr aria-hidden="true"></span>
-            </div>
-          </div>
+        <aside class="home-preview" data-enter aria-label="معاينة البطاقة">
+          <figure class="home-preview-art">
+            <img class="home-preview-art-image" src="assets/brand/artist-card-art.jpg" alt="تصميم بطاقة بخط عربي على خلفية خضراء داكنة" />
+            <span class="home-preview-serial"><bdi dir="ltr">BM-2026-0001</bdi></span>
+          </figure>
         </aside>
       </section>
       <section class="path-index" aria-labelledby="paths-title">

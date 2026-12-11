@@ -72,6 +72,8 @@ try {
     assert.doesNotMatch(response.headers.get('content-security-policy') || '', /frame-ancestors/i, 'CSP must not block the Arena preview frame');
     console.log(`OK ${route}`);
   }
+  const homeHtml = await fetch(`${base}/`).then((response) => response.text());
+  const cardArtResponse = await fetch(`${base}/assets/brand/artist-card-art.jpg`);
   const profileHtml = await fetch(`${base}/profile/`).then((response) => response.text());
   const profileScript = await fetch(`${base}/profile/profile.js`).then((response) => response.text());
   const profileStyles = await fetch(`${base}/profile/profile.css`).then((response) => response.text());
@@ -90,10 +92,19 @@ try {
   const baseStyles = await fetch(`${base}/styles.css`).then((response) => response.text());
   const adminStyles = await fetch(`${base}/admin/admin.css`).then((response) => response.text());
   const applyStyles = await fetch(`${base}/apply/apply.css`).then((response) => response.text());
+  assert.equal(cardArtResponse.status, 200, 'the supplied card artwork should be served');
+  assert.match(cardArtResponse.headers.get('content-type') || '', /^image\/jpeg/, 'the card artwork should retain its JPEG format');
+  assert.ok((await cardArtResponse.arrayBuffer()).byteLength > 1000, 'the served card artwork should not be empty');
+  assert.match(homeHtml, /class="home-preview-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage card should use the supplied artwork');
+  assert.match(homeHtml, /class="home-preview-serial"><bdi dir="ltr">BM-2026-0001<\/bdi>/, 'the card should show only its serial number');
+  assert.doesNotMatch(homeHtml, /home-preview-(?:card|top|body|copy|qr|mark|live|kicker)|data-preview-qr|فنان تجريبي|فن تجريدي/, 'the card should have no surrounding UI, QR code, or artist details');
+  assert.match(baseStyles, /\.home-preview-art \{[^}]*aspect-ratio: 752 \/ 416;/, 'the card image should preserve the supplied landscape ratio');
+  assert.match(baseStyles, /\.home-preview-art \{[^}]*border-radius: 0;/, 'the artwork should not be wrapped in a rounded outer box');
+  assert.match(baseStyles, /\.home-preview-serial \{[^}]*right: 14px;/, 'the serial number should sit at the card’s right corner');
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209al/);
+  assert.match(profileHtml, /profile\.css\?v=20261209am/);
   assert.match(profileHtml, /profile\.js\?v=20261209al/);
   assert.match(profileHtml, /static-api\.js\?v=20261209aj/);
   assert.match(profileHtml, /data-validity-date/);
@@ -150,7 +161,8 @@ try {
   assert.match(profileScript, /renderPagination\('works'/);
   assert.match(profileScript, /renderPagination\('certificates'/);
   assert.match(profileHtml, /profile-home-link[^>]*href="\.\.\/"/, 'the profile should offer a home link');
-  assert.match(profileStyles, /\.profile-validity \{[^}]*border-bottom: 1px solid/, 'the top divider should be limited to the date block');
+  assert.ok(profileHtml.indexOf('class="profile-home-link"') < profileHtml.indexOf('class="profile-masthead"'), 'the RTL profile header should place the home link before the left-side masthead');
+  assert.match(profileStyles, /\.profile-validity \{[^}]*border-bottom: 1px solid var\(--ink-soft\)/, 'the date underline should be darker than the general divider color');
   assert.doesNotMatch(profileStyles, /\.profile-topbar \{[^}]*border-bottom/, 'the header must not have a full-width divider');
   assert.match(profileStyles, /\.artwork-preview-image \{[^}]*object-fit: contain;/, 'the preview should show the entire artwork without cropping');
   assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');

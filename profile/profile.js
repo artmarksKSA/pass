@@ -2,7 +2,7 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209av';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209aw';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
 
 const state = document.querySelector('#profile-state');
@@ -49,17 +49,17 @@ const strings = {
     worksStat: 'الأعمال',
     achievementsStat: 'الإنجازات',
     certificatesStat: 'الشهادات',
-    interviewsStat: 'المقابلات',
+    interviewsStat: 'الحضور الإعلامي',
     releasesStat: 'الإصدارات',
     exhibitionsStat: 'المعارض',
-    interviewsKicker: 'حضور إعلامي',
-    interviewsTitle: 'المقابلات الصحفية والتلفزيونية',
-    interviewLink: 'فتح المقابلة',
-    interviewsCount: (count) => (count === 1 ? 'مقابلة واحدة' : count === 2 ? 'مقابلتان' : `${count} مقابلات`),
-    emptyInterviews: 'لا توجد مقابلات منشورة.',
-    interviewsPagination: 'صفحات المقابلات',
-    previousInterviews: 'صفحة المقابلات السابقة',
-    nextInterviews: 'صفحة المقابلات التالية',
+    interviewsKicker: 'مشاركة إعلامية',
+    interviewsTitle: 'الحضور الإعلامي',
+    interviewLink: 'فتح الرابط',
+    interviewsCount: (count) => (count === 1 ? 'مشاركة إعلامية واحدة' : count === 2 ? 'مشاركتان إعلاميتان' : `${count} مشاركات إعلامية`),
+    emptyInterviews: 'لا توجد مشاركات إعلامية منشورة.',
+    interviewsPagination: 'صفحات الحضور الإعلامي',
+    previousInterviews: 'صفحة المشاركات الإعلامية السابقة',
+    nextInterviews: 'صفحة المشاركات الإعلامية التالية',
     releasesKicker: 'إصدارات الفنان',
     releasesTitle: 'الإصدارات والبرامج',
     releasesCount: (count) => (count === 1 ? 'إصدار واحد' : count === 2 ? 'إصداران' : `${count} إصدارات`),
@@ -72,8 +72,6 @@ const strings = {
     issuerCol: 'الجهة',
     yearCol: 'السنة',
     certificatesCount: (count) => (count === 1 ? 'شهادة واحدة' : count === 2 ? 'شهادتان' : `${count} شهادات`),
-    privacyTitle: 'اعتماد وخصوصية',
-    privacyText: 'هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة. لا يعرض الملف بيانات الاتصال الخاصة بالفنان، ولا تُنشر ملفات الشهادات المرفقة تلقائيًا.',
     translationLoading: 'جارٍ ترجمة المعلومات الناقصة…',
     translationReview: 'هذه ترجمة آلية؛ قد لا تعبّر تمامًا عن المقصود.',
     translationUnavailable: 'تعذرت الترجمة الآن؛ يُعرض النص المتاح كما هو.',
@@ -93,7 +91,7 @@ const strings = {
     readLess: 'أقل',
     showMoreWorks: (count) => `عرض باقي الأعمال (${count})`,
     showMoreCertificates: (count) => `عرض باقي الشهادات (${count})`,
-    showMoreInterviews: (count) => `عرض باقي المقابلات (${count})`,
+    showMoreInterviews: (count) => `عرض باقي المشاركات الإعلامية (${count})`,
     showMoreReleases: (count) => `عرض باقي الإصدارات (${count})`,
     portraitAlt: 'صورة الفنان أو شعاره',
     workAlt: (title) => `صورة العمل ${title}`,
@@ -156,17 +154,17 @@ const strings = {
     worksStat: 'Artworks',
     achievementsStat: 'Achievements',
     certificatesStat: 'Certificates',
-    interviewsStat: 'Interviews',
+    interviewsStat: 'Media presence',
     releasesStat: 'Releases',
     exhibitionsStat: 'Exhibitions',
-    interviewsKicker: 'In the media',
-    interviewsTitle: 'Press and television interviews',
-    interviewLink: 'Open interview',
-    interviewsCount: (count) => (count === 1 ? '1 interview' : `${count} interviews`),
-    emptyInterviews: 'No published interviews.',
-    interviewsPagination: 'Interview pages',
-    previousInterviews: 'Previous interviews page',
-    nextInterviews: 'Next interviews page',
+    interviewsKicker: 'Media feature',
+    interviewsTitle: 'Media presence',
+    interviewLink: 'Open media link',
+    interviewsCount: (count) => (count === 1 ? '1 media appearance' : `${count} media appearances`),
+    emptyInterviews: 'No published media appearances.',
+    interviewsPagination: 'Media appearance pages',
+    previousInterviews: 'Previous media appearances page',
+    nextInterviews: 'Next media appearances page',
     releasesKicker: 'Artist releases',
     releasesTitle: 'Artist releases and programs',
     releasesCount: (count) => (count === 1 ? '1 release' : `${count} releases`),
@@ -179,8 +177,6 @@ const strings = {
     issuerCol: 'Issuer',
     yearCol: 'Year',
     certificatesCount: (count) => (count === 1 ? '1 certificate' : `${count} certificates`),
-    privacyTitle: 'Verification & privacy',
-    privacyText: 'This profile and its visible files are published after admin review. It does not show private contact details, and uploaded certificate files are not published automatically.',
     translationLoading: 'Translating missing information…',
     translationReview: 'This is machine-translated text; some wording may not fully reflect the artist’s intent.',
     translationUnavailable: 'Translation is unavailable right now; available text is shown as-is.',
@@ -191,7 +187,7 @@ const strings = {
     profileHome: 'Back to profile',
     showMoreWorks: (count) => `View remaining works (${count})`,
     showMoreCertificates: (count) => `View remaining certificates (${count})`,
-    showMoreInterviews: (count) => `View remaining interviews (${count})`,
+    showMoreInterviews: (count) => `View remaining media appearances (${count})`,
     showMoreReleases: (count) => `View remaining releases (${count})`,
     previousWorks: 'Previous artworks page',
     nextWorks: 'Next artworks page',
@@ -588,7 +584,6 @@ function renderProfile(artist) {
         <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${renderMoreButton('works', works.length, WORKS_PER_PAGE)}</section>
         <div class="profile-lower-grid">
           <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderMoreButton('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>
-          <aside class="profile-source-note" aria-label="${escapeHtml(t('privacyTitle'))}"><div><strong>${escapeHtml(t('privacyTitle'))}</strong><p>${escapeHtml(t('privacyText'))}</p></div></aside>
         </div>
         ${interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderMoreButton('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : ''}
         ${releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderMoreButton('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : ''}

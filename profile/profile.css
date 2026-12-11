@@ -7,6 +7,9 @@
 .profile-home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-block-start: 2px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink); background: transparent; font-size: 12px; font-weight: 700; text-decoration: none; transition: border-color .16s ease, color .16s ease, background .16s ease; }
 .profile-home-link:hover { border-color: var(--petrol); color: var(--petrol); background: var(--surface); }
 .profile-home-link:focus-visible { outline: 3px solid var(--petrol); outline-offset: 3px; }
+body.profile-ad-mode .profile-home-link,
+body.profile-ad-mode .profile-footer .footer-qr-group,
+body.profile-ad-mode a[href*="/apply/"] { display: none; }
 .profile-main { width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding-block: 0 0; }
 .profile-main .loading-state { min-height: 56vh; }
 .profile-layout { display: grid; }

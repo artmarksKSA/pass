@@ -96,7 +96,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -164,8 +164,8 @@ try {
   assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209bb', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209bb', 'the demo artist icon should stay inside the GitHub Pages project path');
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
-  assert.match(applyHtml, /apply\.css\?v=20261209bc/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ay/);
+  assert.match(applyHtml, /apply\.css\?v=20261209bd/);
+  assert.match(applyHtml, /apply\.js\?v=20261209az/);
   assert.match(applyHtml, /data-i18n="viewSample">نموذج<\/a>/, 'the application sample link should be labeled as a model');
   assert.match(applyScript, /viewSample: 'نموذج'/);
   assert.match(applyScript, /viewSample: 'Sample'/);
@@ -197,7 +197,7 @@ try {
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209bc/);
+  assert.match(applyHtml, /apply\.css\?v=20261209bd/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(adminHtml, /admin\.js\?v=20261209ax/);
   assert.match(applyScript, /translateMissingDrafts/);
@@ -271,6 +271,11 @@ try {
   assert.match(profileStyles, /grid-template-areas: "platform brand gallery" "mark mark mark" "legal legal legal"/, 'the mobile footer should center the brand between the two QR codes');
   assert.ok(profileScript.indexOf('profile-bio') < profileScript.indexOf('profile-specialty'), 'the bio should come before the specialty on the scanned page');
   assert.match(applyScript, /artist: '<img class="upload-artist-icon" src="\.\.\/assets\/icons\/artist-at-work\.svg\?v=20261209ay"/, 'the application form should load the downloaded artist icon in its photo upload control');
+  assert.match(applyScript, /const isAdMode = editParams\.get\('mode'\) === 'ad'/, 'the dedicated share link should activate ad-only mode');
+  assert.match(applyScript, /document\.body\.classList\.add\('ad-mode'\)/, 'ad-only mode should use its own page styling');
+  assert.match(applyScript, /brand\.removeAttribute\('href'\)/, 'the logo should not navigate home from the ad link');
+  assert.match(applyStyles, /body\.ad-mode \.apply-header \.header-link/);
+  assert.match(applyStyles, /body\.ad-mode \.artist-access-link/);
   assert.match(applyScript, /const iconKey = kind === 'certificate' \? 'file' : kind === 'profile' \? 'artist' : 'image';/, 'the artist icon should be used for profile photos while work uploads keep the image icon');
   assert.match(applyStyles, /\.upload-artist-icon \{[^}]*object-fit: contain;/, 'the artist icon should keep its proportions in the application form');
   assert.match(baseStyles, /\.brand img \{ width: 60px; height: 74px; object-fit: contain; \}/, 'all site headers should show the larger brand mark');

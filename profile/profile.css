@@ -153,10 +153,10 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 /* A compact count summary closes the profile before the thank-you note. */
 .profile-stats { padding: clamp(22px, 3vw, 38px) 0 0; border-top: 1px solid var(--line); }
 .profile-stats-title { margin: 0 0 10px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-align: center; }
-.profile-stats-grid { display: flex; width: min(384px, 100%); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px 0; }
-.profile-stat { display: grid; flex: 0 0 64px; justify-items: center; align-content: center; gap: 3px; min-width: 0; text-align: center; }
-.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(30px, 3.6vw, 38px); font-weight: 800; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.profile-stat span { color: var(--muted); font-size: clamp(8px, 1vw, 11px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.profile-stats-grid { display: flex; width: min(540px, 100%); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: flex-start; gap: 12px 0; }
+.profile-stat { display: grid; flex: 0 0 90px; justify-items: center; align-content: start; gap: 3px; min-width: 0; text-align: center; }
+.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(40px, 3.4vw, 48px); font-weight: 800; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.profile-stat span { min-height: 2.4em; color: var(--muted); font-size: clamp(8px, 1vw, 11px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
 
 /* Closing plate */
 .profile-thanks { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(28px, 4vw, 56px) 0 clamp(22px, 3vw, 40px); border-top: 0; }

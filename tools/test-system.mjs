@@ -148,7 +148,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209ax/);
+  assert.match(profileHtml, /profile\.css\?v=20261209ay/);
   assert.match(profileHtml, /profile\.js\?v=20261209ax/);
   assert.match(profileHtml, /static-api\.js\?v=20261209am/);
   assert.match(profileHtml, /data-validity-date/);
@@ -282,12 +282,13 @@ try {
   assert.match(profileScript, /const achievementsCount = certificatesCount \+ interviewsCount \+ releasesCount;/, 'published releases and interviews should contribute to achievements');
   assert.match(profileStyles, /\.public-release-list/);
   assert.match(profileScript, /const interviewsCount = interviews\.length;/, 'the interview counter should match published interviews displayed on the page');
-  assert.match(profileStyles, /\.profile-stats-grid \{ display: flex; width: min\(384px, 100%\); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px 0; \}/, 'the six profile counters should stay centered in a tight group');
-  assert.match(profileStyles, /\.profile-stat \{ display: grid; flex: 0 0 64px;/, 'counter centers should be spaced about as closely as the footer QR codes');
+  assert.match(profileStyles, /\.profile-stats-grid \{ display: flex; width: min\(540px, 100%\); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: flex-start; gap: 12px 0; \}/, 'the six profile counters should be top-aligned in a wider centered laptop row');
+  assert.match(profileStyles, /\.profile-stat \{ display: grid; flex: 0 0 90px; justify-items: center; align-content: start;/, 'counter figures should share a top edge and have room for larger laptop text');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.profile-stats-grid \{ width: min\(192px, 100%\); gap: 10px 0; \}[\s\S]*?\.profile-stat \{ flex-basis: 64px; \}/, 'mobile counters should form a compact centered three-plus-two group');
   assert.doesNotMatch(profileStyles, /\.profile-stats-grid \{[^}]*\b(?:border|background|padding):/, 'the counter row should not have a surrounding box');
   assert.match(profileStyles, /\.profile-stats-title \{[^}]*text-align: center;/, 'the profile summary heading should be centered');
-  assert.match(profileStyles, /\.profile-stat-count \{ color: var\(--petrol\); font-family: var\(--font-display\); font-size: clamp\(30px, 3\.6vw, 38px\); font-weight: 800;/, 'summary figures should be bold and prominent while staying in the tight counter group');
+  assert.match(profileStyles, /\.profile-stat-count \{ color: var\(--petrol\); font-family: var\(--font-display\); font-size: clamp\(40px, 3\.4vw, 48px\); font-weight: 800;/, 'summary figures should be larger on laptop screens');
+  assert.match(profileStyles, /\.profile-stat span \{ min-height: 2\.4em;/, 'stat labels should reserve the same height so their figures line up');
   assert.match(profileStyles, /\.profile-stat-count \{ font-size: clamp\(28px, 7vw, 34px\); \}/, 'mobile summary figures should stay bold and readable');
   assert.match(adminScript, /renderField\('عدد المعارض', String\(publishedExhibitionCount\)\)/, 'the admin review should show the published exhibition count');
   assert.match(appsScript, /'رقم البطاقة', 'عدد المعارض'/, 'the Sheets request schema should add an exhibition-count column');

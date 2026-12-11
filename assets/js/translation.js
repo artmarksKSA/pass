@@ -1,6 +1,6 @@
 const CALLBACK_PREFIX = '__basamatTranslate';
 const MAX_BATCH_ITEMS = 20;
-const MAX_BATCH_CHARACTERS = 700;
+const MAX_TRANSLATION_URL_LENGTH = 1800;
 const MAX_TRANSLATION_TEXT_CHARACTERS = 1200;
 const MAX_CONCURRENT_REQUESTS = 2;
 const localCache = new Map();
@@ -15,9 +15,72 @@ function hasSourceScript(text, source) {
 }
 
 function scriptUrl() {
-  const value = window.SHEETS_WEB_APP_URL;
+  const value = window.SHEETS_TRANSLATION_URL || window.SHEETS_WEB_APP_URL;
   if (!value) throw new Error('sheets-not-configured');
   return new URL(value);
+}
+
+function estimatedRequestUrlLength(texts, source, target) {
+  try {
+    const url = scriptUrl();
+    url.searchParams.set('action', 'translate');
+    url.searchParams.set('source', source);
+    url.searchParams.set('target', target);
+    url.searchParams.set('texts', JSON.stringify(texts));
+    /* Reserve more space than the live callback name needs. */
+    url.searchParams.set('callback', `${CALLBACK_PREFIX}${'x'.repeat(24)}`);
+    return url.toString().length;
+  } catch {
+    /* Local preview has no translation endpoint; let the normal request fail cleanly. */
+    return 0;
+  }
+}
+
+function splitTextForRequest(text, source, target) {
+  const fullLength = estimatedRequestUrlLength([text], source, target);
+  if (!fullLength || fullLength <= MAX_TRANSLATION_URL_LENGTH) return [text];
+
+  /* Keep spaces and punctuation attached to their words while splitting long bios. */
+  const tokens = text.match(/\S+\s*/gu) || [text];
+  const chunks = [];
+  let current = '';
+  for (const token of tokens) {
+    if (estimatedRequestUrlLength([current + token], source, target) <= MAX_TRANSLATION_URL_LENGTH) {
+      current += token;
+      continue;
+    }
+    if (current) {
+      chunks.push(current);
+      current = '';
+    }
+    if (estimatedRequestUrlLength([token], source, target) <= MAX_TRANSLATION_URL_LENGTH) {
+      current = token;
+      continue;
+    }
+    let oversizedTokenPart = '';
+    for (const character of Array.from(token)) {
+      if (oversizedTokenPart
+        && estimatedRequestUrlLength([oversizedTokenPart + character], source, target) > MAX_TRANSLATION_URL_LENGTH) {
+        chunks.push(oversizedTokenPart);
+        oversizedTokenPart = character;
+      } else {
+        oversizedTokenPart += character;
+      }
+    }
+    current = oversizedTokenPart;
+  }
+  if (current) chunks.push(current);
+  return chunks.length ? chunks : [text];
+}
+
+/** Forget a volatile translation for text the artist has edited manually. */
+export function clearTranslationCacheForText(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return;
+  const suffix = `\u0000${text}`;
+  for (const key of localCache.keys()) {
+    if (key.endsWith(suffix)) localCache.delete(key);
+  }
 }
 
 function requestTranslationBatch(texts, source, target, { timeout = 30000 } = {}) {
@@ -66,7 +129,7 @@ function requestTranslationBatch(texts, source, target, { timeout = 30000 } = {}
   });
 }
 
-/** Translate non-empty strings in small JSONP batches; failed items remain unchanged. */
+/** Translate non-empty strings in URL-safe JSONP batches; failed items remain unchanged. */
 export async function translateTexts(values, {
   source = 'ar',
   target = source === 'ar' ? 'en' : 'ar',
@@ -86,23 +149,31 @@ export async function translateTexts(values, {
       results[index] = { text: localCache.get(key), translated: true };
       continue;
     }
-    const entry = entriesByKey.get(key) || { text, indexes: [] };
+    const entry = entriesByKey.get(key) || { key, text, indexes: [] };
     entry.indexes.push(index);
     entriesByKey.set(key, entry);
   }
 
-  const entries = [...entriesByKey.entries()].map(([key, entry]) => ({ ...entry, key }));
+  const entries = [...entriesByKey.values()];
+  const segments = [];
+  for (const entry of entries) {
+    entry.parts = splitTextForRequest(entry.text, source, target);
+    entry.partResults = new Array(entry.parts.length);
+    entry.completedParts = 0;
+    entry.failed = false;
+    entry.parts.forEach((text, partIndex) => segments.push({ entry, text, partIndex }));
+  }
+
   const batches = [];
   let batch = [];
-  let batchCharacters = 0;
-  for (const entry of entries) {
-    if (batch.length && (batch.length >= MAX_BATCH_ITEMS || batchCharacters + entry.text.length > MAX_BATCH_CHARACTERS)) {
+  for (const segment of segments) {
+    const candidateTexts = [...batch.map((item) => item.text), segment.text];
+    const tooLong = estimatedRequestUrlLength(candidateTexts, source, target) > MAX_TRANSLATION_URL_LENGTH;
+    if (batch.length && (batch.length >= MAX_BATCH_ITEMS || tooLong)) {
       batches.push(batch);
       batch = [];
-      batchCharacters = 0;
     }
-    batch.push(entry);
-    batchCharacters += entry.text.length;
+    batch.push(segment);
   }
   if (batch.length) batches.push(batch);
 
@@ -115,26 +186,34 @@ export async function translateTexts(values, {
     if (typeof onProgress === 'function') onProgress({ completed, total: requested, translatedCount, failedCount });
   };
 
+  function settleSegment(segment, translatedText, failed = false) {
+    const { entry, partIndex, text } = segment;
+    entry.partResults[partIndex] = failed ? '' : (translatedText.trim() || text);
+    entry.failed ||= failed;
+    entry.completedParts += 1;
+    if (entry.completedParts !== entry.parts.length) return;
+
+    if (entry.failed) {
+      failedCount += entry.indexes.length;
+    } else {
+      const normalized = entry.partResults.join('');
+      localCache.set(entry.key, normalized);
+      entry.indexes.forEach((resultIndex) => {
+        results[resultIndex] = { text: normalized, translated: true };
+      });
+      translatedCount += entry.indexes.length;
+    }
+    completed += entry.indexes.length;
+  }
+
   async function worker() {
     while (nextBatch < batches.length) {
       const current = batches[nextBatch++];
       try {
-        const translations = await requestTranslationBatch(current.map((entry) => entry.text), source, target);
-        translations.forEach((translatedText, index) => {
-          const entry = current[index];
-          const normalized = translatedText.trim() ? translatedText : entry.text;
-          localCache.set(entry.key, normalized);
-          entry.indexes.forEach((resultIndex) => {
-            results[resultIndex] = { text: normalized, translated: true };
-          });
-          translatedCount += entry.indexes.length;
-          completed += entry.indexes.length;
-        });
+        const translations = await requestTranslationBatch(current.map((segment) => segment.text), source, target);
+        translations.forEach((translatedText, index) => settleSegment(current[index], translatedText));
       } catch {
-        for (const entry of current) {
-          failedCount += entry.indexes.length;
-          completed += entry.indexes.length;
-        }
+        current.forEach((segment) => settleSegment(segment, '', true));
       }
       reportProgress();
     }

@@ -20,4 +20,7 @@ const liveSheetsUrl = 'https://script.google.com/macros/s/AKfycby1TJq-MDm3oI1EXf
 const hostname = window.location.hostname;
 const isLocalPreview = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname)
   || hostname.endsWith('.e2b.app');
+/* Translation is a read-only Apps Script action, so it also works in local preview.
+   Keep writes and live profile reads disabled there to avoid touching real records. */
 window.SHEETS_WEB_APP_URL = isLocalPreview ? '' : liveSheetsUrl;
+window.SHEETS_TRANSLATION_URL = liveSheetsUrl;

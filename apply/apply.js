@@ -1,6 +1,6 @@
 import { createArtistEditId, createRequestId, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ad';
 import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209ad';
-import { translateTexts } from '../assets/js/translation.js?v=20261209ac';
+import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');
@@ -98,6 +98,7 @@ const strings = {
     skip: 'انتقل إلى النموذج',
     brandTag: 'تقديم الفنان',
     viewSample: 'عرض مثال',
+    artistAccess: 'لديك ملف معتمد؟ عُد لتعديله',
     languageLabel: 'اللغة',
     translatingContent: 'جارٍ إعداد الترجمة الآلية للمعلومات…',
     translationNotice: 'تُترجم الحقول العامة الناقصة عبر خدمة Google عند تبديل اللغة. راجع الترجمة؛ الاسم الفني يحتاج تهجئة إنجليزية يكتبها الفنان، ولا تُرسل بيانات التواصل.',
@@ -119,8 +120,10 @@ const strings = {
     artistDetailsHint: 'هذه المعلومات تكوّن مقدمة ملفك العام.',
     artistImageTitle: 'صورة شخصية أو شعار',
     artistImageHint: 'JPG أو PNG أو WebP · حتى 5 MB — تظهر أول شيء عند مسح البطاقة.',
-    displayName: 'الاسم الفني',
-    displayNamePh: 'الاسم الذي تود ظهوره',
+    displayNameAr: 'الاسم الفني بالعربية',
+    displayNameArPh: 'اكتب الاسم كما تريد ظهوره بالعربية',
+    displayNameEn: 'الاسم الفني بالإنجليزية (اختياري)',
+    displayNameEnPh: 'اكتب التهجئة الإنجليزية للاسم كما تريد ظهورها',
     city: 'المدينة',
     cityPh: 'مثال: الرياض',
     specialty: 'التخصص الفني',
@@ -225,6 +228,7 @@ const strings = {
     skip: 'Skip to the application form',
     brandTag: 'Artist application',
     viewSample: 'View sample',
+    artistAccess: 'Already approved? Return to your profile',
     languageLabel: 'Language',
     translatingContent: 'Translating the information automatically…',
     translationNotice: 'Missing public fields are translated through Google when you switch languages. Review the result; the artist name needs a preferred English spelling, and contact details are not sent.',
@@ -246,8 +250,10 @@ const strings = {
     artistDetailsHint: 'This information introduces your public profile.',
     artistImageTitle: 'Personal photo or logo',
     artistImageHint: 'JPG, PNG, or WebP · up to 5 MB — shown first when the card is scanned.',
-    displayName: 'Artist name',
-    displayNamePh: 'The name you want to appear',
+    displayNameAr: 'Artist name in Arabic',
+    displayNameArPh: 'Enter the artist name as it should appear in Arabic',
+    displayNameEn: 'Artist name in English (optional)',
+    displayNameEnPh: 'Enter the preferred English spelling of the artist name',
     city: 'City',
     cityPh: 'Example: Riyadh',
     specialty: 'Artistic specialty',
@@ -796,6 +802,9 @@ form.addEventListener('change', () => {
 });
 document.addEventListener('input', (event) => {
   if (event.target.matches('[data-lang-field]')) event.target.removeAttribute('aria-invalid');
+  if (event.target.matches('input[name="displayNameAr"], input[name="displayNameEn"]')) {
+    clearTranslationCacheForText(event.target.value);
+  }
   if (event.target.matches('input[name^="social-"]')) event.target.setCustomValidity('');
 });
 
@@ -918,7 +927,13 @@ function prepareArtistEditShell() {
   document.querySelector('.private-fields').hidden = true;
   document.querySelector('#artist-image-upload').hidden = true;
   document.querySelector('.step-list').hidden = true;
-  for (const fieldName of ['displayName', 'city', 'specialty', 'bio']) {
+  for (const fieldName of ['displayNameAr', 'displayNameEn']) {
+    const field = form.querySelector(`[name="${fieldName}"]`)?.closest('.field');
+    if (!field) continue;
+    field.hidden = true;
+    field.querySelectorAll('input, textarea').forEach((input) => { input.disabled = true; });
+  }
+  for (const fieldName of ['city', 'specialty', 'bio']) {
     const field = form.querySelector(`[data-lang-field="${fieldName}"]`)?.closest('.field');
     if (!field) continue;
     field.hidden = true;
@@ -1021,7 +1036,10 @@ form.addEventListener('submit', async (event) => {
 
   const payload = {
     profile: {
-      displayName: localizedProfileValue('displayName'),
+      displayName: {
+        ar: form.elements.namedItem('displayNameAr').value.trim(),
+        en: form.elements.namedItem('displayNameEn').value.trim()
+      },
       city: localizedProfileValue('city'),
       specialty: localizedProfileValue('specialty'),
       bio: localizedProfileValue('bio'),

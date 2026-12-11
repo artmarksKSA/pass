@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0E4A45" />
+    <meta name="description" content="دخول آمن لاقتراح تحديث الملف الفني." />
+    <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
+    <link rel="stylesheet" href="../styles.css?v=20261209o" />
+    <link rel="stylesheet" href="access.css?v=20261209a" />
+    <title>دخول الفنان | بصمات فن</title>
+    <script src="../assets/js/sheets-config.js?v=20261209am"></script>
+    <script type="module" src="access.js?v=20261209a"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="skip-link" href="#main-content" data-copy="skip">تجاوز إلى المحتوى</a>
+      <a class="brand" href="../" aria-label="بصمات فن — الرئيسية">
+        <img src="../assets/brand/basamat-mark.png" alt="" width="42" height="52" />
+      </a>
+      <nav class="masthead-nav" aria-label="التنقل الرئيسي">
+        <a href="../" data-copy="home">الرئيسية</a><span aria-hidden="true">|</span>
+        <a href="../apply/" data-copy="apply">تقديم الفنان</a>
+      </nav>
+      <div class="header-actions language-switch" aria-label="Language">
+        <button type="button" data-set-language="ar" aria-pressed="true">العربية</button>
+        <span class="language-switch-sep" aria-hidden="true">|</span>
+        <button type="button" data-set-language="en" aria-pressed="false">English</button>
+      </div>
+    </header>
+
+    <main id="main-content" class="access-main">
+      <section class="access-card" aria-labelledby="access-title">
+        <span class="eyebrow" data-copy="eyebrow">ملف فنان معتمد</span>
+        <h1 id="access-title" data-copy="title">العودة إلى ملفك الفني</h1>
+        <p class="access-intro" data-copy="intro">أدخل البريد الإلكتروني المسجّل في طلبك المعتمد. سنرسل رابط دخول مؤقتًا إلى هذا البريد، من دون الكشف عمّا إذا كان مسجلًا لدينا.</p>
+
+        <form id="login-form" class="access-form">
+          <label for="email" data-copy="emailLabel">البريد الإلكتروني المسجّل</label>
+          <input id="email" name="email" type="email" maxlength="140" autocomplete="email" required inputmode="email" dir="ltr" placeholder="name@example.com" />
+          <button id="request-button" class="button button-primary" type="submit" data-copy="requestButton">إرسال رابط دخول مؤقت</button>
+          <small data-copy="privacy">الرابط صالح لمدة 10 دقائق، ويُستخدم مرة واحدة. لن تُنشر التعديلات إلا بعد موافقة الإدارة.</small>
+        </form>
+
+        <section id="link-panel" class="access-step" hidden aria-labelledby="link-title">
+          <h2 id="link-title" data-copy="linkTitle">وصل رابط الدخول</h2>
+          <p data-copy="linkCopy">اضغط للمتابعة والتحقق من الرابط. لن تُرسل بيانات الملف أو تغيّر قبل موافقتك.</p>
+          <button id="continue-button" class="button button-primary" type="button" data-copy="continueButton">التحقق والمتابعة</button>
+        </section>
+
+        <section id="profiles-panel" class="access-step" hidden aria-labelledby="profiles-title">
+          <h2 id="profiles-title" data-copy="profilesTitle">اختر الملف الذي تريد تحديثه</h2>
+          <p data-copy="profilesCopy">اختر بطاقة الفنان لفتح نموذج الاقتراحات.</p>
+          <div id="profiles-list" class="access-profiles"></div>
+        </section>
+
+        <p id="access-status" class="access-status" role="status" aria-live="polite" tabindex="-1"></p>
+        <a class="access-home" href="../" data-copy="backHome">العودة إلى الرئيسية</a>
+      </section>
+    </main>
+
+    <footer class="site-footer site-colophon">
+      <span class="footer-mark"><span class="footer-barcode" data-barcode="BM-ACCESS-2026" aria-hidden="true"></span><span class="footer-card">BM-ACCESS-2026</span></span>
+      <span class="footer-brand"><img src="../assets/brand/basamat-mark-black.png" alt="بصمات فن" width="88" height="107" /></span>
+      <span class="footer-end"><span class="footer-legal"><span class="footer-cr" dir="ltr">C.R.1010867661</span><span class="footer-year">© <span data-footer-year>2026</span></span></span><span class="footer-qr-group"><a class="footer-qr" href="https://artmarks.net/" target="_blank" rel="noopener noreferrer" aria-label="المنصة — artmarks.net"><img src="../assets/brand/qr-platform.svg" alt="" width="54" height="54" loading="lazy" /><span>المنصة</span></a><a class="footer-qr" href="https://artmarksgallary.shop/store/" target="_blank" rel="noopener noreferrer" aria-label="الجالري — artmarksgallary.shop"><img src="../assets/brand/qr-gallery.svg" alt="" width="54" height="54" loading="lazy" /><span>الجالري</span></a></span></span>
+    </footer>
+    <script type="module" src="../assets/js/barcode-mount.js"></script>
+    <script type="module" src="../assets/js/footer-year.js"></script>
+  </body>
+</html>

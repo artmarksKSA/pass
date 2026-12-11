@@ -96,7 +96,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209ba']) {
+  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -148,21 +148,23 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209ay/);
-  assert.match(profileHtml, /profile\.js\?v=20261209ba/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bb/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bb/);
   assert.match(profileHtml, /static-api\.js\?v=20261209am/);
   assert.match(profileHtml, /data-validity-date/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(profileScript, /sheets-public\.js\?v=20261209aq/, 'the public profile must load the updated Sheets mapper');
-  assert.match(profileScript, /demo-profile\.js\?v=20261209ba/, 'the public profile should load the updated instructional demo');
+  assert.match(profileScript, /demo-profile\.js\?v=20261209bb/, 'the public profile should load the updated instructional demo');
   assert.match(profileScript, /const siteBaseUrl = new URL\('\.\.\/', import\.meta\.url\);/, 'profile assets should resolve relative to the deployed site base');
+  assert.match(profileScript, /artistPortraitFallbackUrl = new URL\('assets\/icons\/artist-at-work\.svg\?v=20261209bb', siteBaseUrl\)\.href/, 'profiles without a photo should show the artist icon');
+  assert.doesNotMatch(profileScript, /basamat-mark\.png/, 'the brand mark should not replace a missing artist portrait');
   assert.match(profileScript, /new URL\(value\.slice\(1\), siteBaseUrl\)\.href/, 'root-relative profile assets should work on project Pages URLs');
   const pagesProjectBase = new URL('../', 'https://artmarksksa.github.io/pass/profile/profile.js');
-  assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209ba', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209ba', 'the demo artist icon should stay inside the GitHub Pages project path');
+  assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209bb', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209bb', 'the demo artist icon should stay inside the GitHub Pages project path');
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
-  assert.match(applyHtml, /apply\.css\?v=20261209az/);
+  assert.match(applyHtml, /apply\.css\?v=20261209bb/);
   assert.match(applyHtml, /apply\.js\?v=20261209ay/);
   assert.match(applyHtml, /data-i18n="viewSample">نموذج<\/a>/, 'the application sample link should be labeled as a model');
   assert.match(applyScript, /viewSample: 'نموذج'/);
@@ -175,6 +177,7 @@ try {
   assert.match(applyScript, /privacyText: 'تراجع الإدارة المعلومات والملفات قبل نشرها/);
   assert.match(applyScript, /consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها/);
   assert.match(profileStyles, /\.profile-thanks \{ flex-direction: column; align-items: center; gap: 4px; text-align: center; \}/);
+  assert.match(profileStyles, /\.artist-portrait-placeholder img\[src\*="artist-at-work\.svg"\] \{[^}]*width: 48%;[^}]*max-height: 62%;/, 'the fallback artist icon should be clearly visible');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
   assert.match(applyScript, /sheets-submit\.js\?v=20261209aq/, 'the application must bypass stale cached submission code');
   assert.match(applyScript, /sheets-public\.js\?v=20261209aq/, 'the application must load current Sheets capabilities');
@@ -194,7 +197,7 @@ try {
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209az/);
+  assert.match(applyHtml, /apply\.css\?v=20261209bb/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(adminHtml, /admin\.js\?v=20261209ax/);
   assert.match(applyScript, /translateMissingDrafts/);
@@ -236,6 +239,7 @@ try {
   assert.match(profileScript, /const number = String\(index \+ 1\)\.padStart\(2, '0'\);/, 'artwork numbers should be padded and shown without a trailing period');
   assert.match(applyStyles, /\.step-list li span \{[^}]*font-size: 15px;/, 'the application steps should use readable numbered badges');
   assert.match(applyStyles, /\.section-index \{[^}]*font-size: 18px;/, 'application section numbers should be prominent');
+  assert.match(applyStyles, /\.section-index \{[^}]*background: transparent;[^}]*box-shadow: none;/, 'application section numbers should not sit in filled green boxes');
   assert.match(applyStyles, /\.repeat-card-heading strong \{[^}]*font-size: 17px;/, 'repeated item numbers should be easy to scan');
   assert.match(applyScript, /function formatItemNumber\(number\)/, 'form item numbers should be localized and consistently padded');
   assert.match(applyScript, /new Intl\.NumberFormat\('ar-SA', \{ minimumIntegerDigits: 2, useGrouping: false \}\)/, 'Arabic form numbers should use two-digit Arabic numerals');

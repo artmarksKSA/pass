@@ -2,10 +2,11 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209ba';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209bb';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
 
 const siteBaseUrl = new URL('../', import.meta.url);
+const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bb', siteBaseUrl).href;
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
 const toast = document.querySelector('#profile-toast');
@@ -568,7 +569,7 @@ function renderProfile(artist) {
   const portraitUrl = mediaUrl(artist.imageUrl);
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
-    : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="../assets/brand/basamat-mark.png" alt="" /></div>`;
+    : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="${escapeHtml(artistPortraitFallbackUrl)}" alt="" data-artist-icon-fallback /></div>`;
   document.title = `${displayName} | ${t('profileTitle')}`;
   const entrance = hasRendered ? '' : ' data-enter';
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
@@ -772,11 +773,19 @@ mount.addEventListener('error', (event) => {
     if (caption) caption.textContent = t('previewUnavailable');
     return;
   }
+  if (image.matches('[data-artist-icon-fallback]')) {
+    image.closest('.artist-portrait-placeholder')?.remove();
+    return;
+  }
   if (image.closest('.artist-portrait')) {
     const holder = document.createElement('div');
     holder.className = 'artist-portrait-placeholder';
     holder.setAttribute('aria-hidden', 'true');
-    holder.innerHTML = '<img src="../assets/brand/basamat-mark.png" alt="" />';
+    const fallbackIcon = document.createElement('img');
+    fallbackIcon.src = artistPortraitFallbackUrl;
+    fallbackIcon.alt = '';
+    fallbackIcon.dataset.artistIconFallback = 'true';
+    holder.append(fallbackIcon);
     image.replaceWith(holder);
     return;
   }

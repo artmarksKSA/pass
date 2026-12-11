@@ -80,7 +80,7 @@ storage.set('basamat.artist-registry.v1', JSON.stringify(legacyStoredState));
 const initialDashboard = await get('/api/admin/dashboard').then((response) => response.json());
 assert.equal(initialDashboard.artists?.[0]?.id, artistId);
 assert.equal(initialDashboard.artists[0].profile.socials.length, 4, 'old browser storage should migrate the sample to four links');
-assert.equal(initialDashboard.artists[0].profile.image.url.endsWith('?v=20261209ax'), true, 'old browser storage should pick up the updated artist icon');
+assert.equal(initialDashboard.artists[0].profile.image.url.endsWith('?v=20261209ay'), true, 'old browser storage should pick up the updated artist icon');
 const migratedStoredState = JSON.parse(storage.get('basamat.artist-registry.v1'));
 assert.equal(migratedStoredState.artists[0].profile.socials.length, 4, 'the sample migration should persist without clearing other browser data');
 assert.deepEqual(migratedStoredState.artists[0].profile.bio, JSON.parse(seed).artists[0].profile.bio);

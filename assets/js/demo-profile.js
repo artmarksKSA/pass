@@ -24,7 +24,7 @@ export const demoProfile = {
     "ar": "هذا نموذج تعليمي تجريبي لجواز فني؛ جميع البيانات والأعمال والشهادات والمشاركات الإعلامية والإصدارات والروابط افتراضية. يوضح طريقة كتابة نبذة عن التجربة والخامات والمعارض، وإضافة وصف لكل عمل. تضم قوائم الأعمال والشهادات والمشاركات الإعلامية والإصدارات عشرة أمثلة، مع أربعة روابط تواصل فقط.",
     "en": "This is an instructional sample artist passport. All personal details, works, certificates, media appearances, releases, and links are fictional. It demonstrates a concise practice bio, item descriptions, and portfolio navigation; the work, certificate, media appearance, and release lists each contain ten examples, alongside four contact links."
   },
-  "imageUrl": "/assets/icons/artist-at-work.svg?v=20261209ax",
+  "imageUrl": "/assets/icons/artist-at-work.svg?v=20261209ay",
   "socials": [
     {
       "platform": "instagram",

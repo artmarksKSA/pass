@@ -166,7 +166,7 @@ try {
   assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209bb', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209bb', 'the demo artist icon should stay inside the GitHub Pages project path');
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
-  assert.match(applyHtml, /apply\.css\?v=20261209bd/);
+  assert.match(applyHtml, /apply\.css\?v=20261209be/);
   assert.match(applyHtml, /apply\.js\?v=20261209az/);
   assert.match(applyHtml, /data-i18n="viewSample">نموذج<\/a>/, 'the application sample link should be labeled as a model');
   assert.match(applyScript, /viewSample: 'نموذج'/);
@@ -201,7 +201,7 @@ try {
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209bd/);
+  assert.match(applyHtml, /apply\.css\?v=20261209be/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(adminHtml, /admin\.js\?v=20261209ax/);
   assert.match(applyScript, /translateMissingDrafts/);
@@ -244,6 +244,7 @@ try {
   assert.match(applyStyles, /\.step-list li span \{[^}]*font-size: 15px;/, 'the application steps should use readable numbered badges');
   assert.match(applyStyles, /\.section-index \{[^}]*font-size: 18px;/, 'application section numbers should be prominent');
   assert.match(applyStyles, /\.section-index \{[^}]*background: transparent;[^}]*box-shadow: none;/, 'application section numbers should not sit in filled green boxes');
+  assert.match(applyStyles, /\.section-heading \{[^}]*border-bottom: 0;/, 'application section headings should not have horizontal divider lines');
   assert.match(applyStyles, /\.repeat-card-heading strong \{[^}]*font-size: 17px;/, 'repeated item numbers should be easy to scan');
   assert.match(applyScript, /function formatItemNumber\(number\)/, 'form item numbers should be localized and consistently padded');
   assert.match(applyScript, /new Intl\.NumberFormat\('ar-SA', \{ minimumIntegerDigits: 2, useGrouping: false \}\)/, 'Arabic form numbers should use two-digit Arabic numerals');

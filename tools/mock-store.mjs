@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isArtistExpired } from '../assets/js/artist-validity.js';
 
 const seedPath = fileURLToPath(new URL('../data/demo-registry.json', import.meta.url));
 const seedData = JSON.parse(readFileSync(seedPath, 'utf8'));
@@ -561,7 +562,7 @@ export function createMockStore(seed = seedData) {
 
   function getPublicProfile(id) {
     const artist = state.artists.find((entry) => entry.id === id || entry.cardNumber === id);
-    if (!artist || !artist.active) return null;
+    if (!artist || !artist.active || isArtistExpired(artist)) return null;
     const toPublicFileUrl = (file) => {
       if (!file) return '';
       if (typeof file.url === 'string' && file.url.startsWith('/assets/demo/')) return file.url;
@@ -623,7 +624,7 @@ export function createMockStore(seed = seedData) {
 
   function isPublicFile(id) {
     return state.artists.some((artist) => {
-      if (!artist.active) return false;
+      if (!artist.active || isArtistExpired(artist)) return false;
       if (artist.profile.image?.id === id) return true;
       return artist.works.filter(isPublishedEditItem).some((item) => item.file?.id === id);
     });

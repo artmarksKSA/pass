@@ -5,6 +5,11 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../assets/js/static-api.js', import.meta.url), 'utf8');
 const seed = await readFile(new URL('../data/demo-registry.json', import.meta.url), 'utf8');
 const storage = new Map();
+const fixedNow = '2026-12-09T12:00:00.000Z';
+class TestDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [fixedNow])); }
+  static now() { return Date.parse(fixedNow); }
+}
 const location = new URL('https://preview.example/apply/');
 const document = { currentScript: { src: 'https://preview.example/assets/js/static-api.js?v=test' } };
 const nativeFetch = async (input) => {
@@ -30,7 +35,7 @@ const context = {
   Response,
   crypto: globalThis.crypto,
   console,
-  Date,
+  Date: TestDate,
   Math,
   JSON,
   Promise,
@@ -71,15 +76,15 @@ assert.equal(invalidEditor.status, 403);
 const editorResponse = await get(`/api/artist-editor?requestId=${encodeURIComponent(link.requestId)}&token=${encodeURIComponent(link.token)}`);
 const editor = await editorResponse.json();
 assert.equal(editor.ok, true);
-assert.equal(editor.profile.exhibitionCount, 4);
-assert.equal(editor.profile.socials.length, 5);
+assert.equal(editor.profile.exhibitionCount, 10);
+assert.equal(editor.profile.socials.length, 10);
 assert.equal(editor.profile.socials.some((item) => item.platform === 'store'), true, 'the static fallback should preserve an artist online-store link');
-assert.equal(editor.counts.works, 7);
-assert.equal(editor.limits.maxNewWorks, 493);
-assert.equal(editor.counts.interviews, 1, 'private and public links count against the edit limit');
-assert.equal(editor.limits.maxNewInterviews, 499);
-assert.equal(editor.counts.releases, 1);
-assert.equal(editor.limits.maxNewReleases, 499);
+assert.equal(editor.counts.works, 10);
+assert.equal(editor.limits.maxNewWorks, 490);
+assert.equal(editor.counts.interviews, 10, 'private and public links count against the edit limit');
+assert.equal(editor.limits.maxNewInterviews, 490);
+assert.equal(editor.counts.releases, 10);
+assert.equal(editor.limits.maxNewReleases, 490);
 assert.equal('contact' in editor, false);
 
 const changeId = 'EDIT-STATIC-00000001';
@@ -126,10 +131,10 @@ assert.equal((await post('/api/artist-edits', {
 const beforeApproval = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(beforeApproval.artist.displayName.en, 'Demo Artist');
 assert.equal(beforeApproval.artist.expiresAt, '2027-12-01T12:00:00.000Z');
-assert.equal(beforeApproval.artist.stats.exhibitions, 4);
-assert.equal(beforeApproval.artist.works.length, 7);
-assert.equal(beforeApproval.artist.interviews.length, 1, 'unapproved interview additions stay hidden');
-assert.equal(beforeApproval.artist.releases.length, 1, 'unapproved release additions stay hidden');
+assert.equal(beforeApproval.artist.stats.exhibitions, 10);
+assert.equal(beforeApproval.artist.works.length, 10);
+assert.equal(beforeApproval.artist.interviews.length, 10, 'unapproved interview additions stay hidden');
+assert.equal(beforeApproval.artist.releases.length, 10, 'unapproved release additions stay hidden');
 assert.equal((await post('/api/artist-edits', {
   action: 'artist-edit-complete', requestId: link.requestId, token: link.token, changeId
 }).then((response) => response.json())).status, 'pending');
@@ -148,20 +153,20 @@ assert.equal(approved.ok, true);
 const afterApproval = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(afterApproval.artist.expiresAt, beforeApproval.artist.expiresAt, 'approved artist edits must not renew the validity term');
 assert.equal(afterApproval.artist.displayName.en, 'Demo Artist', 'artist-edit proposals cannot change identity fields');
-assert.equal(afterApproval.artist.stats.works, 8);
-assert.equal(afterApproval.artist.stats.certificates, 8);
+assert.equal(afterApproval.artist.stats.works, 11);
+assert.equal(afterApproval.artist.stats.certificates, 11);
 assert.equal(afterApproval.artist.stats.exhibitions, 6);
-assert.equal(afterApproval.artist.stats.interviews, 2);
-assert.equal(afterApproval.artist.releases.length, 2, 'all approved artist-edit releases become public');
+assert.equal(afterApproval.artist.stats.interviews, 11);
+assert.equal(afterApproval.artist.releases.length, 11, 'all approved artist-edit releases become public');
 assert.equal(afterApproval.artist.releases.at(-1).type.en, 'Book');
 assert.equal(afterApproval.artist.releases.at(-1).title.en, 'Colors from Nature');
-assert.equal(afterApproval.artist.stats.releases, 2);
-assert.equal(afterApproval.artist.stats.achievements, 12, 'published interviews and releases count as achievements');
-assert.equal(afterApproval.artist.works.length, 8);
+assert.equal(afterApproval.artist.stats.releases, 11);
+assert.equal(afterApproval.artist.stats.achievements, 33, 'published interviews and releases count as achievements');
+assert.equal(afterApproval.artist.works.length, 11);
 assert.equal(afterApproval.artist.works.at(-1).title.en, 'Added Work');
-assert.equal(afterApproval.artist.certificates.length, 8);
+assert.equal(afterApproval.artist.certificates.length, 11);
 assert.equal(afterApproval.artist.certificates.at(-1).title.en, 'Added Certificate');
-assert.equal(afterApproval.artist.interviews.length, 2, 'only one of the two new links becomes public');
+assert.equal(afterApproval.artist.interviews.length, 11, 'only one of the two new links becomes public');
 assert.equal(afterApproval.artist.interviews.some((item) => item.title.en === 'Added Interview'), true);
 assert.equal(afterApproval.artist.interviews.some((item) => item.title.en === 'Private Interview'), false);
 assert.equal('fileUrl' in afterApproval.artist.certificates.at(-1), false);
@@ -185,10 +190,10 @@ const emptySelectionEdit = await patch(`/api/admin/artist-edits/${encodeURICompo
 }).then((response) => response.json());
 assert.equal(emptySelectionEdit.ok, true, JSON.stringify(emptySelectionEdit));
 const afterEmptySelection = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
-assert.equal(afterEmptySelection.artist.interviews.length, 2, 'an empty edit selection must preserve only the already public interviews');
+assert.equal(afterEmptySelection.artist.interviews.length, 11, 'an empty edit selection must preserve all already public interviews');
 assert.equal(afterEmptySelection.artist.interviews.some((item) => item.title.en === 'Unpublished Interview'), false);
-assert.equal(afterEmptySelection.artist.stats.interviews, 2);
-assert.equal(afterEmptySelection.artist.releases.length, 2, 'subsequent edit approvals preserve existing public releases');
+assert.equal(afterEmptySelection.artist.stats.interviews, 11);
+assert.equal(afterEmptySelection.artist.releases.length, 11, 'subsequent edit approvals preserve existing public releases');
 
 /* A browser interrupted after staging public rows must keep them hidden, then
    finish the same edit on retry without duplicating the item. */
@@ -218,8 +223,8 @@ storedState.artistEdits.push({
   status: 'approving',
   profile: { exhibitionCount: 7 },
   baseExhibitionCount: 6,
-  baseWorks: 8,
-  baseCertificates: 8,
+  baseWorks: 11,
+  baseCertificates: 11,
   baseInterviews: storedArtist.interviews.length,
   baseReleases: storedArtist.releases.length,
   expectedWorks: 1,
@@ -244,14 +249,32 @@ const recoveryPatch = async (path, body) => recoveryWindow.fetch(path, {
 });
 const privateDuringRecovery = await recoveryGet(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(privateDuringRecovery.artist.stats.exhibitions, 6, 'interrupted static approvals must preserve the previously published exhibition count');
-assert.equal(privateDuringRecovery.artist.works.length, 8, 'staged static works remain hidden until a retry completes');
+assert.equal(privateDuringRecovery.artist.works.length, 11, 'staged static works remain hidden until a retry completes');
 const interruptedDashboard = await recoveryGet('/api/admin/dashboard').then((response) => response.json());
 assert.equal(interruptedDashboard.pendingEdits.some((edit) => edit.changeId === recoveryChangeId && edit.status === 'approving'), true);
 const recoveryApproval = await recoveryPatch(`/api/admin/artist-edits/${encodeURIComponent(recoveryChangeId)}`, { decision: 'approve' }).then((response) => response.json());
 assert.equal(recoveryApproval.ok, true, JSON.stringify(recoveryApproval));
 const publicAfterRecovery = await recoveryGet(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(publicAfterRecovery.artist.stats.exhibitions, 7);
-assert.equal(publicAfterRecovery.artist.works.length, 9, 'the retry should expose exactly one recovery work');
+assert.equal(publicAfterRecovery.artist.works.length, 12, 'the retry should expose exactly one recovery work');
 assert.equal(publicAfterRecovery.artist.works.at(-1).id, recoveryWorkId);
 
-console.log('OK static browser fallback preserves private data and resumes interrupted approvals without exposing or duplicating staged work');
+const stateBeforeExpiry = JSON.parse(storage.get('basamat.artist-registry.v1'));
+const artistBeforeExpiry = stateBeforeExpiry.artists.find((entry) => entry.id === artistId);
+artistBeforeExpiry.expiresAt = '2000-01-01';
+storage.set('basamat.artist-registry.v1', JSON.stringify(stateBeforeExpiry));
+const expiredWindow = { fetch: nativeFetch };
+vm.runInNewContext(source, { ...context, window: expiredWindow }, { filename: 'static-api-expiry.js' });
+const expiredProfileResponse = await expiredWindow.fetch(`/api/public-profile?id=${encodeURIComponent(artistId)}`);
+assert.equal(expiredProfileResponse.status, 404, 'the static fallback must hide an expired artist profile');
+const retainedAfterExpiry = JSON.parse(storage.get('basamat.artist-registry.v1'));
+assert.equal(retainedAfterExpiry.artists.find((entry) => entry.id === artistId).active, true, 'expiry must not deactivate or delete the artist record');
+artistBeforeExpiry.expiresAt = '2099-12-31';
+storage.set('basamat.artist-registry.v1', JSON.stringify(stateBeforeExpiry));
+const renewedWindow = { fetch: nativeFetch };
+vm.runInNewContext(source, { ...context, window: renewedWindow }, { filename: 'static-api-renewal.js' });
+const renewedProfileResponse = await renewedWindow.fetch(`/api/public-profile?id=${encodeURIComponent(artistId)}`);
+assert.equal(renewedProfileResponse.status, 200, 'a future expiry should republish the profile in the static fallback');
+assert.equal((await renewedProfileResponse.json()).artist.expiresAt, '2099-12-31');
+
+console.log('OK static browser fallback preserves private data, resumes interrupted approvals, and hides then restores expired artist profiles');

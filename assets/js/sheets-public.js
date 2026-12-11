@@ -1,3 +1,5 @@
+import { isArtistExpired } from './artist-validity.js?v=20261209ak';
+
 /*
  * Published artist profiles, read from the registry sheet.
  *
@@ -100,8 +102,9 @@ export async function loadPublishedArtist(id) {
   if (!wanted) return null;
   const payload = await publicRequest({ action: 'profiles' });
   if (!payload?.ok || !Array.isArray(payload.artists)) return null;
-  return payload.artists.find((artist) => [artist.id, artist.cardNumber]
-    .some((value) => String(value || '').trim().toLowerCase() === wanted)) || null;
+  const artist = payload.artists.find((entry) => [entry.id, entry.cardNumber]
+    .some((value) => String(value || '').trim().toLowerCase() === wanted));
+  return artist && !isArtistExpired(artist, new Date(), 'Asia/Riyadh') ? artist : null;
 }
 
 export async function loadArtistEditor(requestId, token) {

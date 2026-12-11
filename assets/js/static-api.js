@@ -33,6 +33,18 @@
     )).toISOString();
   };
 
+  function dateKey(value) {
+    if (value == null || value === '') return '';
+    const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+  }
+
+  function isArtistExpired(artist) {
+    const expiry = dateKey(artist?.expiresAt)
+      || (dateKey(artist?.approvedAt) ? dateKey(addOneCalendarYear(artist.approvedAt)) : '');
+    return Boolean(expiry && expiry <= new Date().toISOString().slice(0, 10));
+  }
+
   const nativeFetch = window.fetch.bind(window);
   let statePromise = null;
 
@@ -107,7 +119,7 @@
 
   function publicProfile(current, id) {
     const artist = current.artists.find((entry) => entry.id === id || entry.cardNumber === id);
-    if (!artist || !artist.active) return null;
+    if (!artist || !artist.active || isArtistExpired(artist)) return null;
     const approvedEditIds = new Set((current.artistEdits || [])
       .filter((edit) => edit.status === 'approved').map((edit) => edit.changeId));
     const isPublishedEditItem = (item) => item.public

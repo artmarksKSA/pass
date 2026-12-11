@@ -1,5 +1,5 @@
 import { createArtistEditId, createRequestId, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209aq';
-import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209ap';
+import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209aq';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
 const form = document.querySelector('#application-form');
@@ -72,6 +72,10 @@ let releaseSequence = 0;
 let workSequence = 0;
 let certificateSequence = 0;
 let currentLang = readInitialLanguage();
+const itemNumberFormatters = {
+  ar: new Intl.NumberFormat('ar-SA', { minimumIntegerDigits: 2, useGrouping: false }),
+  en: new Intl.NumberFormat('en', { minimumIntegerDigits: 2, useGrouping: false })
+};
 let retryableRequestId = '';
 let retryableEditId = '';
 let artistEditProfile = null;
@@ -110,7 +114,7 @@ const strings = {
     artistEditLinkError: 'تعذر التحقق من رابط الفنان. تأكد من اتصالك ثم أعد المحاولة.',
     skip: 'انتقل إلى النموذج',
     brandTag: 'تقديم الفنان',
-    viewSample: 'عرض مثال',
+    viewSample: 'نموذج',
     artistAccess: 'لديك ملف معتمد؟ عُد لتعديله',
     languageLabel: 'اللغة',
     translatingContent: 'جارٍ إعداد الترجمة الآلية للمعلومات…',
@@ -279,7 +283,7 @@ const strings = {
     artistEditLinkError: 'Could not verify the access link. Check your connection and try again.',
     skip: 'Skip to the application form',
     brandTag: 'Artist application',
-    viewSample: 'View sample',
+    viewSample: 'Sample',
     artistAccess: 'Already approved? Return to your profile',
     languageLabel: 'Language',
     translatingContent: 'Translating the information automatically…',
@@ -870,6 +874,10 @@ function createReleaseCard() {
   return card;
 }
 
+function formatItemNumber(number) {
+  return itemNumberFormatters[currentLang === 'ar' ? 'ar' : 'en'].format(number);
+}
+
 function updateRepeatControls() {
   const workCards = [...worksList.querySelectorAll('.work-card-form')];
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
@@ -884,17 +892,17 @@ function updateRepeatControls() {
   addInterviewButton.disabled = interviewCards.length >= interviewLimit;
   addReleaseButton.disabled = releaseCards.length >= releaseLimit;
   workCards.forEach((card, index) => {
-    card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', index + 1);
+    card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', formatItemNumber(index + 1));
     card.querySelector('[data-remove]').disabled = !isArtistEditMode && workCards.length <= 1;
   });
   certificateCards.forEach((card, index) => {
-    card.querySelector('.repeat-card-heading strong').textContent = t('certificateNumber', index + 1);
+    card.querySelector('.repeat-card-heading strong').textContent = t('certificateNumber', formatItemNumber(index + 1));
   });
   interviewCards.forEach((card, index) => {
-    card.querySelector('.repeat-card-heading strong').textContent = t('interviewNumber', index + 1);
+    card.querySelector('.repeat-card-heading strong').textContent = t('interviewNumber', formatItemNumber(index + 1));
   });
   releaseCards.forEach((card, index) => {
-    card.querySelector('.repeat-card-heading strong').textContent = t('releaseNumber', index + 1);
+    card.querySelector('.repeat-card-heading strong').textContent = t('releaseNumber', formatItemNumber(index + 1));
   });
 }
 

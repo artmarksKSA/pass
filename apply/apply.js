@@ -20,6 +20,15 @@ const editLockMessage = document.querySelector('#artist-edit-lock-message');
 const editCapacity = document.querySelector('#artist-edit-capacity');
 const editSuccessPanel = document.querySelector('#artist-edit-success');
 const editParams = new URLSearchParams(location.search);
+const isAdMode = editParams.get('mode') === 'ad';
+if (isAdMode) {
+  document.body.classList.add('ad-mode');
+  const brand = document.querySelector('.apply-header .brand');
+  if (brand) {
+    brand.removeAttribute('href');
+    brand.setAttribute('role', 'img');
+  }
+}
 const editParamsProvided = editParams.has('edit') || editParams.has('token');
 const editSessionMarker = 'artistEditSession';
 const hasEditSessionMarker = editParams.get(editSessionMarker) === '1';
@@ -591,6 +600,10 @@ function setLanguage(lang) {
   currentLang = lang;
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  if (isAdMode) {
+    const brand = document.querySelector('.apply-header .brand');
+    brand?.setAttribute('aria-label', lang === 'ar' ? 'بصمات فن' : 'Basamat Art');
+  }
   document.title = t(isArtistEditMode ? 'artistEditDocTitle' : 'docTitle');
   document.querySelectorAll('[data-lang]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.lang === lang));

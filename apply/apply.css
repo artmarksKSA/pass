@@ -1,4 +1,9 @@
 /* Artist application — paper, petrol ink, editorial type. */
+body.ad-mode .apply-header .header-link,
+body.ad-mode .artist-access-link,
+body.ad-mode .site-footer .footer-qr-group,
+body.ad-mode #success-panel .button-secondary,
+body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .apply-main { width: min(1240px, calc(100% - 64px)); margin: 0 auto; padding-block: clamp(30px, 4.4vw, 56px) 44px; }
 .apply-layout { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: start; gap: clamp(28px, 4.4vw, 64px); }
 .apply-layout.is-edit-mode { grid-template-columns: minmax(0, 1fr); }

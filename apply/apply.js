@@ -615,6 +615,7 @@ function setLanguage(lang) {
 
 const UPLOAD_ICONS = {
   image: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M3.5 16.6l4.6-4.6 3.4 3.4 2.6-2.6 6.4 6.4" /></svg>',
+  artist: '<img class="upload-artist-icon" src="../assets/icons/artist-at-work.svg?v=20261209ax" alt="" width="30" height="30" />',
   file: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" /><path d="M13.5 3.5v5h5" /></svg>'
 };
 
@@ -626,7 +627,7 @@ function fileKindLabel(file) {
 function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
   const wrapper = document.createElement('div');
   wrapper.className = 'upload-field';
-  const iconKey = kind === 'certificate' ? 'file' : 'image';
+  const iconKey = kind === 'certificate' ? 'file' : kind === 'profile' ? 'artist' : 'image';
   wrapper.innerHTML = `
     <label class="upload-box" for="${id}">
       <span class="upload-icon" data-upload-icon aria-hidden="true">${UPLOAD_ICONS[iconKey]}</span>

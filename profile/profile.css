@@ -15,9 +15,8 @@
 .artist-hero { display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; padding: clamp(26px, 4vw, 56px) 0 clamp(28px, 3.6vw, 48px); }
 .artist-portrait { position: relative; width: 100%; margin: 0; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-soft); }
 .artist-portrait > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* The demo portrait is printed in black and white, like the reference covers;
-   an artist upload or logo keeps its own colours. */
-.artist-portrait > img[src*="/demo/"] { filter: grayscale(1) contrast(1.06); }
+/* Keep the square artist pictogram uncropped inside the portrait plate. */
+.artist-portrait > img[src*="artist-at-work.svg"] { inset: 0; width: 92%; height: 92%; margin: auto; object-fit: contain; }
 .artist-portrait-placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
 .artist-portrait-placeholder img { width: 34%; height: auto; max-height: 46%; object-fit: contain; opacity: .9; }
 

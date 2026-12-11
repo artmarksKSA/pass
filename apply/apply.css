@@ -78,6 +78,7 @@
 .upload-icon { display: grid; place-items: center; width: 42px; height: 42px; overflow: hidden; flex: none; border-radius: var(--r-sm); color: var(--petrol); background: var(--paper-deep); transition: background .16s ease, color .16s ease; }
 .upload-box:hover .upload-icon { color: var(--petrol-deep); background: #EDE4D3; }
 .upload-icon svg { display: block; }
+.upload-artist-icon { display: block; width: 30px; height: 30px; object-fit: contain; }
 .upload-thumb { display: block; width: 100%; height: 100%; object-fit: cover; }
 .upload-copy { display: grid; gap: 3px; min-width: 0; }
 .upload-copy strong { overflow: hidden; font-size: 14.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }

@@ -66,6 +66,7 @@ function safeFileUrl(file) {
   const url = file.url;
   const trusted = url.startsWith('data:')
     || url.includes('/assets/demo/')
+    || url.startsWith('/assets/icons/')
     || url.startsWith('/api/admin/media/')
     || /^https:\/\/drive\.google\.com\//.test(url);
   return trusted ? url : '';

@@ -7,10 +7,13 @@ import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq'
 
 const siteBaseUrl = new URL('../', import.meta.url);
 const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bb', siteBaseUrl).href;
+const profileParams = new URLSearchParams(location.search);
+const isAdMode = profileParams.get('mode') === 'ad';
+if (isAdMode) document.body.classList.add('profile-ad-mode');
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
 const toast = document.querySelector('#profile-toast');
-const requestedId = new URLSearchParams(location.search).get('id') || 'AM-ARTIST-2026-0001';
+const requestedId = profileParams.get('id') || 'AM-ARTIST-2026-0001';
 const languageButtons = [...document.querySelectorAll('[data-profile-lang]')];
 let toastTimer = 0;
 let artistCache = null;

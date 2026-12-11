@@ -96,7 +96,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/profile/?id=AM-ARTIST-2026-0001&lang=ar&mode=ad', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -148,8 +148,8 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bb/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bb/);
+  assert.match(profileHtml, /profile\.css\?v=20261209be/);
+  assert.match(profileHtml, /profile\.js\?v=20261209be/);
   assert.match(profileHtml, /static-api\.js\?v=20261209am/);
   assert.match(profileHtml, /data-validity-date/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
@@ -158,6 +158,8 @@ try {
   assert.match(profileScript, /demo-profile\.js\?v=20261209bb/, 'the public profile should load the updated instructional demo');
   assert.match(profileScript, /const siteBaseUrl = new URL\('\.\.\/', import\.meta\.url\);/, 'profile assets should resolve relative to the deployed site base');
   assert.match(profileScript, /artistPortraitFallbackUrl = new URL\('assets\/icons\/artist-at-work\.svg\?v=20261209bb', siteBaseUrl\)\.href/, 'profiles without a photo should show the artist icon');
+  assert.match(profileScript, /const isAdMode = profileParams\.get\('mode'\) === 'ad'/, 'the artist profile should support an ad-only share link');
+  assert.match(profileScript, /profileParams\.get\('id'\)/, 'the ad link should retain the requested artist profile');
   assert.doesNotMatch(profileScript, /basamat-mark\.png/, 'the brand mark should not replace a missing artist portrait');
   assert.match(profileScript, /new URL\(value\.slice\(1\), siteBaseUrl\)\.href/, 'root-relative profile assets should work on project Pages URLs');
   const pagesProjectBase = new URL('../', 'https://artmarksksa.github.io/pass/profile/profile.js');
@@ -178,6 +180,8 @@ try {
   assert.match(applyScript, /consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها/);
   assert.match(profileStyles, /\.profile-thanks \{ flex-direction: column; align-items: center; gap: 4px; text-align: center; \}/);
   assert.match(profileStyles, /\.artist-portrait-placeholder img\[src\*="artist-at-work\.svg"\] \{[^}]*width: 48%;[^}]*max-height: 62%;/, 'the fallback artist icon should be clearly visible');
+  assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
+  assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
   assert.match(applyScript, /sheets-submit\.js\?v=20261209aq/, 'the application must bypass stale cached submission code');
   assert.match(applyScript, /sheets-public\.js\?v=20261209aq/, 'the application must load current Sheets capabilities');

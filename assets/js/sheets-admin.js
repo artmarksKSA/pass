@@ -92,7 +92,7 @@ export function readSheet({ key }) {
   return sheetRequest({ action: 'list', key });
 }
 
-export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], saveNote = false }) {
+export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/applications/${encodeURIComponent(requestId)}`, {
       method: 'PATCH',
@@ -102,7 +102,8 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
         reviewNote: note,
         cardNumber,
         publishWorkIds,
-        publishCertificateIds
+        publishCertificateIds,
+        publishInterviewIds
       })
     });
   }
@@ -112,7 +113,9 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
     requestId,
     status: toSheetStatus(status),
     note,
-    cardNumber
+    cardNumber,
+    publishInterviews: status === 'approve',
+    publishInterviewSelection
   });
 }
 
@@ -127,15 +130,33 @@ export function createArtistEditLink({ key, requestId }) {
   return sheetRequest({ action: 'artist-edit-link', key, requestId });
 }
 
-export function reviewArtistEdit({ key, changeId, decision, note }) {
+export function reviewArtistEdit({ key, changeId, decision, note, publishInterviewIds = [] }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/artist-edits/${encodeURIComponent(changeId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decision, note })
+      body: JSON.stringify({ decision, note, publishInterviewIds })
     });
   }
-  return sheetRequest({ action: 'review-artist-edit', key, changeId, decision, note });
+  const publishInterviewSelection = interviewSelectionFromIds(publishInterviewIds, changeId, true);
+  return sheetRequest({ action: 'review-artist-edit', key, changeId, decision, note, publishInterviewSelection });
+}
+
+function interviewSelectionFromIds(ids, prefix, editSelection = false) {
+  const selected = new Set(Array.isArray(ids) ? ids : []);
+  const orders = [...selected].map((id) => {
+    const value = String(id || '');
+    const editPrefix = `${prefix}-interview-`;
+    const orderText = editSelection
+      ? (value.startsWith(editPrefix) ? value.slice(editPrefix.length) : '')
+      : (value.match(/-INTERVIEW-(\d+)$/)?.[1] || '');
+    return /^\d+$/.test(orderText) ? Number(orderText) : 0;
+  });
+  if (orders.some((order) => !Number.isSafeInteger(order) || order < 1 || order > 500)
+    || new Set(orders).size !== orders.length) return '';
+  const selectedOrders = new Set(orders);
+  const length = Math.max(0, ...orders);
+  return Array.from({ length }, (_, index) => selectedOrders.has(index + 1) ? '1' : '0').join('');
 }
 
 function bilingual(arabic, english) {
@@ -180,6 +201,8 @@ export function mapPendingArtistEdits(data) {
   const edits = Array.isArray(data?.edits) ? data.edits : [];
   const works = Array.isArray(data?.editWorks) ? data.editWorks : [];
   const certificates = Array.isArray(data?.editCertificates) ? data.editCertificates : [];
+  const interviews = Array.isArray(data?.editInterviews) ? data.editInterviews : [];
+  const releases = Array.isArray(data?.editReleases) ? data.editReleases : [];
   const reviewableStatuses = new Set(['بانتظار الموافقة', 'جارٍ الاعتماد']);
   return edits.filter((edit) => reviewableStatuses.has(edit['الحالة'])).map((edit) => {
     const changeId = String(edit['رقم التعديل'] || '');
@@ -200,6 +223,31 @@ export function mapPendingArtistEdits(data) {
       year: String(certificate['السنة'] || ''),
       file: driveFile(certificate['رابط الملف'], certificate['العنوان (عربي)'] || `شهادة ${index + 1}`)
     }));
+    const savedSelection = String(edit['اختيار نشر المقابلات'] || '');
+    const publishSelection = /^[01]*$/.test(savedSelection) && savedSelection.length <= 500 ? savedSelection : '';
+    const editInterviews = interviews.filter((interview) => interview['رقم التعديل'] === changeId)
+      .slice().sort((a, b) => safeCount(a['ترتيب المقابلة']) - safeCount(b['ترتيب المقابلة']))
+      .map((interview, index) => {
+        const order = safeCount(interview['ترتيب المقابلة']) || index + 1;
+        return {
+          id: `${changeId}-interview-${order}`,
+          title: bilingual(interview['العنوان (عربي)'], interview['العنوان (إنجليزي)']),
+          url: String(interview['الرابط'] || ''),
+          public: publishSelection.charAt(order - 1) === '1'
+        };
+      });
+    const editReleases = releases.filter((release) => release['رقم التعديل'] === changeId)
+      .slice().sort((a, b) => safeCount(a['ترتيب الإصدار']) - safeCount(b['ترتيب الإصدار']))
+      .map((release, index) => {
+        const order = safeCount(release['ترتيب الإصدار']) || index + 1;
+        return {
+          id: `${changeId}-release-${order}`,
+          type: bilingual(release['النوع (عربي)'], release['النوع (إنجليزي)']),
+          title: bilingual(release['العنوان (عربي)'], release['العنوان (إنجليزي)']),
+          description: bilingual(release['الوصف (عربي)'], release['الوصف (إنجليزي)']),
+          url: String(release['الرابط'] || '')
+        };
+      });
     const rawCurrentExhibitions = edit['عدد المعارض قبل التعديل'];
     const currentExhibitionCount = rawCurrentExhibitions == null || String(rawCurrentExhibitions).trim() === ''
       ? null
@@ -213,10 +261,14 @@ export function mapPendingArtistEdits(data) {
       profile,
       works: editWorks,
       certificates: editCertificates,
+      interviews: editInterviews,
+      releases: editReleases,
       currentExhibitionCount,
       currentCounts: {
         works: safeCount(edit['عدد الأعمال الحالية']),
-        certificates: safeCount(edit['عدد الشهادات الحالية'])
+        certificates: safeCount(edit['عدد الشهادات الحالية']),
+        interviews: safeCount(edit['عدد المقابلات الحالية']),
+        releases: safeCount(edit['عدد الإصدارات الحالية'])
       },
       reviewNote: edit['ملاحظات الإدارة'] || ''
     };
@@ -227,6 +279,8 @@ export function mapSheetData(data) {
   const requests = Array.isArray(data?.requests) ? data.requests : [];
   const works = Array.isArray(data?.works) ? data.works : [];
   const certificates = Array.isArray(data?.certificates) ? data.certificates : [];
+  const interviews = Array.isArray(data?.interviews) ? data.interviews : [];
+  const releases = Array.isArray(data?.releases) ? data.releases : [];
   const byRequest = (rows) => rows.reduce((map, row) => {
     const id = row['رقم الطلب'];
     if (!id) return map;
@@ -237,6 +291,8 @@ export function mapSheetData(data) {
 
   const worksByRequest = byRequest(works);
   const certificatesByRequest = byRequest(certificates);
+  const interviewsByRequest = byRequest(interviews);
+  const releasesByRequest = byRequest(releases);
 
   return requests.map((row) => {
     const id = row['رقم الطلب'];
@@ -267,6 +323,23 @@ export function mapSheetData(data) {
       };
     });
 
+    const interviewItems = (interviewsByRequest[id] || []).slice().sort((a, b) => safeCount(a['ترتيب المقابلة']) - safeCount(b['ترتيب المقابلة'])).map((interview, index) => ({
+      id: String(interview['معرف المقابلة'] || `${id}-interview-${index + 1}`),
+      title: bilingual(interview['العنوان (عربي)'], interview['العنوان (إنجليزي)']),
+      url: String(interview['الرابط'] || ''),
+      public: interview['النشر للعامة'] === 'نعم'
+    }));
+    const releaseItems = (releasesByRequest[id] || []).slice()
+      .sort((a, b) => safeCount(a['ترتيب الإصدار']) - safeCount(b['ترتيب الإصدار']))
+      .map((release, index) => ({
+        id: String(release['معرف الإصدار'] || `${id}-release-${index + 1}`),
+        type: bilingual(release['النوع (عربي)'], release['النوع (إنجليزي)']),
+        title: bilingual(release['العنوان (عربي)'], release['العنوان (إنجليزي)']),
+        description: bilingual(release['الوصف (عربي)'], release['الوصف (إنجليزي)']),
+        url: String(release['الرابط'] || ''),
+        public: release['النشر للعامة'] === 'نعم'
+      }));
+
     return {
       id,
       source: 'sheet',
@@ -284,6 +357,8 @@ export function mapSheetData(data) {
       contact: { email: row['البريد'], phone: row['الجوال'] },
       works: workItems,
       certificates: certificateItems,
+      interviews: interviewItems,
+      releases: releaseItems,
       reviewNote: row['ملاحظات الإدارة'] || '',
       cardNumber: row['رقم البطاقة'] || ''
     };

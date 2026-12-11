@@ -1,10 +1,15 @@
-import { createArtistEditId, createRequestId, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ad';
-import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209ad';
+import { createArtistEditId, createRequestId, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209aq';
+import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209ap';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');
 const certificatesList = document.querySelector('#certificates-list');
+const interviewsList = document.querySelector('#interviews-list');
+const releasesList = document.querySelector('#releases-list');
+const releasesSection = document.querySelector('#artist-releases-section');
+const addInterviewButton = document.querySelector('#add-interview');
+const addReleaseButton = document.querySelector('#add-release');
 const addWorkButton = document.querySelector('#add-work');
 const addCertificateButton = document.querySelector('#add-certificate');
 const submitButton = document.querySelector('#submit-button');
@@ -60,15 +65,21 @@ const objectUrls = new Set();
 const maxFileSize = 5 * 1024 * 1024;
 const maxWorks = 500;
 const maxCertificates = 500;
+const maxInterviews = 500;
+const maxReleases = 500;
+let interviewSequence = 0;
+let releaseSequence = 0;
 let workSequence = 0;
 let certificateSequence = 0;
 let currentLang = readInitialLanguage();
 let retryableRequestId = '';
 let retryableEditId = '';
 let artistEditProfile = null;
+let artistEditInterviewsAvailable = true;
+let artistEditReleasesAvailable = true;
 let artistEditLockKey = '';
 let artistEditMessageKey = 'artistEditIntro';
-let artistEditLimits = { maxNewWorks: maxWorks, maxNewCertificates: maxCertificates };
+let artistEditLimits = { maxNewWorks: maxWorks, maxNewCertificates: maxCertificates, maxNewInterviews: maxInterviews, maxNewReleases: maxReleases };
 let draftTranslationPromise = Promise.resolve();
 
 const contentDrafts = { ar: new Map(), en: new Map() };
@@ -79,21 +90,23 @@ const strings = {
     artistEditDocTitle: 'تعديل ملف الفنان | بصمات فن',
     artistEditEyebrow: 'تعديل ملف فنان معتمد',
     artistEditTitle: 'اقترح تحديث ملفك الفني',
-    artistEditIntro: 'يمكنك تحديث عدد المعارض وإضافة أعمال فنية أو شهادات جديدة. لا يمكنك تعديل الأعمال المنشورة أو حذفها. تبقى بيانات الملف كما هي حتى تراجع الإدارة المقترح وتعتمده.',
-    artistEditExhibitionsHint: 'يمكنك تحديث عدد المعارض التي شاركت فيها. بقية بيانات الملف والأعمال المنشورة لا يمكن تعديلها من هذا الرابط.',
+    artistEditIntro: 'يمكنك تحديث عدد المعارض وإضافة أعمال أو شهادات أو مقابلات أو إصدارات. لا يمكنك تعديل العناصر المنشورة أو حذفها. تبقى الإضافات خاصة حتى تراجع الإدارة المقترح وتعتمده.',
+    artistEditExhibitionsHint: 'يمكنك تحديث عدد المعارض وإضافة مقابلات أو أعمال أو شهادات أو إصدارات. لا يمكن تعديل البيانات الأساسية أو العناصر المنشورة من هذا الرابط.',
     artistEditLoading: 'جارٍ التحقق من رابط الدخول…',
     artistEditInvalid: 'رابط الدخول غير صالح أو لم يعد مفعّلًا. تواصل مع المسؤول لطلب رابط جديد.',
     artistEditPending: 'لديك تعديل بانتظار مراجعة الإدارة. لن تتمكن من إرسال تعديل آخر حتى يُراجع المقترح الحالي.',
     artistEditUploading: 'يبدو أن محاولة رفع سابقة لم تكتمل. يمكنك إعادة إرسال التعديل؛ ستبقى الملفات غير منشورة حتى الاعتماد.',
-    artistEditCapacity: (works, certificates, worksRoom, certificatesRoom) => `في الملف ${works} عمل و${certificates} شهادة. يمكنك إضافة ${worksRoom} عمل و${certificatesRoom} شهادة كحد أقصى (500 من كل نوع).`,
+    artistEditCapacity: (works, certificates, interviews, releases, worksRoom, certificatesRoom, interviewsRoom, releasesRoom) => `في الملف ${works} عمل و${certificates} شهادة و${interviews} مقابلة و${releases} إصدار. يمكنك إضافة ${worksRoom} عمل و${certificatesRoom} شهادة و${interviewsRoom} مقابلة و${releasesRoom} إصدار كحد أقصى لكل نوع.`,
     artistEditSubmit: 'إرسال التعديلات للمراجعة',
-    artistEditSending: 'جارٍ إرسال التعديلات والملفات…',
-    artistEditProgress: (completed, total) => `جارٍ رفع ${completed} من ${total} ملفًا…`,
-    artistEditNoChanges: 'لم تغيّر أي بيانات أو تضف ملفات جديدة.',
+    artistEditSending: 'جارٍ إرسال التعديلات والروابط…',
+    artistEditProgress: (completed, total) => `جارٍ إرسال ${completed} من ${total} ملفًا أو رابطًا…`,
+    artistEditNoChanges: 'لم تغيّر أي بيانات أو تضف عناصر جديدة.',
     artistEditSuccessEyebrow: 'وصل اقتراحك',
     artistEditSuccessTitle: 'شكرًا، استلمنا التعديلات',
     artistEditSuccessText: 'لم تتغير بياناتك المنشورة بعد. ستظهر الإضافات بعد مراجعة الإدارة وموافقتها.',
-    artistEditItemLimit: 'تجاوزت الحد المتبقي. يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.',
+    artistEditItemLimit: 'تجاوزت الحد المتبقي. الحد الأقصى 500 عمل و500 شهادة و500 مقابلة و500 إصدار لكل ملف.',
+    artistEditInterviewsUnavailable: 'لا يدعم رابط التعديل الحالي المقابلات بعد. حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا.',
+    artistEditReleasesUnavailable: 'لا يدعم رابط التعديل الحالي الإصدارات بعد. حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا.',
     artistEditLinkError: 'تعذر التحقق من رابط الفنان. تأكد من اتصالك ثم أعد المحاولة.',
     skip: 'انتقل إلى النموذج',
     brandTag: 'تقديم الفنان',
@@ -106,14 +119,22 @@ const strings = {
     translationUnavailable: 'تعذر إكمال بعض الترجمات؛ يمكنك كتابتها يدويًا أو المحاولة لاحقًا.',
     eyebrow: 'خطوة واحدة لبداية ملفك الفني',
     title: 'قدّم أعمالك<br /><em>بثقة واحترافية</em>',
-    intro: 'أدخل معلوماتك، أضف أعمالك وشهاداتك، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.',
+    intro: 'أدخل معلوماتك، أضف أعمالك وشهاداتك وإصداراتك إن رغبت، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.',
     stepsLabel: 'مراحل الطلب',
     num1: '١',
     num2: '٢',
     num3: '٣',
+    num4: '٤',
+    num5: '٥',
+    num6: '٦',
     step1: 'بياناتك',
     step2: 'أعمالك',
     step3: 'شهاداتك',
+    step4: 'مقابلاتك',
+    step5: 'إصداراتك',
+    step6: 'التواصل',
+    contactTitle: 'التواصل',
+    contactHint: 'أضف روابط حساباتك، ثم بيانات خاصة لتواصل فريق بصمات فن معك.',
     privacyStrong: 'بيانات التواصل خاصة بالإدارة.',
     privacyText: 'صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.',
     artistDetailsTitle: 'بيانات الفنان',
@@ -142,6 +163,7 @@ const strings = {
     behance: 'بيهانس',
     snapchat: 'سناب شات',
     website: 'موقع الفنان',
+    onlineStore: 'المتجر الإلكتروني',
     privateTitle: 'بيانات التواصل — للإدارة فقط',
     privateHint: 'لن تظهر في صفحة الفنان عند مسح البطاقة.',
     email: 'البريد الإلكتروني',
@@ -153,12 +175,38 @@ const strings = {
     certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني. الحد الأقصى 500 شهادة أو مستند، وستراجعه الإدارة قبل النشر.',
     addCertificate: '+ أضف شهادة أخرى',
     certificatesHint2: 'يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.',
+    interviewsTitle: 'المقابلات الصحفية والتلفزيونية',
+    interviewsHint: 'اختياري — أضف عنوانًا ورابط HTTPS لكل مقابلة. لن تظهر الروابط قبل اعتماد الإدارة.',
+    addInterview: '+ أضف مقابلة',
+    interviewLegend: 'تفاصيل المقابلة',
+    releasesTitle: 'إصدارات الفنان',
+    releasesHint: 'اختياري — أضف برامج أو كتبًا أو ورشًا أو دورات. يمكنك ترك القسم فارغًا؛ وتظهر الإصدارات في ملفك العام بعد اعتماد الطلب. الرابط اختياري.',
+    addRelease: '+ أضف إصدارًا',
+    releaseLegend: 'تفاصيل الإصدار',
+    releaseType: 'نوع الإصدار',
+    releaseTypePh: 'مثال: برنامج، كتاب، ورشة، دورة، معرض، أو غير ذلك',
+    releaseTitle: 'اسم الإصدار',
+    releaseTitlePh: 'مثال: برنامج فني مجتمعي',
+    releaseDescription: 'وصف مختصر',
+    releaseDescriptionPh: 'اكتب نبذة قصيرة عن البرنامج أو الكتاب أو النشاط',
+    releaseUrl: 'رابط الإصدار (اختياري)',
+    releaseUrlPh: 'https://example.com/release',
+    releaseUrlHint: 'إذا أضفت رابطًا، يجب أن يبدأ بـ https://.',
+    removeRelease: 'إزالة الإصدار',
+    releaseNumber: (number) => `الإصدار ${number}`,
+    interviewTitle: 'عنوان المقابلة أو وصفها',
+    interviewTitlePh: 'مثال: لقاء عن الفن المعاصر',
+    interviewUrl: 'رابط المقابلة على HTTPS',
+    interviewUrlPh: 'https://example.com/interview',
+    interviewUrlHint: 'الصق رابطًا عامًا يبدأ بـ https://.',
+    removeInterview: 'إزالة المقابلة',
+    interviewNumber: (number) => `المقابلة ${number}`,
     consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها من فريق بصمات فن.',
     submit: 'إرسال الطلب',
     submitArrow: '←',
     successEyebrow: 'وصل طلبك',
     successTitle: 'شكرًا لمشاركتنا أعمالك',
-    successText: 'استلمنا طلبك للمراجعة. بعد الموافقة ستظهر صفحة ملفك، ويمكنك تحديث عدد المعارض وإضافة أعمال أو شهادات لاحقًا عبر رابط تعديل خاص يرسله المسؤول. احتفظ برقم الطلب.',
+    successText: 'استلمنا طلبك للمراجعة. بعد الموافقة ستظهر صفحة ملفك، ويمكنك تحديث عدد المعارض وإضافة أعمال أو شهادات أو مقابلات أو إصدارات لاحقًا عبر رابط تعديل خاص يرسله المسؤول. احتفظ برقم الطلب.',
     referenceLabel: 'رقم الطلب',
     backHome: 'العودة للرئيسية',
     footerNote: 'نسخة تجريبية — لا تستخدم لإرسال بيانات حقيقية.',
@@ -192,15 +240,17 @@ const strings = {
     uploadDragError: 'لم نتمكن من قراءة الملف المسحوب؛ استخدم زر اختيار ملف.',
     removeFile: 'إزالة',
     sending: 'جارٍ إرسال الطلب والملفات…',
-    uploadProgress: (completed, total) => `جارٍ رفع ${completed} من ${total} ملفًا…`,
-    uploadFilesMissing: 'تعذر مطابقة ملفات الطلب مع عدد الأعمال والشهادات.',
+    uploadProgress: (completed, total) => `جارٍ إرسال ${completed} من ${total} ملفًا أو رابطًا…`,
+    uploadFilesMissing: 'تعذر مطابقة الملفات والروابط مع عناصر الطلب.',
     uploadUnverified: 'تعذر التحقق من اكتمال الإرسال. قد يكون الطلب وصل؛ أعد المحاولة دون تغيير البيانات.',
     uploadIncomplete: 'لم يكتمل رفع كل الملفات بعد. أعد المحاولة دون تغيير البيانات لإكمال الطلب.',
     completeRequired: 'أكمل الحقول المطلوبة.',
     completeFiles: 'أكمل اختيار الملفات المطلوبة أو اختر ملفات صالحة.',
     addOneWork: 'أضف عملًا فنيًا واحدًا على الأقل.',
     uploadProtocolOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم رفع مئات الملفات.',
-    applicationItemLimit: 'يمكن إرفاق 500 عمل و500 شهادة كحد أقصى لكل طلب.',
+    interviewLinksOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم روابط المقابلات.',
+    releaseLinksOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم إصدارات الفنان.',
+    applicationItemLimit: 'الحد الأقصى لكل طلب 500 عمل و500 شهادة و500 مقابلة و500 إصدار.',
     submitError: 'تعذر إرسال الطلب. حاول مرة أخرى.',
     unexpectedError: 'حدث خطأ غير متوقع.'
   },
@@ -209,21 +259,23 @@ const strings = {
     artistEditDocTitle: 'Edit Artist Profile | Basamat Fann',
     artistEditEyebrow: 'Update an approved artist profile',
     artistEditTitle: 'Suggest updates to your profile',
-    artistEditIntro: 'Update your exhibition count or add new artworks and certificates. Published artworks cannot be edited or deleted. Your profile stays unchanged until the admin reviews and approves the proposal.',
-    artistEditExhibitionsHint: 'Update your exhibition count here. Other profile details and published artworks cannot be changed through this link.',
+    artistEditIntro: 'Update your exhibition count or add artworks, certificates, interviews, and releases. Published items cannot be changed here. Additions stay private until the admin reviews and approves the proposal.',
+    artistEditExhibitionsHint: 'Update your exhibition count or add interviews, artworks, certificates, and releases. Profile details and published items cannot be changed through this link.',
     artistEditLoading: 'Checking your access link…',
     artistEditInvalid: 'This access link is invalid or no longer active. Ask the admin for a new link.',
     artistEditPending: 'You already have a proposal waiting for admin review. You can send another after it has been reviewed.',
     artistEditUploading: 'A previous upload may not have finished. You can submit the proposal again; files stay unpublished until approval.',
-    artistEditCapacity: (works, certificates, worksRoom, certificatesRoom) => `Your profile has ${works} artworks and ${certificates} certificates. You can add up to ${worksRoom} artworks and ${certificatesRoom} certificates (500 of each in total).`,
+    artistEditCapacity: (works, certificates, interviews, releases, worksRoom, certificatesRoom, interviewsRoom, releasesRoom) => `Your profile has ${works} artworks, ${certificates} certificates, ${interviews} interviews, and ${releases} releases. You can add up to ${worksRoom} artworks, ${certificatesRoom} certificates, ${interviewsRoom} interviews, and ${releasesRoom} releases of each type.`,
     artistEditSubmit: 'Send changes for review',
-    artistEditSending: 'Sending your changes and files…',
-    artistEditProgress: (completed, total) => `Uploading ${completed} of ${total} files…`,
-    artistEditNoChanges: 'No profile details changed and no new files were added.',
+    artistEditSending: 'Sending your changes and links…',
+    artistEditProgress: (completed, total) => `Sending ${completed} of ${total} files or links…`,
+    artistEditNoChanges: 'No profile details changed and no new items were added.',
     artistEditSuccessEyebrow: 'Proposal received',
     artistEditSuccessTitle: 'Thank you; we received your changes',
     artistEditSuccessText: 'Your published profile has not changed yet. Updates will appear after admin review and approval.',
-    artistEditItemLimit: 'The remaining limit was exceeded. A profile can contain up to 500 artworks and 500 certificates.',
+    artistEditItemLimit: 'The remaining limit was exceeded. A profile can contain up to 500 artworks, 500 certificates, 500 interviews, and 500 releases.',
+    artistEditInterviewsUnavailable: 'This edit service does not support interviews yet. Update and redeploy Code.gs in Apps Script.',
+    artistEditReleasesUnavailable: 'This edit service does not support releases yet. Update and redeploy Code.gs in Apps Script.',
     artistEditLinkError: 'Could not verify the access link. Check your connection and try again.',
     skip: 'Skip to the application form',
     brandTag: 'Artist application',
@@ -236,14 +288,22 @@ const strings = {
     translationUnavailable: 'Some translations could not be completed; enter them manually or try again later.',
     eyebrow: 'One step to start your artist profile',
     title: 'Share your work<br /><em>with confidence</em>',
-    intro: 'Enter your details, add your works and certificates, and review every file before sending. Your profile will not be public until it has been reviewed and approved.',
+    intro: 'Enter your details, add your works, certificates, and any releases, and review every file before sending. Your profile will not be public until it has been reviewed and approved.',
     stepsLabel: 'Application steps',
     num1: '1',
     num2: '2',
     num3: '3',
+    num4: '4',
+    num5: '5',
+    num6: '6',
     step1: 'Your details',
     step2: 'Your works',
     step3: 'Your certificates',
+    step4: 'Interviews',
+    step5: 'Releases',
+    step6: 'Contact',
+    contactTitle: 'Contact',
+    contactHint: 'Add your social links, then private details so the Basamat Fann team can contact you.',
     privacyStrong: 'Contact details are for the admin team only.',
     privacyText: 'The scanned page shows only the information and files the admin approves for publication.',
     artistDetailsTitle: 'Artist details',
@@ -272,6 +332,7 @@ const strings = {
     behance: 'Behance',
     snapchat: 'Snapchat',
     website: 'Artist website',
+    onlineStore: 'Online store',
     privateTitle: 'Contact details — admin only',
     privateHint: 'They will not appear on the artist page when the card is scanned.',
     email: 'Email address',
@@ -283,12 +344,38 @@ const strings = {
     certificatesHint: 'Optional — add what supports your profile, up to 500 certificates or documents; the admin will review them before publication.',
     addCertificate: '+ Add another certificate',
     certificatesHint2: 'You can attach an image or PDF, up to 5 MB per file.',
+    interviewsTitle: 'Press and television interviews',
+    interviewsHint: 'Optional — add a title and HTTPS link for each interview. Links appear only after admin approval.',
+    addInterview: '+ Add an interview',
+    interviewLegend: 'Interview details',
+    releasesTitle: 'Artist releases',
+    releasesHint: 'Optional — add programs, books, workshops, or courses. You can leave this section empty. Releases appear on your public profile after the application is approved; links are optional.',
+    addRelease: '+ Add a release',
+    releaseLegend: 'Release details',
+    releaseType: 'Release type',
+    releaseTypePh: 'e.g. program, book, workshop, course, exhibition, or another type',
+    releaseTitle: 'Release title',
+    releaseTitlePh: 'Example: Community art program',
+    releaseDescription: 'Short description',
+    releaseDescriptionPh: 'Briefly describe the program, book, or activity',
+    releaseUrl: 'Release link (optional)',
+    releaseUrlPh: 'https://example.com/release',
+    releaseUrlHint: 'If you add a link, it must start with https://.',
+    removeRelease: 'Remove release',
+    releaseNumber: (number) => `Release ${number}`,
+    interviewTitle: 'Interview title or description',
+    interviewTitlePh: 'Example: A conversation about contemporary art',
+    interviewUrl: 'HTTPS interview link',
+    interviewUrlPh: 'https://example.com/interview',
+    interviewUrlHint: 'Paste a public link that begins with https://.',
+    removeInterview: 'Remove interview',
+    interviewNumber: (number) => `Interview ${number}`,
     consent: 'I confirm that the information and files are mine or I have the right to share them, and I agree to their review by the Basamat Fann team.',
     submit: 'Send application',
     submitArrow: '→',
     successEyebrow: 'Application received',
     successTitle: 'Thank you for sharing your work',
-    successText: 'We have received your application for review. After approval, your public profile will be available; you can propose an exhibition-count update or add works and certificates through a private edit link sent by the admin. Keep your application number.',
+    successText: 'We have received your application for review. After approval, your public profile will be available; you can update your exhibition count or add artworks, certificates, interviews, and releases through a private edit link from the admin. Keep your application number.',
     referenceLabel: 'Application number',
     backHome: 'Back to home',
     footerNote: 'Preview version — do not use it to send real data.',
@@ -322,15 +409,17 @@ const strings = {
     uploadDragError: 'We could not read the dropped file; use the choose-file button.',
     removeFile: 'Remove',
     sending: 'Sending the application and files…',
-    uploadProgress: (completed, total) => `Uploading ${completed} of ${total} files…`,
-    uploadFilesMissing: 'The selected files do not match the artwork and certificate counts.',
+    uploadProgress: (completed, total) => `Sending ${completed} of ${total} files or links…`,
+    uploadFilesMissing: 'The submitted files and links do not match the requested items.',
     uploadUnverified: 'Could not verify that the submission finished. It may have arrived; retry without changing the form.',
     uploadIncomplete: 'Some files are still missing. Retry without changing the form to finish this submission.',
     completeRequired: 'Please complete the required fields.',
     completeFiles: 'Choose the required files or select valid files.',
     addOneWork: 'Add at least one artwork.',
     uploadProtocolOutdated: 'Update Code.gs in Apps Script and deploy a new version to support large uploads.',
-    applicationItemLimit: 'Each application can include up to 500 works and 500 certificates.',
+    interviewLinksOutdated: 'Update and redeploy Code.gs in Apps Script to support interview links.',
+    releaseLinksOutdated: 'Update and redeploy Code.gs in Apps Script to support artist releases.',
+    applicationItemLimit: 'Each application can include up to 500 works, 500 certificates, 500 interviews, and 500 releases.',
     submitError: 'Could not send the application. Please try again.',
     unexpectedError: 'An unexpected error occurred.'
   }
@@ -369,8 +458,8 @@ function escapeHtml(value) {
 }
 
 function fieldKey(input) {
-  const card = input.closest('[data-work-id], [data-certificate-id]');
-  const cardId = card?.dataset.workId || card?.dataset.certificateId || 'profile';
+  const card = input.closest('[data-work-id], [data-certificate-id], [data-interview-id], [data-release-id]');
+  const cardId = card?.dataset.workId || card?.dataset.certificateId || card?.dataset.interviewId || card?.dataset.releaseId || 'profile';
   return `${cardId}:${input.dataset.langField}`;
 }
 
@@ -454,6 +543,16 @@ function updateArtistEditCopy() {
   const name = artistEditProfile ? editLocalizedText(artistEditProfile.displayName) : '';
   document.querySelector('#artist-edit-title').textContent = name ? `${t('artistEditTitle')} — ${name}` : t('artistEditTitle');
   document.querySelector('#artist-edit-message').textContent = t(artistEditMessageKey);
+  const interviewsHint = document.querySelector('[data-i18n="interviewsHint"], [data-i18n="artistEditInterviewsUnavailable"]');
+  if (interviewsHint && !artistEditInterviewsAvailable) {
+    interviewsHint.dataset.i18n = 'artistEditInterviewsUnavailable';
+    interviewsHint.textContent = t('artistEditInterviewsUnavailable');
+  }
+  const releasesHint = document.querySelector('[data-i18n="releasesHint"], [data-i18n="artistEditReleasesUnavailable"]');
+  if (releasesHint && !artistEditReleasesAvailable) {
+    releasesHint.dataset.i18n = 'artistEditReleasesUnavailable';
+    releasesHint.textContent = t('artistEditReleasesUnavailable');
+  }
   const detailsHint = document.querySelector('[data-i18n="artistDetailsHint"]');
   if (detailsHint) {
     detailsHint.dataset.i18n = 'artistEditExhibitionsHint';
@@ -731,19 +830,71 @@ function createCertificateCard() {
   return card;
 }
 
+function createInterviewCard() {
+  const id = `interview-${interviewSequence++}`;
+  const card = document.createElement('fieldset');
+  card.className = 'repeat-card interview-card-form';
+  card.dataset.interviewId = id;
+  card.innerHTML = `<legend class="visually-hidden" data-i18n="interviewLegend">${escapeHtml(t('interviewLegend'))}</legend>
+    <div class="repeat-card-heading"><strong>${escapeHtml(t('interviewNumber', 1))}</strong><button class="remove-item" type="button" data-remove data-i18n="removeInterview">${escapeHtml(t('removeInterview'))}</button></div>
+    <div class="field-grid">
+      <label class="field"><span><span data-i18n="interviewTitle">${escapeHtml(t('interviewTitle'))}</span> <b aria-hidden="true">*</b></span><input data-field="title" data-lang-field="title" data-required-lang aria-required="true" maxlength="180" placeholder="${escapeHtml(t('interviewTitlePh'))}" data-i18n-placeholder="interviewTitlePh" /></label>
+      <label class="field field-wide"><span><span data-i18n="interviewUrl">${escapeHtml(t('interviewUrl'))}</span> <b aria-hidden="true">*</b></span><input data-field="url" type="url" inputmode="url" required maxlength="2048" pattern="https://.+" dir="ltr" placeholder="${escapeHtml(t('interviewUrlPh'))}" data-i18n-placeholder="interviewUrlPh" /><small data-i18n="interviewUrlHint">${escapeHtml(t('interviewUrlHint'))}</small></label>
+    </div>`;
+  card.querySelector('[data-remove]').addEventListener('click', () => {
+    resetRetryableId();
+    card.remove();
+    updateRepeatControls();
+  });
+  return card;
+}
+
+function createReleaseCard() {
+  const id = `release-${releaseSequence++}`;
+  const card = document.createElement('fieldset');
+  card.className = 'repeat-card release-card-form';
+  card.dataset.releaseId = id;
+  card.innerHTML = `<legend class="visually-hidden" data-i18n="releaseLegend">${escapeHtml(t('releaseLegend'))}</legend>
+    <div class="repeat-card-heading"><strong>${escapeHtml(t('releaseNumber', 1))}</strong><button class="remove-item" type="button" data-remove data-i18n="removeRelease">${escapeHtml(t('removeRelease'))}</button></div>
+    <div class="field-grid">
+      <label class="field"><span><span data-i18n="releaseType">${escapeHtml(t('releaseType'))}</span> <b aria-hidden="true">*</b></span><input data-field="type" data-lang-field="type" data-required-lang aria-required="true" maxlength="60" placeholder="${escapeHtml(t('releaseTypePh'))}" data-i18n-placeholder="releaseTypePh" /></label>
+      <label class="field"><span><span data-i18n="releaseTitle">${escapeHtml(t('releaseTitle'))}</span> <b aria-hidden="true">*</b></span><input data-field="title" data-lang-field="title" data-required-lang aria-required="true" maxlength="120" placeholder="${escapeHtml(t('releaseTitlePh'))}" data-i18n-placeholder="releaseTitlePh" /></label>
+      <label class="field field-wide"><span><span data-i18n="releaseDescription">${escapeHtml(t('releaseDescription'))}</span> <b aria-hidden="true">*</b></span><textarea data-field="description" data-lang-field="description" data-required-lang aria-required="true" rows="3" maxlength="300" placeholder="${escapeHtml(t('releaseDescriptionPh'))}" data-i18n-placeholder="releaseDescriptionPh"></textarea></label>
+      <label class="field field-wide"><span data-i18n="releaseUrl">${escapeHtml(t('releaseUrl'))}</span><input data-field="url" type="url" inputmode="url" maxlength="2048" pattern="https://.+" dir="ltr" placeholder="${escapeHtml(t('releaseUrlPh'))}" data-i18n-placeholder="releaseUrlPh" /><small data-i18n="releaseUrlHint">${escapeHtml(t('releaseUrlHint'))}</small></label>
+    </div>`;
+  card.querySelector('[data-remove]').addEventListener('click', () => {
+    resetRetryableId();
+    card.remove();
+    updateRepeatControls();
+  });
+  return card;
+}
+
 function updateRepeatControls() {
   const workCards = [...worksList.querySelectorAll('.work-card-form')];
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
+  const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')];
+  const releaseCards = [...releasesList.querySelectorAll('.release-card-form')];
   const workLimit = isArtistEditMode ? Math.min(maxWorks, artistEditLimits.maxNewWorks) : maxWorks;
   const certificateLimit = isArtistEditMode ? Math.min(maxCertificates, artistEditLimits.maxNewCertificates) : maxCertificates;
+  const interviewLimit = isArtistEditMode ? Math.min(maxInterviews, artistEditLimits.maxNewInterviews) : maxInterviews;
+  const releaseLimit = isArtistEditMode ? Math.min(maxReleases, artistEditLimits.maxNewReleases) : maxReleases;
   addWorkButton.disabled = workCards.length >= workLimit;
   addCertificateButton.disabled = certificateCards.length >= certificateLimit;
+  addInterviewButton.disabled = interviewCards.length >= interviewLimit;
+  addReleaseButton.disabled = releaseCards.length >= releaseLimit;
   workCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', index + 1);
     card.querySelector('[data-remove]').disabled = !isArtistEditMode && workCards.length <= 1;
   });
   certificateCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('certificateNumber', index + 1);
+  });
+  interviewCards.forEach((card, index) => {
+    card.querySelector('.repeat-card-heading strong').textContent = t('interviewNumber', index + 1);
+  });
+  releaseCards.forEach((card, index) => {
+    card.querySelector('.repeat-card-heading strong').textContent = t('releaseNumber', index + 1);
   });
 }
 
@@ -776,6 +927,25 @@ addCertificateButton.addEventListener('click', () => {
   resetRetryableId();
   const card = createCertificateCard();
   certificatesList.append(card);
+  updateRepeatControls();
+  revealCard(card);
+});
+addInterviewButton.addEventListener('click', () => {
+  const limit = isArtistEditMode ? Math.min(maxInterviews, artistEditLimits.maxNewInterviews) : maxInterviews;
+  if (interviewsList.children.length >= limit) return;
+  resetRetryableId();
+  const card = createInterviewCard();
+  interviewsList.append(card);
+  updateRepeatControls();
+  revealCard(card);
+});
+addReleaseButton.addEventListener('click', () => {
+  const limit = isArtistEditMode ? Math.min(maxReleases, artistEditLimits.maxNewReleases) : maxReleases;
+  if (releasesList.children.length >= limit) return;
+  resetRetryableId();
+  const card = createReleaseCard();
+  releasesList.append(card);
+  applyTranslations(card);
   updateRepeatControls();
   revealCard(card);
 });
@@ -820,7 +990,7 @@ function localizedProfileValue(key) {
 }
 
 function readLocalizedFields(card, fields) {
-  const prefix = card.dataset.workId || card.dataset.certificateId;
+  const prefix = card.dataset.workId || card.dataset.certificateId || card.dataset.interviewId || card.dataset.releaseId;
   return Object.fromEntries(fields.map((name) => [name, {
     ar: contentDrafts.ar.get(`${prefix}:${name}`) || '',
     en: contentDrafts.en.get(`${prefix}:${name}`) || ''
@@ -849,13 +1019,16 @@ function buildArtistEditProfile() {
 async function submitArtistEdit() {
   const workCards = [...worksList.querySelectorAll('.work-card-form')];
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
-  if (workCards.length > artistEditLimits.maxNewWorks || certificateCards.length > artistEditLimits.maxNewCertificates) {
+  const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')];
+  const releaseCards = [...releasesList.querySelectorAll('.release-card-form')];
+  if (workCards.length > artistEditLimits.maxNewWorks || certificateCards.length > artistEditLimits.maxNewCertificates
+    || interviewCards.length > artistEditLimits.maxNewInterviews || releaseCards.length > artistEditLimits.maxNewReleases) {
     announce(t('artistEditItemLimit'), true);
     return;
   }
   const profile = buildArtistEditProfile();
   if (!profile) return;
-  if (workCards.length === 0 && certificateCards.length === 0
+  if (workCards.length === 0 && certificateCards.length === 0 && interviewCards.length === 0 && releaseCards.length === 0
     && Number(profile.exhibitionCount) === Number(artistEditProfile?.exhibitionCount ?? 0)) {
     announce(t('artistEditNoChanges'), true);
     return;
@@ -878,6 +1051,14 @@ async function submitArtistEdit() {
     ...readLocalizedFields(card, ['title', 'issuer']),
     year: card.querySelector('[data-field="year"]').value.trim()
   }));
+  const interviews = interviewCards.map((card) => ({
+    title: readLocalizedFields(card, ['title']).title,
+    url: card.querySelector('[data-field="url"]').value.trim()
+  }));
+  const releases = releaseCards.map((card) => ({
+    ...readLocalizedFields(card, ['type', 'title', 'description']),
+    url: card.querySelector('[data-field="url"]').value.trim()
+  }));
   const workFiles = workCards.map(getFiles);
   const certificateFiles = certificateCards.map(getFiles);
   const button = submitButton;
@@ -894,6 +1075,8 @@ async function submitArtistEdit() {
       profile,
       works,
       certificates,
+      interviews,
+      releases,
       workFiles,
       certificateFiles,
       limits: artistEditLimits,
@@ -909,6 +1092,8 @@ async function submitArtistEdit() {
   } catch (error) {
     const message = error instanceof Error ? error.message : t('unexpectedError');
     if (message === 'application-item-limit') announce(t('artistEditItemLimit'), true);
+    else if (message === 'sheets-interviews-outdated') announce(t('artistEditInterviewsUnavailable'), true);
+    else if (message === 'sheets-releases-outdated') announce(t('artistEditReleasesUnavailable'), true);
     else if (message === 'sheets-upload-unverified') announce(t('uploadUnverified'), true);
     else if (message === 'sheets-upload-incomplete') announce(t('uploadIncomplete'), true);
     else if (message === 'artist-edit-link-invalid') announce(t('artistEditInvalid'), true);
@@ -925,6 +1110,7 @@ function prepareArtistEditShell() {
   document.querySelector('.apply-layout').classList.add('is-edit-mode');
   document.querySelector('.apply-aside').hidden = true;
   document.querySelector('.private-fields').hidden = true;
+  form.querySelector('.contact-section')?.setAttribute('hidden', '');
   document.querySelector('#artist-image-upload').hidden = true;
   document.querySelector('.step-list').hidden = true;
   for (const fieldName of ['displayNameAr', 'displayNameEn']) {
@@ -966,16 +1152,21 @@ async function initializeArtistEdit() {
     const editor = await loadArtistEditor(artistEditRequestId, artistEditToken);
     artistEditMessageKey = 'artistEditIntro';
     artistEditProfile = editor.profile || {};
-    const counts = editor.counts || { works: 0, certificates: 0 };
+    const counts = editor.counts || { works: 0, certificates: 0, interviews: 0, releases: 0 };
     const limits = editor.limits || {};
+    artistEditInterviewsAvailable = Number.isSafeInteger(Number(limits.maxNewInterviews));
+    artistEditReleasesAvailable = Number.isSafeInteger(Number(limits.maxNewReleases));
     artistEditLimits = {
       maxNewWorks: Math.max(0, Number(limits.maxNewWorks ?? maxWorks)),
-      maxNewCertificates: Math.max(0, Number(limits.maxNewCertificates ?? maxCertificates))
+      maxNewCertificates: Math.max(0, Number(limits.maxNewCertificates ?? maxCertificates)),
+      maxNewInterviews: artistEditInterviewsAvailable ? Math.max(0, Number(limits.maxNewInterviews)) : 0,
+      maxNewReleases: artistEditReleasesAvailable ? Math.max(0, Number(limits.maxNewReleases)) : 0
     };
     form.elements.namedItem('exhibitionCount').value = String(artistEditProfile.exhibitionCount ?? 0);
     updateBioCount();
     editCapacity.textContent = t('artistEditCapacity', counts.works || 0, counts.certificates || 0,
-      artistEditLimits.maxNewWorks, artistEditLimits.maxNewCertificates);
+      counts.interviews || 0, counts.releases || 0, artistEditLimits.maxNewWorks, artistEditLimits.maxNewCertificates,
+      artistEditLimits.maxNewInterviews, artistEditLimits.maxNewReleases);
     updateRepeatControls();
     updateArtistEditCopy();
 
@@ -1016,6 +1207,13 @@ form.addEventListener('submit', async (event) => {
   }
   const workCards = [...worksList.querySelectorAll('.work-card-form')];
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
+  const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')];
+  const releaseCards = [...releasesList.querySelectorAll('.release-card-form')];
+  if (workCards.length > maxWorks || certificateCards.length > maxCertificates
+    || interviewCards.length > maxInterviews || releaseCards.length > maxReleases) {
+    announce(t('applicationItemLimit'), true);
+    return;
+  }
   if (!workCards.length) {
     announce(t('addOneWork'), true);
     addWorkButton.focus();
@@ -1044,7 +1242,7 @@ form.addEventListener('submit', async (event) => {
       specialty: localizedProfileValue('specialty'),
       bio: localizedProfileValue('bio'),
       exhibitionCount: Number(form.elements.namedItem('exhibitionCount').value),
-      socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']
+      socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']
         .map((platform) => ({ platform, url: form.elements.namedItem(`social-${platform}`).value.trim() }))
         .filter((item) => item.url),
       imageField: artistImageFile ? 'profile-image' : null
@@ -1062,6 +1260,14 @@ form.addEventListener('submit', async (event) => {
       ...readLocalizedFields(card, ['title', 'issuer']),
       year: card.querySelector('[data-field="year"]').value.trim(),
       fileField: `certificate-${index}`
+    })),
+    interviews: interviewCards.map((card) => ({
+      title: readLocalizedFields(card, ['title']).title,
+      url: card.querySelector('[data-field="url"]').value.trim()
+    })),
+    releases: releaseCards.map((card) => ({
+      ...readLocalizedFields(card, ['type', 'title', 'description']),
+      url: card.querySelector('[data-field="url"]').value.trim()
     }))
   };
   const workFiles = workCards.map((card) => getFiles(card));
@@ -1104,6 +1310,7 @@ form.addEventListener('submit', async (event) => {
   } catch (error) {
     let message = error instanceof Error ? error.message : t('unexpectedError');
     if (message === 'sheets-upload-protocol-outdated') message = t('uploadProtocolOutdated');
+    if (message === 'sheets-releases-outdated') message = t('releaseLinksOutdated');
     if (message === 'application-item-limit') message = t('applicationItemLimit');
     if (message === 'application-files-missing') message = t('uploadFilesMissing');
     if (message === 'sheets-upload-unverified') message = t('uploadUnverified');

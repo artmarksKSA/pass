@@ -41,12 +41,18 @@ export const demoProfile = {
     {
       "platform": "tiktok",
       "url": "https://tiktok.com/@demoartist"
+    },
+    {
+      "platform": "store",
+      "url": "https://example.com/store/demo-artist"
     }
   ],
   "stats": {
     "works": 7,
-    "achievements": 7,
+    "achievements": 9,
     "certificates": 7,
+    "interviews": 1,
+    "releases": 1,
     "exhibitions": 4
   },
   "works": [
@@ -261,6 +267,25 @@ export const demoProfile = {
       },
       "year": "2022",
       "fileUrl": "/assets/demo/certificate.svg"
+    }
+  ],
+  "interviews": [
+    {
+      "id": "DEMO-INTERVIEW-01",
+      "title": {
+        "ar": "حوار حول الفن والمواد الطبيعية",
+        "en": "A conversation about art and natural materials"
+      },
+      "url": "https://example.com/interviews/demo-artist"
+    }
+  ],
+  "releases": [
+    {
+      "id": "DEMO-RELEASE-01",
+      "type": { "ar": "برنامج فني", "en": "Art program" },
+      "title": { "ar": "مختبر الألوان الطبيعية", "en": "Natural Color Lab" },
+      "description": { "ar": "برنامج تجريبي لاكتشاف الألوان المستخرجة من المواد الطبيعية.", "en": "A sample program exploring colors made from natural materials." },
+      "url": "https://example.com/releases/natural-color-lab"
     }
   ]
 };

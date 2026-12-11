@@ -169,7 +169,7 @@ async function readJson(request, maxBytes = 64 * 1024) {
   }
 }
 
-const socialPlatforms = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website']);
+const socialPlatforms = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
 
 function normalizeSocials(profileInput) {
   const list = Array.isArray(profileInput?.socials)
@@ -194,12 +194,50 @@ function normalizeUrl(value) {
   return url.href;
 }
 
+function normalizeInterviewUrl(value, label = 'رابط المقابلة') {
+  if (typeof value !== 'string' || value.trim().length > 2048) throw new HttpError(400, `تحقق من ${label}.`);
+  const text = value.trim().replace(/[\u0000-\u001f\u007f]/g, '');
+  let url;
+  try { url = new URL(text); } catch { throw new HttpError(400, 'أدخل رابط مقابلة صحيحًا يبدأ بـ https://.'); }
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) {
+    throw new HttpError(400, 'يجب أن يكون رابط المقابلة عامًا ويبدأ بـ https://.');
+  }
+  return url.href;
+}
+
+function normalizeReleaseUrl(value, label = 'رابط الإصدار') {
+  if (value == null || value === '') return '';
+  if (typeof value !== 'string' || value.trim().length > 2048) throw new HttpError(400, `تحقق من ${label}.`);
+  const text = value.trim().replace(/[\u0000-\u001f\u007f]/g, '');
+  if (!text) return '';
+  let url;
+  try { url = new URL(text); } catch { throw new HttpError(400, `أدخل ${label} صحيحًا يبدأ بـ https://.`); }
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) {
+    throw new HttpError(400, `يجب أن يبدأ ${label} بـ https://.`);
+  }
+  return url.href;
+}
+
+function normalizeReleaseFields(item, index = 1) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) throw new HttpError(400, `تحقق من بيانات الإصدار ${index}.`);
+  return {
+    type: localizedText(item.type, `نوع الإصدار ${index}`, 60),
+    title: localizedText(item.title, `اسم الإصدار ${index}`, 120),
+    description: localizedText(item.description, `وصف الإصدار ${index}`, 300),
+    url: normalizeReleaseUrl(item.url, `رابط الإصدار ${index}`)
+  };
+}
+
 function normalizeApplication(payload, uploadedFiles) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new HttpError(400, 'بيانات الطلب غير مكتملة.');
   const profileInput = payload.profile || {};
   const contactInput = payload.contact || {};
   if (!Array.isArray(payload.works) || payload.works.length < 1 || payload.works.length > maxItemsPerType) throw new HttpError(400, 'أرفق عملًا واحدًا على الأقل، وبحد أقصى 500 عمل.');
   if (!Array.isArray(payload.certificates) || payload.certificates.length > maxItemsPerType) throw new HttpError(400, 'يمكن إرفاق 500 شهادة أو مستند كحد أقصى.');
+  const interviewInputs = payload.interviews == null ? [] : payload.interviews;
+  if (!Array.isArray(interviewInputs) || interviewInputs.length > maxItemsPerType) throw new HttpError(400, 'يمكن إرفاق 500 مقابلة كحد أقصى.');
+  const releaseInputs = payload.releases == null ? [] : payload.releases;
+  if (!Array.isArray(releaseInputs) || releaseInputs.length > maxItemsPerType) throw new HttpError(400, 'يمكن إضافة 500 إصدار كحد أقصى.');
   const fileByField = new Map();
   for (const item of uploadedFiles) {
     if (!item.fieldName || fileByField.has(item.fieldName)) throw new HttpError(400, 'اسم ملف مكرر في الطلب.');
@@ -272,12 +310,24 @@ function normalizeApplication(payload, uploadedFiles) {
       _buffer: file.buffer
     };
   });
+  const interviews = interviewInputs.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new HttpError(400, `تحقق من بيانات المقابلة ${index + 1}.`);
+    return {
+      id: randomUUID(),
+      title: localizedText(item.title, `عنوان المقابلة ${index + 1}`, 180),
+      url: normalizeInterviewUrl(item.url, `رابط المقابلة ${index + 1}`),
+      public: false
+    };
+  });
+  const releases = releaseInputs.map((item, index) => ({ id: randomUUID(), ...normalizeReleaseFields(item, index + 1), public: false }));
   if (fileByField.size !== expectedFields.size) throw new HttpError(400, 'توجد ملفات غير مرتبطة بعنصر في الطلب.');
   return {
     profile,
     contact: { email, phone },
     works: works.map(({ _buffer, ...item }) => item),
     certificates: certificates.map(({ _buffer, ...item }) => item),
+    interviews,
+    releases,
     buffers: [
       ...[...works, ...certificates].map((item) => ({ id: item.file.id, buffer: item._buffer, type: item.file.type, name: item.file.name })),
       ...(profileImageUpload ? [{ id: profileImageUpload.id, buffer: profileImageUpload.buffer, type: profileImageUpload.type, name: profileImageUpload.name }] : [])
@@ -407,9 +457,11 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
           result = store.startArtistEdit(body);
         } else if (body.action === 'artist-edit-append') {
           const kind = String(body.kind || '');
-          if (!['works', 'certificates'].includes(kind) || !Array.isArray(body.items)) throw new HttpError(400, 'دفعة التعديل غير صالحة.');
+          if (!['works', 'certificates', 'interviews', 'releases'].includes(kind) || !Array.isArray(body.items)) throw new HttpError(400, 'دفعة التعديل غير صالحة.');
           const storedFiles = [];
           const items = body.items.map((item) => {
+            if (kind === 'interviews') return item;
+            if (kind === 'releases') return { ...item, ...normalizeReleaseFields(item, Number(item?.index) + 1) };
             const fileKey = kind === 'works' ? 'image' : 'file';
             const uploaded = normalizeEditUpload(item[fileKey], kind);
             storedFiles.push(uploaded.stored);
@@ -435,13 +487,15 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         if (!application) return json(response, 404, { ok: false, error: 'الطلب غير موجود.' });
         const publishWorkIds = Array.isArray(body.publishWorkIds) ? body.publishWorkIds : [];
         const publishCertificateIds = Array.isArray(body.publishCertificateIds) ? body.publishCertificateIds : [];
-        if (publishWorkIds.length > maxItemsPerType || publishCertificateIds.length > maxItemsPerType) throw new HttpError(400, 'يمكن نشر 500 عمل و500 شهادة كحد أقصى.');
-        if (![...publishWorkIds, ...publishCertificateIds].every((itemId) => typeof itemId === 'string')) throw new HttpError(400, 'قائمة الملفات المراد نشرها غير صالحة.');
+        const publishInterviewIds = Array.isArray(body.publishInterviewIds) ? body.publishInterviewIds : [];
+        if (publishWorkIds.length > maxItemsPerType || publishCertificateIds.length > maxItemsPerType || publishInterviewIds.length > maxItemsPerType) throw new HttpError(400, 'يمكن نشر 500 عنصرًا من كل نوع كحد أقصى.');
+        if (![...publishWorkIds, ...publishCertificateIds, ...publishInterviewIds].every((itemId) => typeof itemId === 'string')) throw new HttpError(400, 'قائمة العناصر المراد نشرها غير صالحة.');
         let requestedCardNumber = '';
         if (action === 'approve') {
           if (!publishWorkIds.some((itemId) => application.works.some((work) => work.id === itemId))) throw new HttpError(400, 'اختر عملًا فنيًا واحدًا على الأقل لنشره في الملف.');
           if (publishWorkIds.some((itemId) => !application.works.some((work) => work.id === itemId))) throw new HttpError(400, 'أحد الأعمال المحددة لا يتبع هذا الطلب.');
           if (publishCertificateIds.some((itemId) => !application.certificates.some((certificate) => certificate.id === itemId))) throw new HttpError(400, 'إحدى الشهادات المحددة لا تتبع هذا الطلب.');
+          if (publishInterviewIds.some((itemId) => !application.interviews?.some((interview) => interview.id === itemId))) throw new HttpError(400, 'إحدى المقابلات المحددة لا تتبع هذا الطلب.');
           requestedCardNumber = safeText(body.cardNumber || '', 'رقم البطاقة', 40, { required: false });
           const duplicateCard = requestedCardNumber && store.getDashboard().artists.some((artist) => artist.id !== application.artistId && artist.cardNumber.toLowerCase() === requestedCardNumber.toLowerCase());
           if (duplicateCard) throw new HttpError(409, 'رقم البطاقة مستخدم لفنان آخر.');
@@ -451,7 +505,8 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
           reviewNote: safeText(body.reviewNote || '', 'الملاحظة', 600, { required: false }),
           cardNumber: requestedCardNumber,
           publishWorkIds,
-          publishCertificateIds
+          publishCertificateIds,
+          publishInterviewIds
         });
         if (!result) return json(response, 404, { ok: false, error: 'الطلب غير موجود.' });
         return json(response, 200, { ok: true, ...result });
@@ -460,9 +515,15 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
       if (request.method === 'PATCH' && editReviewMatch) {
         const changeId = decodeURIComponent(editReviewMatch[1]);
         const body = await readJson(request);
+        const publishInterviewIds = body.publishInterviewIds ?? [];
+        if (!Array.isArray(publishInterviewIds) || publishInterviewIds.length > maxItemsPerType
+          || !publishInterviewIds.every((id) => typeof id === 'string')) {
+          throw new HttpError(400, 'قائمة المقابلات المراد نشرها غير صالحة.');
+        }
         const result = store.reviewArtistEdit(changeId, {
           decision: String(body.decision || ''),
-          note: safeText(body.note || '', 'ملاحظة التعديل', 600, { required: false })
+          note: safeText(body.note || '', 'ملاحظة التعديل', 600, { required: false }),
+          publishInterviewIds
         });
         return json(response, result.ok ? 200 : 400, result);
       }

@@ -94,7 +94,28 @@
       ],
       "reviewNote": "مثال توضيحي: راجع جودة الملف قبل الاعتماد.",
       "artistId": null,
-      "cardNumber": ""
+      "cardNumber": "",
+      "interviews": [
+        {
+          "id": "REQ-DEMO-INTERVIEW-01",
+          "title": {
+            "ar": "لقاء تجريبي قيد المراجعة",
+            "en": "Demo interview pending review"
+          },
+          "url": "https://example.com/interviews/pending-demo",
+          "public": false
+        }
+      ],
+      "releases": [
+        {
+          "id": "REQ-DEMO-RELEASE-01",
+          "type": { "ar": "برنامج فني", "en": "Art program" },
+          "title": { "ar": "مختبر الألوان الطبيعية", "en": "Natural Color Lab" },
+          "description": { "ar": "مثال على إصدار فني قيد المراجعة.", "en": "A sample artist release awaiting review." },
+          "url": "https://example.com/releases/natural-color-lab",
+          "public": false
+        }
+      ]
     }
   ],
   "artists": [
@@ -146,6 +167,10 @@
           {
             "platform": "tiktok",
             "url": "https://tiktok.com/@demoartist"
+          },
+          {
+            "platform": "store",
+            "url": "https://example.com/store/demo-artist"
           }
         ]
       },
@@ -458,6 +483,27 @@
             "size": 0,
             "url": "/assets/demo/certificate.svg"
           },
+          "public": true
+        }
+      ],
+      "interviews": [
+        {
+          "id": "DEMO-INTERVIEW-01",
+          "title": {
+            "ar": "حوار حول الفن والمواد الطبيعية",
+            "en": "A conversation about art and natural materials"
+          },
+          "url": "https://example.com/interviews/demo-artist",
+          "public": true
+        }
+      ],
+      "releases": [
+        {
+          "id": "DEMO-RELEASE-01",
+          "type": { "ar": "برنامج فني", "en": "Art program" },
+          "title": { "ar": "مختبر الألوان الطبيعية", "en": "Natural Color Lab" },
+          "description": { "ar": "برنامج تجريبي لاكتشاف الألوان المستخرجة من المواد الطبيعية.", "en": "A sample program exploring colors made from natural materials." },
+          "url": "https://example.com/releases/natural-color-lab",
           "public": true
         }
       ]

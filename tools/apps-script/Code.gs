@@ -8,9 +8,9 @@
  *      (لأول نشر: New deployment ← Web app؛ وإذا تغيّر الرابط حدّث sheets-config.js)
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Authorize، ووافق على صلاحية LanguageApp إذا طلبها Google؛ تأكد أن action=capabilities يعيد uploadProtocol: 2
+ *   4. Authorize صلاحيات الشيت والبريد (MailApp) والترجمة (LanguageApp) عند الطلب؛ تأكد أن action=capabilities يعيد uploadProtocol: 2
  *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
- *      (بدونه ترفض لوحة الإدارة قراءة الطلبات)
+ *      (بدونه ترفض لوحة الإدارة قراءة الطلبات). ARTIST_ACCESS_URL اختياري لتغيير رابط صفحة دخول الفنان.
  *
  * الشيت يحتاج ثلاث تبويبات: الطلبات، الأعمال، الشهادات (تُنشأ تلقائيًا إن لم توجد).
  * المرفقات تُحفظ في مجلد Drive باسم "بصمات فن — مرفقات الطلبات".
@@ -73,6 +73,14 @@ const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', '
 const ADMIN_KEY_PROPERTY = 'ADMIN_KEY';
 const ADMIN_KEY_FALLBACK = '';
 const ARTIST_EDIT_TOKEN_PROPERTY_PREFIX = 'ARTIST_EDIT_TOKEN_HASH_';
+const ARTIST_ACCESS_URL_PROPERTY = 'ARTIST_ACCESS_URL';
+const DEFAULT_ARTIST_ACCESS_URL = 'https://artmarksksa.github.io/pass/artist-access/';
+const ARTIST_LOGIN_LINK_TTL_SECONDS = 600;
+const ARTIST_LOGIN_SESSION_TTL_SECONDS = 3600;
+const ARTIST_LOGIN_COOLDOWN_SECONDS = 60;
+const ARTIST_LOGIN_RATE_WINDOW_SECONDS = 21600;
+const ARTIST_LOGIN_MAX_EMAIL_REQUESTS = 5;
+const ARTIST_LOGIN_MAX_GLOBAL_REQUESTS = 60;
 
 function adminKey_() {
   const stored = PropertiesService.getScriptProperties().getProperty(ADMIN_KEY_PROPERTY);
@@ -89,10 +97,18 @@ function doGet(e) {
   if (params.action === 'update') return updateRequest_(params);
   if (params.action === 'profiles') return publicProfiles_(params);
   if (params.action === 'artist-edit-link') return createArtistEditLink_(params);
+  if (params.action === 'artist-login-redeem') return redeemArtistLogin_(params);
   if (params.action === 'artist-editor') return artistEditor_(params);
   if (params.action === 'artist-edit-status') return artistEditStatus_(params);
   if (params.action === 'review-artist-edit') return reviewArtistEdit_(params);
-  if (params.action === 'capabilities') return reply_(params, { ok: true, uploadProtocol: 2, maxItemsPerType: MAX_ITEMS_PER_TYPE, maxItemsPerChunk: MAX_ITEMS_PER_BATCH });
+  if (params.action === 'capabilities') return reply_(params, {
+    ok: true,
+    uploadProtocol: 2,
+    maxItemsPerType: MAX_ITEMS_PER_TYPE,
+    maxItemsPerChunk: MAX_ITEMS_PER_BATCH,
+    artistLogin: 1,
+    artistEditSessions: 1
+  });
   if (params.action === 'status') return uploadStatus_(params);
   if (params.action === 'translate') return translateTexts_(params);
   return json_({ ok: true, service: 'basamat-artist-registry' });
@@ -391,6 +407,141 @@ function editTokenHash_(token) {
   return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
 }
 
+function newArtistAccessToken_() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+
+function artistLoginLinkCacheKey_(token) {
+  return 'artist-login-link:' + editTokenHash_(token);
+}
+
+function artistEditSessionCacheKey_(token) {
+  return 'artist-edit-session:' + editTokenHash_(token);
+}
+
+function artistAccessUrl_() {
+  const configured = String(PropertiesService.getScriptProperties().getProperty(ARTIST_ACCESS_URL_PROPERTY)
+    || DEFAULT_ARTIST_ACCESS_URL).trim();
+  if (!configured.startsWith('https://') || /[\s?#]/.test(configured)) return DEFAULT_ARTIST_ACCESS_URL;
+  return configured.replace(/\/+$/g, '') + '/';
+}
+
+function requestArtistLogin_(body) {
+  const email = String(body.email || '').trim().toLowerCase();
+  if (email.length > 140 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json_({ ok: true });
+
+  const emailHash = editTokenHash_(email);
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return json_({ ok: true });
+
+  let login = null;
+  try {
+    const cooldownKey = 'artist-login-cooldown:' + emailHash;
+    const emailRateKey = 'artist-login-window:' + emailHash;
+    if (cache.get(cooldownKey)) return json_({ ok: true });
+
+    const emailCount = Number(cache.get(emailRateKey)) || 0;
+    const properties = PropertiesService.getScriptProperties();
+    const today = new Date().toISOString().slice(0, 10);
+    const savedDay = properties.getProperty('ARTIST_LOGIN_DAY') || '';
+    const globalCount = savedDay === today
+      ? (Number(properties.getProperty('ARTIST_LOGIN_DAY_COUNT')) || 0)
+      : 0;
+    cache.put(cooldownKey, '1', ARTIST_LOGIN_COOLDOWN_SECONDS);
+    if (emailCount >= ARTIST_LOGIN_MAX_EMAIL_REQUESTS || globalCount >= ARTIST_LOGIN_MAX_GLOBAL_REQUESTS) {
+      return json_({ ok: true });
+    }
+    cache.put(emailRateKey, String(emailCount + 1), ARTIST_LOGIN_RATE_WINDOW_SECONDS);
+    properties.setProperty('ARTIST_LOGIN_DAY', today);
+    properties.setProperty('ARTIST_LOGIN_DAY_COUNT', String(globalCount + 1));
+
+    const approvedRequests = readSheet_(TABS.requests, HEADERS.requests)
+      .filter((request) => request['الحالة'] === 'معتمد'
+        && String(request['البريد'] || '').trim().toLowerCase() === email);
+    if (!approvedRequests.length) return json_({ ok: true });
+
+    const requestIds = approvedRequests.slice(0, 100).map((request) => request['رقم الطلب']);
+    const token = newArtistAccessToken_();
+    const cacheKey = artistLoginLinkCacheKey_(token);
+    cache.put(cacheKey, JSON.stringify({ requestIds, emailHash }), ARTIST_LOGIN_LINK_TTL_SECONDS);
+    login = { token, cacheKey };
+  } catch (error) {
+    return json_({ ok: true });
+  } finally {
+    lock.releaseLock();
+  }
+
+  if (!login) return json_({ ok: true });
+  const link = artistAccessUrl_() + '#token=' + encodeURIComponent(login.token);
+  const subject = 'رابط دخول مؤقت إلى ملفك الفني — بصمات فن';
+  const bodyText = [
+    'طلبتَ رابطًا للعودة إلى ملفك الفني في بصمات فن.',
+    'افتح الرابط التالي خلال 10 دقائق لاختيار ملفك وإرسال التعديلات:',
+    link,
+    '',
+    'إذا لم تطلب هذا الرابط، فتجاهل هذه الرسالة. لن يتغير ملفك المنشور إلا بعد مراجعة الإدارة وموافقتها.'
+  ].join('\n');
+  const htmlBody = '<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">'
+    + '<p>طلبتَ رابطًا للعودة إلى ملفك الفني في بصمات فن.</p>'
+    + '<p><a href="' + link + '">افتح رابط الدخول المؤقت</a> خلال 10 دقائق لاختيار ملفك وإرسال التعديلات.</p>'
+    + '<p>إذا لم تطلب هذا الرابط، فتجاهل هذه الرسالة. لن يتغير ملفك المنشور إلا بعد مراجعة الإدارة وموافقتها.</p>'
+    + '</div>';
+  try {
+    MailApp.sendEmail({ to: email, subject, body: bodyText, htmlBody });
+  } catch (error) {
+    cache.remove(login.cacheKey);
+    return json_({ ok: true });
+  }
+  return json_({ ok: true });
+}
+
+function redeemArtistLogin_(params) {
+  const token = String(params.token || '').trim();
+  if (!/^[A-Fa-f0-9]{64}$/.test(token)) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
+
+  const cache = CacheService.getScriptCache();
+  const cacheKey = artistLoginLinkCacheKey_(token);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
+  let raw = '';
+  try {
+    raw = cache.get(cacheKey) || '';
+    if (raw) cache.remove(cacheKey);
+  } finally {
+    lock.releaseLock();
+  }
+  if (!raw) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
+
+  let linkData;
+  try { linkData = JSON.parse(raw); } catch (error) { return reply_(params, { ok: false, error: 'artist-login-link-invalid' }); }
+  const requestIds = Array.isArray(linkData.requestIds) ? linkData.requestIds.slice(0, 100) : [];
+  const emailHash = String(linkData.emailHash || '');
+  if (!requestIds.length || !emailHash) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
+  const records = readSheet_(TABS.requests, HEADERS.requests);
+  const byId = new Map(records.map((request) => [request['رقم الطلب'], request]));
+  const approvedRequests = requestIds.map((id) => byId.get(id)).filter((request) => request
+    && request['الحالة'] === 'معتمد'
+    && editTokenHash_(String(request['البريد'] || '').trim().toLowerCase()) === emailHash);
+  if (!approvedRequests.length) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
+
+  const sessionToken = newArtistAccessToken_();
+  const approvedIds = approvedRequests.map((request) => request['رقم الطلب']);
+  CacheService.getScriptCache().put(artistEditSessionCacheKey_(sessionToken), JSON.stringify({
+    requestIds: approvedIds,
+    emailHash
+  }), ARTIST_LOGIN_SESSION_TTL_SECONDS);
+  return reply_(params, {
+    ok: true,
+    sessionToken,
+    profiles: approvedRequests.map((request) => ({
+      requestId: request['رقم الطلب'],
+      cardNumber: request['رقم البطاقة'] || '',
+      displayName: bilingual_(request['الاسم (عربي)'], request['الاسم (إنجليزي)'])
+    }))
+  });
+}
+
 function findRequestRecord_(requestId) {
   return readSheet_(TABS.requests, HEADERS.requests)
     .find((row) => row['رقم الطلب'] === requestId) || null;
@@ -429,8 +580,21 @@ function validateArtistEditToken_(requestId, token) {
   }
   const request = findRequestRecord_(id);
   if (!request || request['الحالة'] !== 'معتمد') return { ok: false, error: 'artist-edit-link-invalid' };
+
   const expectedHash = PropertiesService.getScriptProperties().getProperty(editTokenProperty_(id)) || '';
-  if (!expectedHash || editTokenHash_(secret) !== expectedHash) return { ok: false, error: 'artist-edit-link-invalid' };
+  if (expectedHash && editTokenHash_(secret) === expectedHash) return { ok: true, request };
+
+  let session = null;
+  try {
+    session = JSON.parse(CacheService.getScriptCache().get(artistEditSessionCacheKey_(secret)) || 'null');
+  } catch (error) {
+    session = null;
+  }
+  const sessionRequestIds = session && Array.isArray(session.requestIds) ? session.requestIds : [];
+  const currentEmailHash = editTokenHash_(String(request['البريد'] || '').trim().toLowerCase());
+  if (!sessionRequestIds.includes(id) || !session.emailHash || session.emailHash !== currentEmailHash) {
+    return { ok: false, error: 'artist-edit-link-invalid' };
+  }
   return { ok: true, request };
 }
 
@@ -1007,6 +1171,7 @@ function doPost(e) {
   } catch (error) {
     return json_({ ok: false, error: 'تعذر قراءة بيانات الطلب.' });
   }
+  if (body.action === 'artist-login-request') return requestArtistLogin_(body);
   if (body.action === 'start') return startApplication_(body);
   if (body.action === 'append') return appendApplicationItems_(body);
   if (body.action === 'complete') return completeApplication_(body);

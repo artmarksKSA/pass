@@ -9,11 +9,11 @@
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css?v=20261209q" />
-    <link rel="stylesheet" href="../apply/apply.css?v=20261209ad" />
+    <link rel="stylesheet" href="../apply/apply.css?v=20261209al" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
-    <script src="../assets/js/sheets-config.js?v=20261209ad"></script>
-    <script type="module" src="../apply/apply.js?v=20261209ak"></script>
+    <script src="../assets/js/sheets-config.js?v=20261209al"></script>
+    <script type="module" src="../apply/apply.js?v=20261209al"></script>
     <script type="module" src="../assets/js/footer-year.js"></script>
     <script src="../assets/js/static-api.js?v=20261209aj"></script>
   </head>
@@ -43,7 +43,7 @@
           <li><span data-i18n="num1">١</span><strong data-i18n="step1">بياناتك</strong></li><li><span data-i18n="num2">٢</span><strong data-i18n="step2">أعمالك</strong></li><li><span data-i18n="num3">٣</span><strong data-i18n="step3">شهاداتك</strong></li>
         </ol>
       </section>
-      <aside class="privacy-callout"><p><strong data-i18n="privacyStrong">بيانات التواصل خاصة بالإدارة.</strong> <span data-i18n="privacyText">صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.</span></p><p class="translation-disclosure" data-i18n="translationNotice">تُترجم الحقول العامة الناقصة عبر خدمة Google عند تبديل اللغة. راجع الترجمة؛ لا تُرسل بيانات التواصل.</p></aside>
+      <aside class="privacy-callout"><p><strong data-i18n="privacyStrong">بيانات التواصل خاصة بالإدارة.</strong> <span data-i18n="privacyText">صفحة المسح تعرض فقط المعلومات والملفات التي تعتمدها الإدارة للنشر.</span></p><p class="translation-disclosure" data-i18n="translationNotice">تُترجم الحقول العامة الناقصة عبر خدمة Google عند تبديل اللغة. راجع الترجمة؛ لا تُرسل بيانات التواصل.</p><a class="artist-access-link" href="../artist-access/" data-i18n="artistAccess">لديك ملف معتمد؟ عُد لتعديله</a></aside>
       </div>
       <div class="apply-form-column">
       <section id="artist-edit-banner" class="artist-edit-banner" hidden aria-live="polite">
@@ -58,7 +58,8 @@
           <div class="section-heading"><span class="section-index" data-i18n="num1">١</span><div><h2 id="artist-details-title" data-i18n="artistDetailsTitle">بيانات الفنان</h2><p data-i18n="artistDetailsHint">هذه المعلومات تكوّن مقدمة ملفك العام.</p></div></div>
           <div id="artist-image-upload" class="artist-image-upload"></div>
           <div class="field-grid">
-            <label class="field"><span><span data-i18n="displayName">الاسم الفني</span> <b aria-hidden="true">*</b></span><input name="displayName" data-lang-field="displayName" data-required-lang aria-required="true" maxlength="90" autocomplete="name" placeholder="الاسم الذي تود ظهوره" data-i18n-placeholder="displayNamePh" /></label>
+            <label class="field"><span><span data-i18n="displayNameAr">الاسم الفني بالعربية</span> <b aria-hidden="true">*</b></span><input name="displayNameAr" type="text" maxlength="90" autocomplete="name" required dir="rtl" placeholder="اكتب الاسم كما تريد ظهوره بالعربية" data-i18n-placeholder="displayNameArPh" /></label>
+            <label class="field"><span data-i18n="displayNameEn">الاسم الفني بالإنجليزية (اختياري)</span><input name="displayNameEn" type="text" maxlength="90" autocomplete="name" dir="ltr" placeholder="Write the artist name in English" data-i18n-placeholder="displayNameEnPh" /></label>
             <label class="field"><span><span data-i18n="city">المدينة</span> <b aria-hidden="true">*</b></span><input name="city" data-lang-field="city" data-required-lang aria-required="true" maxlength="70" placeholder="مثال: الرياض" data-i18n-placeholder="cityPh" /></label>
             <label class="field field-wide"><span><span data-i18n="specialty">التخصص الفني</span> <b aria-hidden="true">*</b></span><input name="specialty" data-lang-field="specialty" data-required-lang aria-required="true" maxlength="100" placeholder="مثال: رسم، نحت، تصوير" data-i18n-placeholder="specialtyPh" /></label>
             <label class="field field-wide"><span><span data-i18n="bio">نبذة قصيرة</span> <b aria-hidden="true">*</b></span><textarea name="bio" data-lang-field="bio" data-required-lang aria-required="true" maxlength="900" rows="4" placeholder="اكتب نبذة موجزة عن تجربتك الفنية…" data-i18n-placeholder="bioPh"></textarea><small><span id="bio-count">0</span> / 900</small></label>

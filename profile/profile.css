@@ -1,9 +1,12 @@
 .artist-profile-page { background: var(--paper); }
-.profile-topbar { display: flex; align-items: flex-start; width: min(1200px, calc(100% - 64px)); margin-inline: auto; padding-block: 14px 12px; border-bottom: 1px solid var(--ink); }
-.profile-masthead { display: flex; flex-direction: column; gap: 5px; margin-inline-start: auto; }
-.profile-validity { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 100%; color: var(--ink); text-align: end; }
+.profile-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; width: min(1200px, calc(100% - 64px)); margin-inline: auto; padding-block: 14px 12px; }
+.profile-masthead { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; margin: 0; }
+.profile-validity { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; width: max-content; max-width: 100%; padding-block-end: 6px; border-bottom: 1px solid var(--line); color: var(--ink); text-align: end; }
 .profile-validity-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
 .profile-validity-date { color: var(--ink); font-size: clamp(14px, 2vw, 21px); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; }
+.profile-home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-block-start: 2px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink); background: transparent; font-size: 12px; font-weight: 700; text-decoration: none; transition: border-color .16s ease, color .16s ease, background .16s ease; }
+.profile-home-link:hover { border-color: var(--petrol); color: var(--petrol); background: var(--surface); }
+.profile-home-link:focus-visible { outline: 3px solid var(--petrol); outline-offset: 3px; }
 .profile-main { width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding-block: 0 0; }
 .profile-main .loading-state { min-height: 56vh; }
 .profile-layout { display: grid; }
@@ -53,7 +56,7 @@
 .public-work + .public-work { border-top: 1px solid var(--line); }
 .public-work:nth-child(even) { grid-template-areas: "copy media"; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
 .work-media { grid-area: media; display: block; overflow: hidden; margin: 0; border-radius: 2px; }
-.work-preview-trigger { display: block; width: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; cursor: zoom-in; }
+.work-preview-trigger { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 2px; color: inherit; background: transparent; cursor: zoom-in; text-decoration: none; }
 .work-preview-trigger:focus-visible { outline: 3px solid var(--petrol); outline-offset: -3px; }
 .public-work img, .public-file-placeholder { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 2px; color: var(--petrol); background: var(--surface-soft); font-size: 13px; font-weight: 700; text-align: center; }
 .public-work img[src*="/demo/"] { filter: grayscale(1) contrast(1.05); }
@@ -78,8 +81,13 @@
 .work-description.is-clamped { -webkit-line-clamp: 3; }
 .read-more { display: inline-flex; align-items: center; margin-block-start: 10px; padding: 0; border: 0; background: none; color: var(--petrol); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .read-more:hover { color: var(--ink); }
-.load-more { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-block-start: 20px; padding-inline: 20px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink); background: transparent; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color .16s ease, color .16s ease; }
-.load-more:hover { border-color: var(--ink); }
+.profile-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 18px; padding-block-start: 12px; border-top: 1px solid var(--line); }
+.profile-page-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink); background: transparent; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: border-color .16s ease, color .16s ease, background .16s ease, transform .16s ease; }
+.profile-page-button:hover:not(:disabled) { border-color: var(--petrol); color: var(--petrol); background: var(--surface); }
+.profile-page-button:active:not(:disabled) { transform: translateY(1px); }
+.profile-page-button:focus-visible { outline: 3px solid var(--petrol); outline-offset: 3px; }
+.profile-page-button:disabled { color: var(--muted); background: var(--surface-soft); cursor: not-allowed; opacity: .65; }
+.profile-page-count { color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 
 /* Certificates: a ledger. */
 .profile-lower-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: start; border-top: 1px solid var(--line); }
@@ -178,6 +186,7 @@
 @media (max-width: 560px) {
   .profile-topbar, .profile-main, .profile-footer { width: calc(100% - 36px); }
   .profile-topbar { min-height: 60px; padding-block: 8px; }
+  .profile-home-link { min-height: 38px; padding-inline: 10px; font-size: 11px; }
   .artist-hero { gap: 18px; padding: 18px 0 22px; }
   .profile-name { font-size: clamp(32px, 10vw, 44px); }
   .profile-specialty { font-size: 14px; }
@@ -185,6 +194,9 @@
   .profile-actions .button { width: 100%; }
   .profile-section { padding: 20px 0; }
   .profile-section-heading { margin-block-end: 14px; }
+  .profile-pagination { gap: 6px; }
+  .profile-page-button { gap: 5px; min-height: 42px; padding-inline: 9px; font-size: 11px; }
+  .profile-page-count { font-size: 10.5px; }
   .public-work-copy h3 { font-size: 22px; }
   .work-index { font-size: 34px; }
   .social-link { min-height: 40px; padding-inline: 12px; }
@@ -206,5 +218,5 @@
   .profile-footer-end .footer-qr-group .footer-qr:last-child { grid-area: gallery; justify-self: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .social-link, .public-work img { transition: none; }
+  .social-link, .public-work img, .profile-home-link, .profile-page-button { transition: none; }
 }

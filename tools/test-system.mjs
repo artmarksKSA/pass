@@ -64,7 +64,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg']) {
+  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -76,6 +76,9 @@ try {
   const profileScript = await fetch(`${base}/profile/profile.js`).then((response) => response.text());
   const profileStyles = await fetch(`${base}/profile/profile.css`).then((response) => response.text());
   const applyHtml = await fetch(`${base}/apply/`).then((response) => response.text());
+  const accessHtml = await fetch(`${base}/artist-access/`).then((response) => response.text());
+  const accessScript = await fetch(`${base}/artist-access/access.js`).then((response) => response.text());
+  const accessStyles = await fetch(`${base}/artist-access/access.css`).then((response) => response.text());
   const adminHtml = await fetch(`${base}/admin/`).then((response) => response.text());
   const sheetsConfig = await fetch(`${base}/assets/js/sheets-config.js`).then((response) => response.text());
   const applyScript = await fetch(`${base}/apply/apply.js`).then((response) => response.text());
@@ -90,17 +93,31 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209aj/);
-  assert.match(profileHtml, /profile\.js\?v=20261209aj/);
+  assert.match(profileHtml, /profile\.css\?v=20261209al/);
+  assert.match(profileHtml, /profile\.js\?v=20261209al/);
   assert.match(profileHtml, /static-api\.js\?v=20261209aj/);
   assert.match(profileHtml, /data-validity-date/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
-  assert.match(profileHtml, /sheets-config\.js\?v=20261209ad/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ak/);
+  assert.match(profileHtml, /sheets-config\.js\?v=20261209al/);
+  assert.match(applyHtml, /apply\.js\?v=20261209al/);
+  assert.match(applyHtml, /href="\.\.\/artist-access\/"/);
+  assert.match(applyScript, /artistAccess: 'Already approved\? Return to your profile'/);
+  assert.match(accessHtml, /name="email" type="email"/);
+  assert.match(accessHtml, /name="referrer" content="no-referrer"/);
+  assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
+  assert.match(accessHtml, /sheets-config\.js\?v=20261209am/);
+  assert.match(accessHtml, /access\.js\?v=20261209a/);
+  assert.match(accessScript, /artist-login-request/);
+  assert.match(accessScript, /artist-login-redeem/);
+  assert.match(accessScript, /Number\(capabilities\.artistLogin\) !== 1/);
+  assert.match(accessScript, /Number\(capabilities\.artistEditSessions\) !== 1/);
+  assert.match(accessScript, /history\.replaceState/);
+  assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
+  assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209ad/);
-  assert.match(applyHtml, /sheets-config\.js\?v=20261209ad/);
-  assert.match(adminHtml, /admin\.js\?v=20261209aj/);
+  assert.match(applyHtml, /apply\.css\?v=20261209al/);
+  assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
+  assert.match(adminHtml, /admin\.js\?v=20261209al/);
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /searchParams\.delete\('token'\)/, 'the artist edit token should be removed from the address bar');
@@ -114,13 +131,27 @@ try {
   assert.match(adminScript, /اعتماد غير مكتمل/, 'the admin UI should disclose an interrupted approval state');
   assert.match(adminScript, /const pendingEditsForApp = state\.pendingEdits\.filter\(\(edit\) => edit\.requestId === app\.id\)/, 'an artist proposal must only render inside its own request details');
   assert.match(translationScript, /translateMissingBilingualFields/);
+  assert.match(translationScript, /MAX_TRANSLATION_URL_LENGTH = 1800/);
   assert.match(sheetsConfig, /AKfycby1TJq-MDm3oI1EXfI8FlWkjfMkCTX1pSfz-E3TPjDdk5tszi_KpXxZxWHthgR8y8Jg/);
+  assert.match(sheetsConfig, /SHEETS_TRANSLATION_URL = liveSheetsUrl/);
+  assert.match(applyScript, /clearTranslationCacheForText/);
+  assert.match(applyHtml, /name="displayNameAr"[^>]*required/);
+  assert.match(applyHtml, /name="displayNameEn"/);
+  assert.match(applyScript, /displayName: \{\s*ar: form\.elements\.namedItem\('displayNameAr'\)/);
   assert.doesNotMatch(profileScript, /href=["']\/apply\//i, 'the rendered artist profile must not link to the application');
   assert.doesNotMatch(profileScript, /تقديم فنان|طلب انضمام فنان/, 'the scanned profile is focused on the artist');
   assert.match(profileScript, /هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/);
   assert.match(profileScript, /artist-portrait/, 'the scanned profile should open with the artist photo or logo');
   assert.match(profileScript, /data-work-preview/, 'artwork images should open a full-size preview');
   assert.match(profileScript, /dialog\.showModal\(\)/, 'the artwork preview should open as an accessible modal');
+  assert.match(profileScript, /href="\$\{escapeHtml\(imageUrl\)\}" target="_blank"/, 'each image should keep a full-size link as a fallback');
+  assert.match(profileScript, /WORKS_PER_PAGE = 5/);
+  assert.match(profileScript, /CERTIFICATES_PER_PAGE = 5/);
+  assert.match(profileScript, /renderPagination\('works'/);
+  assert.match(profileScript, /renderPagination\('certificates'/);
+  assert.match(profileHtml, /profile-home-link[^>]*href="\.\.\/"/, 'the profile should offer a home link');
+  assert.match(profileStyles, /\.profile-validity \{[^}]*border-bottom: 1px solid/, 'the top divider should be limited to the date block');
+  assert.doesNotMatch(profileStyles, /\.profile-topbar \{[^}]*border-bottom/, 'the header must not have a full-width divider');
   assert.match(profileStyles, /\.artwork-preview-image \{[^}]*object-fit: contain;/, 'the preview should show the entire artwork without cropping');
   assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');
   assert.doesNotMatch(profileScript, /aboutKicker|عن الفنان|About the artist/, 'the scanned profile should begin with the artist name, not an about label');
@@ -149,6 +180,12 @@ try {
   assert.match(appsScript, /params\.action === 'capabilities'/);
   assert.match(appsScript, /params\.action === 'status'/);
   assert.match(appsScript, /params\.action === 'translate'/);
+  assert.match(appsScript, /params\.action === 'artist-login-redeem'/);
+  assert.match(appsScript, /body\.action === 'artist-login-request'/);
+  assert.match(appsScript, /ARTIST_LOGIN_LINK_TTL_SECONDS = 600/);
+  assert.match(appsScript, /ARTIST_LOGIN_SESSION_TTL_SECONDS = 3600/);
+  assert.match(appsScript, /MailApp\.sendEmail/);
+  assert.match(appsScript, /sessionRequestIds\.includes\(id\)/);
   assert.match(appsScript, /LanguageApp\.translate\(text, source, target\)/);
   assert.match(appsScript, /MAX_DAILY_TRANSLATIONS = 3000/);
   assert.match(appsScript, /body\.action === 'start'/);

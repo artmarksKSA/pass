@@ -1,5 +1,5 @@
 import { pickText } from '../assets/js/i18n.js';
-import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209ac';
+import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ag';
 
 const listMount = document.querySelector('#application-list');

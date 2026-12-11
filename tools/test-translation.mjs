@@ -24,7 +24,7 @@ globalThis.document = {
       const texts = JSON.parse(url.searchParams.get('texts'));
       const source = url.searchParams.get('source');
       const target = url.searchParams.get('target');
-      requests.push({ texts, source, target });
+      requests.push({ texts, source, target, urlLength: script.src.length });
       queueMicrotask(() => window[callback]({
         ok: true,
         source,
@@ -36,6 +36,7 @@ globalThis.document = {
 };
 
 const {
+  clearTranslationCacheForText,
   countMissingBilingualFields,
   translateMissingBilingualFields,
   translateTexts
@@ -76,5 +77,16 @@ assert.equal(mixed.results[2].text, 'EN: مرحبا');
 assert.equal(requests.length, 3, 'duplicate source values in one batch should make a single request');
 await translateTexts(['مرحبا'], { source: 'ar', target: 'en' });
 assert.equal(requests.length, 3, 'repeated source text should use the in-memory translation cache');
+clearTranslationCacheForText('مرحبا');
+await translateTexts(['مرحبا'], { source: 'ar', target: 'en' });
+assert.equal(requests.length, 4, 'editing a name should allow its cached translation to be forgotten');
 
-console.log('OK missing bilingual fields are translated automatically, existing English and artist names are preserved, and repeated text is cached');
+const longText = 'فنان مبدع '.repeat(90).trim();
+const beforeLongText = requests.length;
+const longResult = await translateTexts([longText], { source: 'ar', target: 'en' });
+assert.equal(longResult.translatedCount, 1, 'long profile text should be reconstructed from URL-sized translation chunks');
+const longRequests = requests.slice(beforeLongText);
+assert.ok(longRequests.length > 1, 'long Arabic text should be split into multiple safe requests');
+assert.ok(longRequests.every((request) => request.urlLength <= 1800), 'every JSONP request should stay below the URL limit');
+
+console.log('OK bilingual translation, manual artist names, cache invalidation, and URL-safe translation chunks');

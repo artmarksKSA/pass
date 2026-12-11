@@ -15,6 +15,8 @@ let uploadFolder = null;
 let uuidSequence = 0;
 let failAfterNextAppendOnSheet = '';
 let failAfterNextEditStatusValue = '';
+const sentEmails = [];
+let failMailSend = false;
 
 class MockRange {
   constructor(sheet, row, column, rowCount = 1, columnCount = 1) {
@@ -144,8 +146,15 @@ const context = {
   CacheService: {
     getScriptCache: () => ({
       get: (key) => translationCache.has(key) ? translationCache.get(key) : null,
-      put: (key, value) => { translationCache.set(key, String(value)); }
+      put: (key, value) => { translationCache.set(key, String(value)); },
+      remove: (key) => { translationCache.delete(key); }
     })
+  },
+  MailApp: {
+    sendEmail: (message) => {
+      if (failMailSend) throw new Error('simulated mail delivery failure');
+      sentEmails.push(message);
+    }
   },
   LanguageApp: {
     translate: (text, source, target) => { translationCalls += 1; return `${target}:${text}`; }
@@ -208,7 +217,9 @@ assert.deepEqual(capabilities, {
   ok: true,
   uploadProtocol: 2,
   maxItemsPerType: 500,
-  maxItemsPerChunk: 4
+  maxItemsPerChunk: 4,
+  artistLogin: 1,
+  artistEditSessions: 1
 });
 const translationInput = 'نبذة عن فنان';
 const translated = getJsonp({
@@ -367,6 +378,36 @@ assert.equal(invalidEditor.error, 'artist-edit-link-invalid');
 const editor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'artistEditorCallback');
 assert.equal(editor.ok, true);
 assert.equal(editor.counts.works, 1);
+assert.deepEqual(post({ action: 'artist-login-request', email: 'unknown@example.invalid' }), { ok: true });
+assert.equal(sentEmails.length, 0, 'unknown emails must not receive a sign-in message');
+assert.deepEqual(post({ action: 'artist-login-request', email: ' EDIT@example.invalid ' }), { ok: true });
+assert.equal(sentEmails.length, 1, 'a matching approved artist should receive one sign-in message');
+assert.deepEqual(post({ action: 'artist-login-request', email: 'edit@example.invalid' }), { ok: true });
+assert.equal(sentEmails.length, 1, 'per-email cooldown should prevent repeated sign-in mail');
+failMailSend = true;
+assert.deepEqual(post({ action: 'artist-login-request', email: 'artist@example.invalid' }), { ok: true },
+  'mail failures must return the same generic response as unregistered emails');
+failMailSend = false;
+assert.equal(sentEmails.length, 1, 'a failed mail send must not leave a usable one-time login');
+scriptProperties.set('ARTIST_LOGIN_DAY', new Date().toISOString().slice(0, 10));
+scriptProperties.set('ARTIST_LOGIN_DAY_COUNT', '60');
+assert.deepEqual(post({ action: 'artist-login-request', email: 'another@example.invalid' }), { ok: true });
+assert.equal(sentEmails.length, 1, 'the persistent daily mail limit should be enforced after cache eviction');
+assert.match(sentEmails[0].body, /https:\/\/artmarksksa\.github\.io\/pass\/artist-access\/#token=[A-Fa-f0-9]{64}/,
+  'email links should carry the secret in the fragment, not in the server-visible query string');
+const loginToken = sentEmails[0].body.match(/#token=([A-Fa-f0-9]{64})/)[1];
+assert.equal([...translationCache.keys()].some((key) => key.includes(loginToken)), false, 'the raw one-time token must not be a cache key');
+assert.equal([...translationCache.values()].some((value) => value === loginToken), false, 'the raw one-time token must not be stored in cache');
+const redeemedLogin = getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'artistLoginRedeemCallback');
+assert.equal(redeemedLogin.ok, true);
+assert.match(redeemedLogin.sessionToken, /^[A-Fa-f0-9]{64}$/);
+assert.deepEqual(redeemedLogin.profiles.map((profile) => profile.requestId), [editRequestId]);
+const sessionEditor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: redeemedLogin.sessionToken }, 'sessionArtistEditorCallback');
+assert.equal(sessionEditor.ok, true, 'the short-lived email session should authorize only its approved artist profile');
+assert.equal(getJsonp({ action: 'artist-editor', requestId, token: redeemedLogin.sessionToken }, 'otherArtistSessionCallback').error,
+  'artist-edit-link-invalid', 'an email session must not open an artist profile registered under another address');
+assert.equal(getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'reusedArtistLoginCallback').error,
+  'artist-login-link-invalid', 'email sign-in links must be single-use');
 assert.equal(editor.counts.certificates, 1);
 assert.equal(editor.limits.maxNewWorks, 499);
 assert.equal('contact' in editor, false, 'the artist editor must not expose contact details');
@@ -377,19 +418,19 @@ const fullProfile = {
 };
 const editChangeId = 'EDIT-APPS-SCRIPT-0001';
 assert.equal(post({
-  action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: editChangeId,
+  action: 'artist-edit-start', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId,
   profile: fullProfile, worksCount: 1, certificatesCount: 1
 }).ok, true);
 const appendedEditWork = post({
-  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: editChangeId, kind: 'works', items: [makeWork(0)]
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'works', items: [makeWork(0)]
 });
 assert.equal(appendedEditWork.ok, true, JSON.stringify(appendedEditWork));
 assert.equal(post({
-  action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: editChangeId, kind: 'certificates', items: [makeCertificate(0)]
+  action: 'artist-edit-append', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId, kind: 'certificates', items: [makeCertificate(0)]
 }).ok, true);
 assert.equal(getJsonp({ action: 'profiles' }, 'profilesBeforeEditApprovalCallback').artists.find((artist) => artist.id === editRequestId).displayName.en, 'Artist Edit Test', 'staged profile changes stay unpublished');
-assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: editChangeId }).ok, true);
-const editStatus = getJsonp({ action: 'artist-edit-status', requestId: editRequestId, token: editLink.token, changeId: editChangeId }, 'artistEditStatusCallback');
+assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId }).ok, true);
+const editStatus = getJsonp({ action: 'artist-edit-status', requestId: editRequestId, token: redeemedLogin.sessionToken, changeId: editChangeId }, 'artistEditStatusCallback');
 assert.equal(editStatus.status, 'بانتظار الموافقة');
 assert.equal(editStatus.savedWorks, 1);
 const editsList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'artistEditsListCallback');
@@ -503,4 +544,4 @@ assert.equal(post({
   action: 'artist-edit-start', requestId, token: fullPortfolioLink.token, changeId: 'EDIT-LIMIT-TEST-01',
   profile: fullPortfolioEditor.profile, worksCount: 1, certificatesCount: 0
 }).ok, false, 'the Apps Script endpoint must reject artist edits beyond 500 works');
-console.log('OK Apps Script accepts 500 works and certificates, protects artist links, keeps proposals private until approval, recovers interrupted approvals without duplicate rows, and preserves private certificate files');
+console.log('OK Apps Script accepts large portfolios, enforces one-time email sign-in and scoped sessions, protects artist edits until approval, recovers interrupted approvals without duplicates, and keeps certificate files private');

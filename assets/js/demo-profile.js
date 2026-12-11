@@ -21,10 +21,10 @@ export const demoProfile = {
     "en": "Abstract Art and Natural Materials"
   },
   "bio": {
-    "ar": "هذا نموذج تعليمي تجريبي لجواز فني؛ جميع البيانات والأعمال والشهادات والمقابلات والإصدارات والروابط افتراضية. يوضح طريقة كتابة نبذة عن التجربة والخامات والمعارض، وإضافة وصف لكل عمل. أُضيفت قرابة عشرة أمثلة في كل قائمة لتجربة التصفح والترقيم والتنقل بين الصفحات.",
-    "en": "This is an instructional sample artist passport. All personal details, works, certificates, interviews, releases, and links are fictional. It demonstrates a concise practice bio, item descriptions, and portfolio navigation; each list includes around ten sample entries so artists can preview the page and pagination."
+    "ar": "هذا نموذج تعليمي تجريبي لجواز فني؛ جميع البيانات والأعمال والشهادات والمقابلات والإصدارات والروابط افتراضية. يوضح طريقة كتابة نبذة عن التجربة والخامات والمعارض، وإضافة وصف لكل عمل. تضم قوائم الأعمال والشهادات والمقابلات والإصدارات عشرة أمثلة، مع أربعة روابط تواصل فقط.",
+    "en": "This is an instructional sample artist passport. All personal details, works, certificates, interviews, releases, and links are fictional. It demonstrates a concise practice bio, item descriptions, and portfolio navigation; the work, certificate, interview, and release lists each contain ten examples, alongside four contact links."
   },
-  "imageUrl": "/assets/demo/artist-portrait.svg",
+  "imageUrl": "/assets/demo/artist-portrait.svg?v=20261209av",
   "socials": [
     {
       "platform": "instagram",
@@ -33,30 +33,6 @@ export const demoProfile = {
     {
       "platform": "x",
       "url": "https://x.com/demoartist"
-    },
-    {
-      "platform": "facebook",
-      "url": "https://facebook.com/demo.artist"
-    },
-    {
-      "platform": "linkedin",
-      "url": "https://linkedin.com/in/demo-artist"
-    },
-    {
-      "platform": "youtube",
-      "url": "https://youtube.com/@demoartist"
-    },
-    {
-      "platform": "tiktok",
-      "url": "https://tiktok.com/@demoartist"
-    },
-    {
-      "platform": "behance",
-      "url": "https://behance.net/demoartist"
-    },
-    {
-      "platform": "snapchat",
-      "url": "https://snapchat.com/add/demoartist"
     },
     {
       "platform": "website",

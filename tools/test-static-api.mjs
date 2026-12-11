@@ -64,8 +64,26 @@ async function patch(path, body) {
 }
 
 const artistId = 'AM-ARTIST-2026-0001';
+const legacyStoredState = JSON.parse(seed);
+const legacyDemoProfile = legacyStoredState.artists[0].profile;
+legacyDemoProfile.bio = { ar: 'نبذة قديمة', en: 'Old sample bio' };
+legacyDemoProfile.image.url = '/assets/demo/artist-portrait.svg';
+legacyDemoProfile.socials.push(
+  { platform: 'facebook', url: 'https://facebook.com/demo.artist' },
+  { platform: 'linkedin', url: 'https://linkedin.com/in/demo-artist' },
+  { platform: 'youtube', url: 'https://youtube.com/@demoartist' },
+  { platform: 'tiktok', url: 'https://tiktok.com/@demoartist' },
+  { platform: 'behance', url: 'https://behance.net/demoartist' },
+  { platform: 'snapchat', url: 'https://snapchat.com/add/demoartist' }
+);
+storage.set('basamat.artist-registry.v1', JSON.stringify(legacyStoredState));
 const initialDashboard = await get('/api/admin/dashboard').then((response) => response.json());
 assert.equal(initialDashboard.artists?.[0]?.id, artistId);
+assert.equal(initialDashboard.artists[0].profile.socials.length, 4, 'old browser storage should migrate the sample to four links');
+assert.equal(initialDashboard.artists[0].profile.image.url.endsWith('?v=20261209av'), true, 'old browser storage should pick up the updated portrait');
+const migratedStoredState = JSON.parse(storage.get('basamat.artist-registry.v1'));
+assert.equal(migratedStoredState.artists[0].profile.socials.length, 4, 'the sample migration should persist without clearing other browser data');
+assert.deepEqual(migratedStoredState.artists[0].profile.bio, JSON.parse(seed).artists[0].profile.bio);
 const generated = await post('/api/admin/artist-edit-link', { requestId: artistId });
 const link = await generated.json();
 assert.equal(generated.status, 200, JSON.stringify(link));
@@ -77,7 +95,8 @@ const editorResponse = await get(`/api/artist-editor?requestId=${encodeURICompon
 const editor = await editorResponse.json();
 assert.equal(editor.ok, true);
 assert.equal(editor.profile.exhibitionCount, 10);
-assert.equal(editor.profile.socials.length, 10);
+assert.equal(editor.profile.socials.length, 4, 'the sample profile should show exactly four contact links');
+assert.deepEqual(editor.profile.socials.map((item) => item.platform), ['instagram', 'x', 'website', 'store']);
 assert.equal(editor.profile.socials.some((item) => item.platform === 'store'), true, 'the static fallback should preserve an artist online-store link');
 assert.equal(editor.counts.works, 10);
 assert.equal(editor.limits.maxNewWorks, 490);

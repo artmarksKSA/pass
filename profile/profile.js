@@ -2,7 +2,7 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209ax';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209ay';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
 
 const state = document.querySelector('#profile-state');

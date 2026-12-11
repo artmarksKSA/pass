@@ -12,10 +12,13 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Twemoji
+## Font Awesome Free
 
-`assets/icons/artist-at-work.svg` includes the “man artist” emoji artwork (U+1F468 U+200D U+1F3A8) from Twemoji by Twitter, Inc. and other contributors, distributed under the Creative Commons Attribution 4.0 International license (CC BY 4.0).
+`assets/icons/artist-at-work.svg` is a composition adapted from the `user`, `palette`, and `paintbrush` icons in Font Awesome Free 6.7.2 by Fonticons, Inc., distributed under the Creative Commons Attribution 4.0 International license (CC BY 4.0).
 
-Source: https://github.com/jdecked/twemoji/blob/main/assets/svg/1f468-200d-1f3a8.svg
+Sources:
+- https://github.com/FortAwesome/Font-Awesome/blob/6.x/svgs/solid/user.svg
+- https://github.com/FortAwesome/Font-Awesome/blob/6.x/svgs/solid/palette.svg
+- https://github.com/FortAwesome/Font-Awesome/blob/6.x/svgs/solid/paintbrush.svg
 
 License: https://creativecommons.org/licenses/by/4.0/

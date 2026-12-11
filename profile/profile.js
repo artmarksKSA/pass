@@ -2,9 +2,10 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209ay';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209ba';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
 
+const siteBaseUrl = new URL('../', import.meta.url);
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
 const toast = document.querySelector('#profile-toast');
@@ -275,8 +276,11 @@ function externalHttpsUrl(value) {
 
 function mediaUrl(value) {
   if (typeof value !== 'string') return '';
-  if (value.startsWith('data:') || value.includes('/assets/demo/') || value.startsWith('/assets/icons/') || value.startsWith('/api/public/media/')) return value;
-  if (/^https:\/\/drive\.google\.com\/thumbnail\?/.test(value)) return value;
+  if (value.startsWith('data:')) return value;
+  if (value.startsWith('/assets/demo/') || value.startsWith('/assets/icons/') || value.startsWith('/api/public/media/')) {
+    return new URL(value.slice(1), siteBaseUrl).href;
+  }
+  if (value.includes('/assets/demo/') || /^https:\/\/drive\.google\.com\/thumbnail\?/.test(value)) return value;
   return '';
 }
 

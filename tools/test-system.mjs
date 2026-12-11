@@ -96,7 +96,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209ay']) {
+  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209ba']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -149,13 +149,17 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /profile\.css\?v=20261209ay/);
-  assert.match(profileHtml, /profile\.js\?v=20261209ay/);
+  assert.match(profileHtml, /profile\.js\?v=20261209ba/);
   assert.match(profileHtml, /static-api\.js\?v=20261209am/);
   assert.match(profileHtml, /data-validity-date/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(profileScript, /sheets-public\.js\?v=20261209aq/, 'the public profile must load the updated Sheets mapper');
-  assert.match(profileScript, /demo-profile\.js\?v=20261209ay/, 'the public profile should load the updated instructional demo');
+  assert.match(profileScript, /demo-profile\.js\?v=20261209ba/, 'the public profile should load the updated instructional demo');
+  assert.match(profileScript, /const siteBaseUrl = new URL\('\.\.\/', import\.meta\.url\);/, 'profile assets should resolve relative to the deployed site base');
+  assert.match(profileScript, /new URL\(value\.slice\(1\), siteBaseUrl\)\.href/, 'root-relative profile assets should work on project Pages URLs');
+  const pagesProjectBase = new URL('../', 'https://artmarksksa.github.io/pass/profile/profile.js');
+  assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209ba', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209ba', 'the demo artist icon should stay inside the GitHub Pages project path');
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.match(applyHtml, /apply\.css\?v=20261209az/);

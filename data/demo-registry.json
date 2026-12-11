@@ -24,10 +24,10 @@
         },
         "image": {
           "id": "",
-          "name": "artist-portrait.svg",
+          "name": "artist-at-work.svg",
           "type": "image/svg+xml",
           "size": 0,
-          "url": "/assets/demo/artist-portrait.svg?v=20261209av"
+          "url": "/assets/icons/artist-at-work.svg?v=20261209ax"
         },
         "socials": [
           {
@@ -155,10 +155,10 @@
         "exhibitionCount": 10,
         "image": {
           "id": "",
-          "name": "artist-portrait.svg",
+          "name": "artist-at-work.svg",
           "type": "image/svg+xml",
           "size": 0,
-          "url": "/assets/demo/artist-portrait.svg?v=20261209av"
+          "url": "/assets/icons/artist-at-work.svg?v=20261209ax"
         },
         "socials": [
           {

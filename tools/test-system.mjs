@@ -96,7 +96,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/demo/artist-portrait.svg?v=20261209av']) {
+  for (const route of ['/', '/apply/', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209ax']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -121,14 +121,15 @@ try {
   const sheetsPublic = await fetch(`${base}/assets/js/sheets-public.js`).then((response) => response.text());
   const adminScript = await fetch(`${base}/admin/admin.js`).then((response) => response.text());
   const appsScript = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
-  const demoPortrait = await readFile(new URL('../assets/demo/artist-portrait.svg', import.meta.url), 'utf8');
+  const artistIcon = await readFile(new URL('../assets/icons/artist-at-work.svg', import.meta.url), 'utf8');
   const baseStyles = await fetch(`${base}/styles.css`).then((response) => response.text());
   const adminStyles = await fetch(`${base}/admin/admin.css`).then((response) => response.text());
   const applyStyles = await fetch(`${base}/apply/apply.css`).then((response) => response.text());
   assert.equal(cardArtResponse.status, 200, 'the supplied card artwork should be served');
   assert.match(cardArtResponse.headers.get('content-type') || '', /^image\/jpeg/, 'the card artwork should retain its JPEG format');
   assert.ok((await cardArtResponse.arrayBuffer()).byteLength > 1000, 'the served card artwork should not be empty');
-  assert.equal([...demoPortrait.matchAll(/fill="url\(#portrait-figure\)"/g)].length, 1, 'the sample portrait should use one continuous head-and-body silhouette');
+  assert.match(artistIcon, /<title id="artist-icon-title">Artist at work<\/title>/, 'the bundled artist icon should have an accessible title');
+  assert.match(artistIcon, /CC BY 4\.0/, 'the downloaded artist icon should retain its attribution');
   assert.match(homeHtml, /<h1>أصدر<br \/><em>جوازك الفني<\/em><\/h1>/, 'the homepage headline should say “Issue your art passport”');
   assert.doesNotMatch(homeHtml, /href=["']admin\//, 'the public homepage should not expose an admin navigation link');
   assert.ok(applyHtml.indexOf('id="interviews-title"') < applyHtml.indexOf('id="releases-title"'), 'releases should follow interviews in the artist form');
@@ -147,16 +148,18 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209av/);
-  assert.match(profileHtml, /profile\.js\?v=20261209aw/);
+  assert.match(profileHtml, /profile\.css\?v=20261209ay/);
+  assert.match(profileHtml, /profile\.js\?v=20261209ax/);
   assert.match(profileHtml, /static-api\.js\?v=20261209am/);
   assert.match(profileHtml, /data-validity-date/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(profileScript, /sheets-public\.js\?v=20261209aq/, 'the public profile must load the updated Sheets mapper');
-  assert.match(profileScript, /demo-profile\.js\?v=20261209aw/, 'the public profile should load the updated instructional demo');
-  assert.match(applyHtml, /apply\.css\?v=20261209au/);
-  assert.match(applyHtml, /apply\.js\?v=20261209aw/);
+  assert.match(profileScript, /demo-profile\.js\?v=20261209ax/, 'the public profile should load the updated instructional demo');
+  assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
+  assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
+  assert.match(applyHtml, /apply\.css\?v=20261209ax/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ax/);
   assert.match(applyHtml, /data-i18n="viewSample">نموذج<\/a>/, 'the application sample link should be labeled as a model');
   assert.match(applyScript, /viewSample: 'نموذج'/);
   assert.match(applyScript, /viewSample: 'Sample'/);
@@ -187,9 +190,9 @@ try {
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209au/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ax/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
-  assert.match(adminHtml, /admin\.js\?v=20261209ao/);
+  assert.match(adminHtml, /admin\.js\?v=20261209ax/);
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /form\.querySelector\('\.contact-section'\)\?\.setAttribute\('hidden', ''\)/, 'artist edit mode should not show irrelevant contact inputs');
@@ -259,6 +262,10 @@ try {
   assert.match(profileStyles, /\.profile-thanks h2 \{ order: -1; width: 100%; font-size: 16px; line-height: 1\.4; text-align: center; \}/, 'on mobile, the closing thanks should be small and centered');
   assert.match(profileStyles, /grid-template-areas: "platform brand gallery" "mark mark mark" "legal legal legal"/, 'the mobile footer should center the brand between the two QR codes');
   assert.ok(profileScript.indexOf('profile-bio') < profileScript.indexOf('profile-specialty'), 'the bio should come before the specialty on the scanned page');
+  assert.match(applyScript, /artist: '<img class="upload-artist-icon" src="\.\.\/assets\/icons\/artist-at-work\.svg\?v=20261209ax"/, 'the application form should load the downloaded artist icon in its photo upload control');
+  assert.match(applyScript, /const iconKey = kind === 'certificate' \? 'file' : kind === 'profile' \? 'artist' : 'image';/, 'the artist icon should be used for profile photos while work uploads keep the image icon');
+  assert.match(applyStyles, /\.upload-artist-icon \{[^}]*object-fit: contain;/, 'the artist icon should keep its proportions in the application form');
+  assert.match(profileStyles, /\.artist-portrait > img\[src\*="artist-at-work\.svg"\] \{[^}]*object-fit: contain;/, 'the square artist icon should not be cropped on the sample profile');
   assert.match(applyScript, /profile-image/, 'the application form should upload an artist photo or logo');
   assert.match(applyHtml, /name="social-store"[^>]*type="url"/, 'the artist contact form should collect an online-store URL');
   assert.match(applyScript, /socials: \['instagram'.*'website', 'store'\]/, 'the online-store URL should be submitted with the artist contact links');
@@ -275,12 +282,13 @@ try {
   assert.match(profileScript, /const achievementsCount = certificatesCount \+ interviewsCount \+ releasesCount;/, 'published releases and interviews should contribute to achievements');
   assert.match(profileStyles, /\.public-release-list/);
   assert.match(profileScript, /const interviewsCount = interviews\.length;/, 'the interview counter should match published interviews displayed on the page');
-  assert.match(profileStyles, /\.profile-stats-grid \{ display: flex; width: min\(384px, 100%\); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px 0; \}/, 'the six profile counters should stay centered in a tight group');
-  assert.match(profileStyles, /\.profile-stat \{ display: grid; flex: 0 0 64px;/, 'counter centers should be spaced about as closely as the footer QR codes');
+  assert.match(profileStyles, /\.profile-stats-grid \{ display: flex; width: min\(540px, 100%\); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: flex-start; gap: 12px 0; \}/, 'the six profile counters should be top-aligned in a wider centered laptop row');
+  assert.match(profileStyles, /\.profile-stat \{ display: grid; flex: 0 0 90px; justify-items: center; align-content: start;/, 'counter figures should share a top edge and have room for larger laptop text');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.profile-stats-grid \{ width: min\(192px, 100%\); gap: 10px 0; \}[\s\S]*?\.profile-stat \{ flex-basis: 64px; \}/, 'mobile counters should form a compact centered three-plus-two group');
   assert.doesNotMatch(profileStyles, /\.profile-stats-grid \{[^}]*\b(?:border|background|padding):/, 'the counter row should not have a surrounding box');
   assert.match(profileStyles, /\.profile-stats-title \{[^}]*text-align: center;/, 'the profile summary heading should be centered');
-  assert.match(profileStyles, /\.profile-stat-count \{ color: var\(--petrol\); font-family: var\(--font-display\); font-size: clamp\(30px, 3\.6vw, 38px\); font-weight: 800;/, 'summary figures should be bold and prominent while staying in the tight counter group');
+  assert.match(profileStyles, /\.profile-stat-count \{ color: var\(--petrol\); font-family: var\(--font-display\); font-size: clamp\(40px, 3\.4vw, 48px\); font-weight: 800;/, 'summary figures should be larger on laptop screens');
+  assert.match(profileStyles, /\.profile-stat span \{ min-height: 2\.4em;/, 'stat labels should reserve the same height so their figures line up');
   assert.match(profileStyles, /\.profile-stat-count \{ font-size: clamp\(28px, 7vw, 34px\); \}/, 'mobile summary figures should stay bold and readable');
   assert.match(adminScript, /renderField\('عدد المعارض', String\(publishedExhibitionCount\)\)/, 'the admin review should show the published exhibition count');
   assert.match(appsScript, /'رقم البطاقة', 'عدد المعارض'/, 'the Sheets request schema should add an exhibition-count column');
@@ -415,7 +423,7 @@ try {
   for (const kind of ['works', 'certificates', 'interviews', 'releases']) {
     assert.equal(demoProfile[kind].length, 10, `the static demo should include ten ${kind}`);
   }
-  assert.match(publicData.artist.imageUrl, /^\/assets\/demo\/artist-portrait\.svg(?:\?.*)?$/, 'the public profile should expose the artist photo or logo');
+  assert.match(publicData.artist.imageUrl, /^\/assets\/icons\/artist-at-work\.svg(?:\?.*)?$/, 'the public profile should expose the artist photo or logo');
   assert.equal((await fetch(`${base}/api/public-profile?id=unknown`)).status, 404);
 
   const invalidRelease = await fetch(`${base}/api/applications`, {

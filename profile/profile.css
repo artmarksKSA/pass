@@ -15,9 +15,8 @@
 .artist-hero { display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; padding: clamp(26px, 4vw, 56px) 0 clamp(28px, 3.6vw, 48px); }
 .artist-portrait { position: relative; width: 100%; margin: 0; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-soft); }
 .artist-portrait > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* The demo portrait is printed in black and white, like the reference covers;
-   an artist upload or logo keeps its own colours. */
-.artist-portrait > img[src*="/demo/"] { filter: grayscale(1) contrast(1.06); }
+/* Keep the square artist pictogram uncropped inside the portrait plate. */
+.artist-portrait > img[src*="artist-at-work.svg"] { inset: 0; width: 92%; height: 92%; margin: auto; object-fit: contain; }
 .artist-portrait-placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
 .artist-portrait-placeholder img { width: 34%; height: auto; max-height: 46%; object-fit: contain; opacity: .9; }
 
@@ -154,10 +153,10 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 /* A compact count summary closes the profile before the thank-you note. */
 .profile-stats { padding: clamp(22px, 3vw, 38px) 0 0; border-top: 1px solid var(--line); }
 .profile-stats-title { margin: 0 0 10px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .2em; text-align: center; }
-.profile-stats-grid { display: flex; width: min(384px, 100%); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px 0; }
-.profile-stat { display: grid; flex: 0 0 64px; justify-items: center; align-content: center; gap: 3px; min-width: 0; text-align: center; }
-.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(30px, 3.6vw, 38px); font-weight: 800; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.profile-stat span { color: var(--muted); font-size: clamp(8px, 1vw, 11px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.profile-stats-grid { display: flex; width: min(540px, 100%); max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: wrap; align-items: flex-start; gap: 12px 0; }
+.profile-stat { display: grid; flex: 0 0 90px; justify-items: center; align-content: start; gap: 3px; min-width: 0; text-align: center; }
+.profile-stat-count { color: var(--petrol); font-family: var(--font-display); font-size: clamp(40px, 3.4vw, 48px); font-weight: 800; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.profile-stat span { min-height: 2.4em; color: var(--muted); font-size: clamp(8px, 1vw, 11px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
 
 /* Closing plate */
 .profile-thanks { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: clamp(28px, 4vw, 56px) 0 clamp(22px, 3vw, 40px); border-top: 0; }

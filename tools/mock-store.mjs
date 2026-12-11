@@ -565,7 +565,7 @@ export function createMockStore(seed = seedData) {
     if (!artist || !artist.active || isArtistExpired(artist)) return null;
     const toPublicFileUrl = (file) => {
       if (!file) return '';
-      if (typeof file.url === 'string' && file.url.startsWith('/assets/demo/')) return file.url;
+      if (typeof file.url === 'string' && (file.url.startsWith('/assets/demo/') || file.url.startsWith('/assets/icons/'))) return file.url;
       return file.id ? `/api/public/media/${encodeURIComponent(file.id)}` : '';
     };
     const publicWorks = (Array.isArray(artist.works) ? artist.works : []).filter(isPublishedEditItem);

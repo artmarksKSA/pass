@@ -187,7 +187,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bn/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bo/);
   assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -311,7 +311,9 @@ try {
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 46px;[\s\S]*padding-block-start: var\(--tab-lip-height\);/, 'the archive should use raised horizontal folder bands');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 88px;/, 'each archive folder should span the available width like the reference');
   assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/paper-texture\.png"\), linear-gradient/, 'the archive ribbons should use the supplied paper texture over the existing color gradient');
+  assert.match(profileStyles, /\.artist-hero \{[\s\S]*background-image: url\("\.\.\/assets\/paper-texture\.png"\), linear-gradient/, 'the artist portrait cover should share the same rough paper finish');
   assert.match(profileStyles, /background-blend-mode: soft-light, normal;/, 'the paper grain should blend gently without replacing the folder colors');
+  assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');
   assert.doesNotMatch(profileStyles, /--tab-fill: repeating-linear-gradient/, 'the folder ribbons should not use the rejected diagonal-line texture');
   assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: var\(--tab-inset\); \}/, 'folder labels should sit in alternating raised tabs');
   for (const [kind, offset] of [['works', 9], ['certificates', 48], ['interviews', 35], ['releases', 59], ['socials', 29]]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-inset: ${offset}%;`), `the ${kind} folder tab should use the source-inspired staggered placement`);

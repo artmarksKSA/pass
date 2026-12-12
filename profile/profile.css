@@ -281,7 +281,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .social-link, .public-work img, .profile-home-link, .profile-page-button { transition: none; }
 }
 
-/* The artist cover borrows the reference's soft, painted-paper texture. */
+/* The portrait cover and archive ribbons share the same soft-fiber paper finish. */
 .artist-hero {
   position: relative;
   isolation: isolate;
@@ -290,19 +290,13 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   padding: clamp(24px, 4vw, 52px);
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: linear-gradient(112deg, rgba(183, 188, 165, .2), transparent 56%), var(--surface);
+  background-color: var(--surface);
+  background-image: url("../assets/paper-texture.png"), linear-gradient(112deg, rgba(183, 188, 165, .2), transparent 56%);
+  background-size: 512px 512px, 100% 100%;
+  background-position: 0 50%, center;
+  background-repeat: repeat, no-repeat;
+  background-blend-mode: soft-light, normal;
   box-shadow: 0 18px 42px rgba(32, 40, 32, .07);
-}
-.artist-hero::before {
-  position: absolute;
-  z-index: 0;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: min(38%, 420px);
-  background: repeating-linear-gradient(111deg, transparent 0 13px, rgba(62, 76, 53, .1) 13px 15px, transparent 15px 29px);
-  content: "";
-  opacity: .44;
-  pointer-events: none;
 }
 .artist-hero > .artist-portrait,
 .artist-hero > .artist-hero-copy { position: relative; z-index: 1; }

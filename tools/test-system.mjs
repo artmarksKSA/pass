@@ -173,6 +173,7 @@ try {
   assert.ok(profileScript.indexOf('profile-releases" aria-labelledby') < profileScript.indexOf('class="profile-socials"'), 'artist releases should appear before public contact links');
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage should retain the supplied brand artwork');
+  assert.doesNotMatch(homeHtml, /نموذج أولي|mode-badge/, 'the homepage should not show the prototype badge');
   assert.doesNotMatch(homeHtml, /AM-AP-0001|AM-ARTIST-2026-0001|REQ-DEMO-001|profile\/\?id=|ملف تجريبي|جرّب مسح البطاقة/, 'the homepage must not expose sample profile links or identifiers');
   assert.doesNotMatch(homeHtml, /home-preview|data-preview-qr/, 'the homepage should not contain a demo-card preview or QR mount');
   assert.match(baseStyles, /\.home-brand-art \{[^}]*aspect-ratio: 752 \/ 416;/, 'the brand artwork should preserve its supplied landscape ratio');

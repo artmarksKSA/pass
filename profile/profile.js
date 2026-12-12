@@ -1,8 +1,8 @@
 import { pickText } from '../assets/js/i18n.js';
-import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209aj';
+import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209ak';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209bb';
+import { demoProfile } from '../assets/js/demo-profile.js?v=20261209bc';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
 
 const siteBaseUrl = new URL('../', import.meta.url);
@@ -13,7 +13,7 @@ if (isAdMode) document.body.classList.add('profile-ad-mode');
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
 const toast = document.querySelector('#profile-toast');
-const requestedId = profileParams.get('id') || 'AM-ARTIST-2026-0001';
+const requestedId = profileParams.get('id') || 'AM-AP-0001';
 const languageButtons = [...document.querySelectorAll('[data-profile-lang]')];
 let toastTimer = 0;
 let artistCache = null;
@@ -40,8 +40,8 @@ const strings = {
     loading: 'يتم تجهيز مساحة الفنان…',
     activeCard: 'بطاقة فعّالة',
     cardNumber: 'رقم البطاقة',
-    validUntil: 'صالحة حتى',
-    validityLabel: 'تاريخ الصلاحية',
+    validUntil: 'Ext.',
+    validityLabel: 'Ext.',
     validityUnknown: 'غير محدد',
     defaultSpecialty: 'فنان',
     unknownLocation: 'الموقع غير محدد',
@@ -145,8 +145,8 @@ const strings = {
     loading: 'Preparing the artist profile…',
     activeCard: 'Active card',
     cardNumber: 'Card number',
-    validUntil: 'Valid until',
-    validityLabel: 'Validity date',
+    validUntil: 'Ext.',
+    validityLabel: 'Ext.',
     validityUnknown: 'Not set',
     defaultSpecialty: 'Artist',
     unknownLocation: 'Location not specified',
@@ -324,12 +324,14 @@ function updateCoverValidity(artist) {
   if (!expiry) {
     label.textContent = t('validityLabel');
     dateLabel.textContent = t('validityUnknown');
+    dateLabel.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
     dateLabel.removeAttribute('datetime');
     return;
   }
   label.textContent = t('validUntil');
   dateLabel.dateTime = expiry.toISOString();
-  dateLabel.textContent = formatArtistExpiry(expiry, currentLang) || t('validityUnknown');
+  dateLabel.dir = 'ltr';
+  dateLabel.textContent = formatArtistExpiry(expiry) || t('validityUnknown');
 }
 
 function updateUrl() {

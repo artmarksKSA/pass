@@ -39,6 +39,15 @@
     return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
   }
 
+  function nextArtistCardNumber(current) {
+    let highest = 0;
+    for (const entry of [...(current.artists || []), ...(current.applications || [])]) {
+      const match = String(entry?.cardNumber || '').trim().match(/^AM-AP-(\d+)$/i);
+      if (match) highest = Math.max(highest, Number(match[1]));
+    }
+    return `AM-AP-${String(highest + 1).padStart(4, '0')}`;
+  }
+
   function isArtistExpired(artist) {
     const expiry = dateKey(artist?.expiresAt)
       || (dateKey(artist?.approvedAt) ? dateKey(addOneCalendarYear(artist.approvedAt)) : '');
@@ -72,10 +81,13 @@
     const fields = ['bio', 'image', 'socials'];
     const changed = fields.some((field) => JSON.stringify(storedDemo.profile[field])
       !== JSON.stringify(demoSeed.profile[field]));
-    if (!changed) return false;
+    const migrateLegacyCardNumber = storedDemo.cardNumber === 'BM-2026-0001'
+      && storedDemo.cardNumber !== demoSeed.cardNumber;
+    if (!changed && !migrateLegacyCardNumber) return false;
     fields.forEach((field) => {
       storedDemo.profile[field] = clone(demoSeed.profile[field]);
     });
+    if (migrateLegacyCardNumber) storedDemo.cardNumber = demoSeed.cardNumber;
     return true;
   }
 
@@ -383,7 +395,7 @@
       current.artists.push(artist);
       application.artistId = artist.id;
     }
-    artist.cardNumber = String(body.cardNumber || application.cardNumber || artist.cardNumber || `BM-${year}-${artist.id.slice(-4)}`).trim().slice(0, 40);
+    artist.cardNumber = String(body.cardNumber || application.cardNumber || artist.cardNumber || nextArtistCardNumber(current)).trim().slice(0, 40);
     artist.active = true;
     artist.approvedAt = approvedAt;
     artist.expiresAt = expiresAt;

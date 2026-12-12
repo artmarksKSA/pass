@@ -484,11 +484,13 @@ assert.equal(post({ action: 'append', requestId: emptyInterviewSelectionRequestI
 assert.equal(post({ action: 'complete', requestId: emptyInterviewSelectionRequestId }).ok, true);
 const emptySelectionApproval = getJsonp({
   action: 'update', key: 'test-admin-key', requestId: emptyInterviewSelectionRequestId, status: 'معتمد',
-  cardNumber: 'BM-2026-0002', publishInterviews: 'true', publishInterviewSelection: ''
+  publishInterviews: 'true', publishInterviewSelection: ''
 }, 'emptyInterviewSelectionApprovalCallback');
 assert.equal(emptySelectionApproval.ok, true, 'an explicit empty selection is valid and keeps all submitted interviews private');
+assert.equal(emptySelectionApproval.cardNumber, 'AM-AP-0001', 'new cards should use the AM-AP serial, independent of legacy BM numbers');
 const emptySelectionArtist = getJsonp({ action: 'profiles' }, 'emptySelectionProfilesCallback').artists
   .find((artist) => artist.id === emptyInterviewSelectionRequestId);
+assert.equal(emptySelectionArtist.cardNumber, 'AM-AP-0001');
 assert.equal(emptySelectionArtist.interviews.length, 0);
 assert.equal(emptySelectionArtist.stats.interviews, 0);
 assert.equal(emptySelectionArtist.stats.achievements, 0);
@@ -524,7 +526,9 @@ assert.equal(post({
 assert.equal(post({ action: 'append', requestId: editRequestId, kind: 'works', items: [makeWork(0)] }).ok, true);
 assert.equal(post({ action: 'append', requestId: editRequestId, kind: 'certificates', items: [makeCertificate(0)] }).ok, true);
 assert.equal(post({ action: 'complete', requestId: editRequestId }).ok, true);
-assert.equal(getJsonp({ action: 'update', key: 'test-admin-key', requestId: editRequestId, status: 'معتمد', cardNumber: 'BM-2026-0002' }, 'editRequestApprovalCallback').ok, true);
+const editRequestApproval = getJsonp({ action: 'update', key: 'test-admin-key', requestId: editRequestId, status: 'معتمد' }, 'editRequestApprovalCallback');
+assert.equal(editRequestApproval.ok, true);
+assert.equal(editRequestApproval.cardNumber, 'AM-AP-0002', 'the generated AM-AP serial should advance sequentially');
 const wrongAdminLink = getJsonp({ action: 'artist-edit-link', key: 'wrong', requestId: editRequestId }, 'wrongAdminLinkCallback');
 assert.equal(wrongAdminLink.error, 'admin-key-invalid', 'only the admin key can create an artist-edit link');
 const editLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId: editRequestId }, 'artistEditLinkCallback');

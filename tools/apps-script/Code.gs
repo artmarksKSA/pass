@@ -1560,11 +1560,11 @@ function nextCardNumber_(sheet) {
   let highest = 0;
   if (lastRow > 1) {
     sheet.getRange(2, 19, lastRow - 1, 1).getDisplayValues().forEach(([value]) => {
-      const digits = String(value || '').match(/(\d+)\s*$/);
-      if (digits) highest = Math.max(highest, parseInt(digits[1], 10));
+      const match = String(value || '').trim().match(/^AM-AP-(\d+)$/i);
+      if (match) highest = Math.max(highest, parseInt(match[1], 10));
     });
   }
-  return 'BM-2026-' + String(highest + 1).padStart(4, '0');
+  return 'AM-AP-' + String(highest + 1).padStart(4, '0');
 }
 
 function readSheet_(name, headers) {

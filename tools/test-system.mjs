@@ -187,7 +187,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bs/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bt/);
   assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -317,6 +317,8 @@ try {
   assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');
   assert.doesNotMatch(profileStyles, /--tab-fill: repeating-linear-gradient/, 'the folder ribbons should not use the rejected diagonal-line texture');
   assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: var\(--tab-inset\); \}/, 'folder labels should sit in alternating raised tabs');
+  assert.match(profileStyles, /\.profile-tab::before \{[\s\S]*height: calc\(var\(--tab-lip-height\) \+ 1px\);[\s\S]*border-radius: clamp\(10px, 1\.4vw, 18px\) clamp\(10px, 1\.4vw, 18px\) 0 0;/, 'folder tab lips should have curved top corners and overlap the body to hide their seam');
+  assert.doesNotMatch(profileStyles, /clip-path: polygon/, 'raised folder lips should not have sharp polygon corners');
   assert.match(profileStyles, /\.profile-tab-label \{[^}]*align-items: center;[^}]*justify-content: center;[^}]*width: var\(--tab-width\);[^}]*padding-inline: 8px;[^}]*box-sizing: border-box;[^}]*font-family: var\(--font-display\);[^}]*font-size: clamp\(19px, 2vw, 26px\);[^}]*text-align: center;[^}]*text-wrap: balance;[^}]*transform: translateY\(3px\);/, 'folder titles should be centered, slightly lower, and contained inside their lips');
   assert.match(profileStyles, /\.profile-archive-heading \.section-kicker \{[^}]*font-size: 18px;[^}]*letter-spacing: 0;/, 'the archive heading kicker should be prominent and readable');
   assert.match(profileStyles, /\.profile-tab-count \{[^}]*color: currentColor;[^}]*font-size: 24px;[^}]*font-variant-numeric: tabular-nums;/, 'the item counts should be larger and keep the folder text color');

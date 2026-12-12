@@ -63,6 +63,18 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .private-heading > span { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--r-sm); color: var(--petrol-deep); background: var(--paper-deep); font-size: 15px; }
 .private-heading strong { display: block; color: var(--ink); font-size: 15.5px; }
 .private-heading p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.application-draft-tools { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-soft); }
+.application-draft-tools h2 { margin: 0; color: var(--petrol-deep); font-size: 17px; font-weight: 800; }
+.draft-privacy-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.draft-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.application-draft-tools .button { min-height: 44px; padding-inline: 16px; font-size: 13.5px; }
+.application-draft-tools [hidden] { display: none !important; }
+.draft-delete-button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-sm); color: var(--danger); background: #F3E2DC; cursor: pointer; font-size: 13.5px; font-weight: 700; }
+.draft-delete-button:hover { background: #EBD3CA; }
+.draft-link-field { display: grid; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
+.draft-link-field input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-soft); background: var(--paper); font-size: 12px; }
+.draft-link-field input:focus { outline: 3px solid rgba(14, 74, 69, .14); border-color: var(--petrol); }
+.application-draft-tools #draft-link-field[hidden] { display: none !important; }
 
 .repeat-list { display: grid; gap: 12px; }
 .repeat-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-block-start: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--petrol-deep); background: var(--surface); font-size: 14px; font-weight: 700; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
@@ -154,6 +166,9 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
   .upload-action, .upload-remove { min-height: 32px; padding-inline: 8px; font-size: 12px; }
   .upload-field.has-file .upload-action { padding-inline: 8px; }
   .consent-check { padding: 13px; font-size: 13.5px; }
+  .application-draft-tools { padding: 14px; }
+  .draft-action-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .application-draft-tools .button, .draft-delete-button { width: 100%; }
   .form-submit-row { justify-items: stretch; }
   .form-submit-row .button { width: 100%; min-width: 0; }
   .site-footer { margin-block-start: 26px; }

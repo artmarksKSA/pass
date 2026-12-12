@@ -124,6 +124,12 @@ const legacyStoredState = {
 };
 storage.set('basamat.artist-registry.v1', JSON.stringify(legacyStoredState));
 const initialDashboard = await get('/api/admin/dashboard').then((response) => response.json());
+const staticDraftFallback = await get('/api/application-drafts?draftId=DRAFT-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&token=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB');
+assert.equal(staticDraftFallback.status, 503, 'the browser-storage fallback must not claim to support cross-device drafts');
+assert.equal((await staticDraftFallback.json()).error, 'application-draft-service-unavailable');
+assert.equal((await get('/api/application-draft-files?draftId=DRAFT-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&token=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&kind=works&indices=%5B0%5D')).status, 503);
+const staticDraftPost = await post('/api/application-drafts', { action: 'application-draft-start' });
+assert.equal(staticDraftPost.status, 503, 'static hosting must reject writes instead of storing drafts only on one device');
 assert.deepEqual(initialDashboard.artists.map((artist) => artist.id), [artistId], 'legacy cleanup must remove only the retired artist');
 assert.deepEqual(initialDashboard.applications.map((application) => application.id), [autoCardRequestId], 'legacy cleanup must remove its linked request');
 assert.equal(initialDashboard.pendingEdits.length, 0, 'artist edit records tied to the retired profile must be cleared');

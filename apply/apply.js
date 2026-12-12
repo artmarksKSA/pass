@@ -1,5 +1,5 @@
-import { createArtistEditId, createRequestId, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ba';
-import { loadArtistEditor } from '../assets/js/sheets-public.js?v=20261209ba';
+import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cc';
+import { loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209cc';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
 const form = document.querySelector('#application-form');
@@ -13,6 +13,13 @@ const addReleaseButton = document.querySelector('#add-release');
 const addWorkButton = document.querySelector('#add-work');
 const addCertificateButton = document.querySelector('#add-certificate');
 const submitButton = document.querySelector('#submit-button');
+const draftTools = document.querySelector('#application-draft-tools');
+const draftPrivacyNote = document.querySelector('#draft-privacy-note');
+const saveDraftButton = document.querySelector('#save-draft-button');
+const copyDraftLinkButton = document.querySelector('#copy-draft-link-button');
+const deleteDraftButton = document.querySelector('#delete-draft-button');
+const draftLinkField = document.querySelector('#draft-link-field');
+const draftResumeLinkInput = document.querySelector('#draft-resume-link');
 const formStatus = document.querySelector('#form-status');
 const successPanel = document.querySelector('#success-panel');
 const editBanner = document.querySelector('#artist-edit-banner');
@@ -85,6 +92,12 @@ const itemNumberFormatters = {
 };
 let retryableRequestId = '';
 let retryableEditId = '';
+let applicationDraftId = '';
+let applicationDraftToken = '';
+let applicationDraftResumeUrl = '';
+let applicationDraftIsSaved = false;
+let applicationDraftRestoring = false;
+let applicationDraftServiceEnabled = !window.SHEETS_WEB_APP_URL;
 let artistEditProfile = null;
 let artistEditInterviewsAvailable = true;
 let artistEditReleasesAvailable = true;
@@ -212,6 +225,34 @@ const strings = {
     removeInterview: 'إزالة الظهور الإعلامي',
     interviewNumber: (number) => `الظهور الإعلامي ${number}`,
     consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعة فريق بصمات فن ونشر ما تعتمده الإدارة فقط. أعلم أن بيانات التواصل لا تظهر عند مسح البطاقة.',
+    draftToolsTitle: 'أكمل طلبك على راحتك',
+    draftPrivacy: 'خدمة المسودات معتمدة لكنها غير منشورة أو مفعّلة بعد. لن تُرسل بيانات المسودة أو مرفقاتها حتى نشر Apps Script وتفعيل الخدمة والتحقق منها.',
+    draftPrivacyEnabled: 'عند اختيار «حفظ المسودة»، تُخزَّن بيانات الطلب ومرفقاته بشكل خاص في Google Drive المرتبط بالخدمة، ويُحفظ في Google Sheet سجل إداري محدود. لا تُعرض المسودة للعامة. نرسل رابط استعادة خاصًا إلى بريد التواصل؛ الرابط هو وسيلة الدخول، وأي شخص يحصل عليه يستطيع فتح المسودة، لذا احتفظ به ولا تشاركه. تنتهي صلاحية الرابط بعد 30 يومًا من آخر حفظ، ثم يُنقل مجلد المسودة إلى مهملات Drive؛ لا نضمن موعد الحذف النهائي من المهملات لأن ذلك قد يخضع لسياسات Google أو Workspace. يمكنك حذف المسودة قبل ذلك، وسيُبطل رابطها فورًا، مع احتمال بقاء الملفات في المهملات وفق سياسة الحساب. لا ترفع وثائق الهوية أو الحسابات البنكية أو المعلومات الصحية أو غيرها من المستندات شديدة الحساسية. موافقة النشر لا تُحفظ مع المسودة؛ أكّدها عند إرسال الطلب.',
+    draftPrivacyLocal: 'معاينة محلية فقط: المسودات مؤقتة في ذاكرة خادم المعاينة، ولا تُرسل إلى Google، وقد تُفقد عند إعادة تشغيل الخادم. لا تستخدم بيانات حقيقية أو ملفات حساسة؛ هذه المعاينة لا توفر حفظًا دائمًا أو استعادة موثوقة عبر الأجهزة.',
+    saveDraft: 'حفظ المسودة وإرسال رابط العودة',
+    updateDraft: 'تحديث المسودة المحفوظة',
+    copyDraftLink: 'نسخ رابط الاستعادة',
+    draftLinkLabel: 'رابط استعادة خاص — لا تشاركه',
+    deleteDraft: 'حذف المسودة المحفوظة',
+    draftSaving: (completed, total) => total ? `جارٍ حفظ المرفقات ${completed} من ${total}…` : 'جارٍ حفظ بيانات المسودة…',
+    draftSavedEmail: 'حُفظت المسودة وأُرسل رابط الاستعادة إلى بريدك. يمكنك نسخ الرابط أيضًا.',
+    draftSavedCopy: 'حُفظت المسودة، لكن تعذر إرسال البريد. انسخ رابط الاستعادة واحفظه في مكان آمن.',
+    draftRestoring: (completed, total) => total ? `جارٍ استعادة المرفقات ${completed} من ${total}…` : 'جارٍ استعادة بيانات المسودة…',
+    draftRestored: 'استُعيدت المسودة. يمكنك متابعة العمل ثم حفظها مجددًا.',
+    draftRestorePartial: 'استُعيدت البيانات، لكن تعذر تنزيل بعض المرفقات. أعد اختيار الملفات الناقصة قبل الإرسال.',
+    draftEmailRequired: 'أدخل بريدًا إلكترونيًا صالحًا لإرسال رابط الاستعادة.',
+    draftNothingToSave: 'أدخل بعض البيانات أو أضف ملفًا قبل حفظ المسودة.',
+    draftBackendOutdated: 'خدمة المسودات معتمدة لكنها غير منشورة أو مفعّلة بعد. لن تُرسل بياناتك حتى نشر Apps Script وتفعيل الخدمة والتحقق منها.',
+    draftStorageUnavailable: 'لا تتوفر خدمة حفظ المسودات الآن. حاول مرة أخرى لاحقًا.',
+    draftSaveFailed: 'تعذر حفظ المسودة. تحقق من اتصالك ومساحة تخزين الملفات ثم حاول مجددًا.',
+    draftSaveUnverified: 'تعذر التحقق من اكتمال الحفظ. افتح رابط البريد أو حاول مجددًا.',
+    draftLinkCopied: 'نُسخ رابط الاستعادة. احتفظ به سرًا.',
+    draftLinkSelect: 'حُدد الرابط. انسخه يدويًا ثم احتفظ به سرًا.',
+    draftDeleteConfirm: 'هل تريد إزالة هذه المسودة وإبطال رابطها؟ قد تبقى ملفاتها في مهملات الخدمة وفق سياسة الحساب.',
+    draftDeleted: 'حُذفت المسودة من الخدمة؛ وقد تحتفظ بها مهملات التخزين وفق سياسة الحساب.',
+    draftLinkInvalid: 'رابط الاستعادة غير صالح أو لم يعد متاحًا.',
+    draftExpired: 'انتهت صلاحية رابط المسودة ولم تعد متاحة. يمكنك بدء طلب جديد.',
+    draftRestoreFailed: 'تعذر استعادة المسودة. تحقق من الرابط والاتصال وحاول مجددًا.',
     submit: 'إرسال الطلب',
     submitArrow: '←',
     successEyebrow: 'وصل طلبك',
@@ -380,6 +421,34 @@ const strings = {
     removeInterview: 'Remove media appearance',
     interviewNumber: (number) => `Media appearance ${number}`,
     consent: 'I confirm that the information and files are mine or I have the right to share them. I agree to review by the Basamat Fann team and understand that only approved material is published and my contact details stay private when the card is scanned.',
+    draftToolsTitle: 'Take your time completing the application',
+    draftPrivacy: 'The draft service is approved but not yet deployed or enabled. No draft details or attachments will be sent until Apps Script is deployed, the feature is activated, and its capabilities are verified.',
+    draftPrivacyEnabled: 'When you choose Save draft, your application details and attachments are stored privately in the Google Drive account connected to this service, with a limited management record in the linked Google Sheet. Drafts are not public. A private recovery link is sent to your contact email; the link is the access key, and anyone who gets it can open the draft, so keep it private. The link expires 30 days after the latest save, then the draft folder is moved to Drive Trash; we cannot promise when it will be permanently removed because Google or Workspace account policies may apply. You may delete the draft sooner; this immediately invalidates its link, though files may remain in Trash under account policy. Do not upload identity, banking, health, or other highly sensitive documents. Publication consent is not saved with the draft and must be confirmed when you submit.',
+    draftPrivacyLocal: 'Local preview only: drafts are temporary in the preview server memory, are not sent to Google, and may be lost when the server restarts. Do not enter real personal data or sensitive files; this preview does not provide durable storage or reliable cross-device recovery.',
+    saveDraft: 'Save draft and email recovery link',
+    updateDraft: 'Update saved draft',
+    copyDraftLink: 'Copy recovery link',
+    draftLinkLabel: 'Private recovery link — do not share it',
+    deleteDraft: 'Delete saved draft',
+    draftSaving: (completed, total) => total ? `Saving attachments ${completed} of ${total}…` : 'Saving your draft details…',
+    draftSavedEmail: 'Draft saved and a recovery link was emailed to you. You can copy the link too.',
+    draftSavedCopy: 'Draft saved, but the email could not be sent. Copy the recovery link and keep it somewhere safe.',
+    draftRestoring: (completed, total) => total ? `Restoring attachments ${completed} of ${total}…` : 'Restoring your draft details…',
+    draftRestored: 'Draft restored. Continue editing and save again when you are ready.',
+    draftRestorePartial: 'Your details were restored, but some attachments could not be downloaded. Select the missing files again before submitting.',
+    draftEmailRequired: 'Enter a valid email address so we can send your recovery link.',
+    draftNothingToSave: 'Enter some details or add a file before saving a draft.',
+    draftBackendOutdated: 'The draft service is approved but not yet deployed or enabled. No draft data will be sent until Apps Script is deployed, the feature is activated, and its capabilities are verified.',
+    draftStorageUnavailable: 'Draft saving is unavailable right now. Please try again later.',
+    draftSaveFailed: 'Could not save the draft. Check your connection and available file storage, then try again.',
+    draftSaveUnverified: 'Could not verify that the draft finished saving. Open the email link or try again.',
+    draftLinkCopied: 'Recovery link copied. Keep it private.',
+    draftLinkSelect: 'The link is selected. Copy it manually and keep it private.',
+    draftDeleteConfirm: 'Remove this draft and invalidate its recovery link? Its files may remain in the service trash according to account policy.',
+    draftDeleted: 'The draft was removed; the storage service may retain it in trash according to account policy.',
+    draftLinkInvalid: 'This recovery link is invalid or no longer available.',
+    draftExpired: 'This draft link has expired and is no longer available. You can start a new application.',
+    draftRestoreFailed: 'Could not restore the draft. Check the link and connection, then try again.',
     submit: 'Send application',
     submitArrow: '→',
     successEyebrow: 'Application received',
@@ -454,6 +523,43 @@ function readInitialLanguage() {
 function announce(message, isError = false) {
   formStatus.textContent = message;
   formStatus.classList.toggle('is-error', isError);
+}
+
+function updateDraftControls() {
+  if (!saveDraftButton) return;
+  const labelKey = applicationDraftIsSaved ? 'updateDraft' : 'saveDraft';
+  saveDraftButton.dataset.i18n = labelKey;
+  saveDraftButton.textContent = t(labelKey);
+  if (window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled) saveDraftButton.disabled = true;
+  copyDraftLinkButton.hidden = !applicationDraftIsSaved || !applicationDraftResumeUrl;
+  deleteDraftButton.hidden = !applicationDraftIsSaved;
+  draftLinkField.hidden = !applicationDraftIsSaved || !applicationDraftResumeUrl;
+  if (applicationDraftResumeUrl) draftResumeLinkInput.value = applicationDraftResumeUrl;
+}
+
+function updateDraftPrivacyNote() {
+  if (!draftPrivacyNote) return;
+  const key = !window.SHEETS_WEB_APP_URL ? 'draftPrivacyLocal'
+    : applicationDraftServiceEnabled ? 'draftPrivacyEnabled' : 'draftPrivacy';
+  draftPrivacyNote.dataset.i18n = key;
+  draftPrivacyNote.textContent = t(key);
+}
+
+async function initializeApplicationDraftService() {
+  if (!window.SHEETS_WEB_APP_URL) {
+    applicationDraftServiceEnabled = true;
+    updateDraftPrivacyNote();
+    return;
+  }
+  applicationDraftServiceEnabled = false;
+  saveDraftButton.disabled = true;
+  updateDraftPrivacyNote();
+  try {
+    const capabilities = await loadSubmissionCapabilities();
+    applicationDraftServiceEnabled = Number(capabilities.applicationDrafts) === 1;
+  } catch { /* Keep draft actions disabled until the service explicitly advertises support. */ }
+  updateDraftPrivacyNote();
+  if (!applicationDraftRestoring) saveDraftButton.disabled = !applicationDraftServiceEnabled;
 }
 
 function bytesLabel(size) {
@@ -590,9 +696,9 @@ function clearUploadError(element) {
   element.textContent = '';
 }
 
-function setLanguage(lang) {
+function setLanguage(lang, { syncDrafts = true, translateDrafts = true } = {}) {
   const previousLang = currentLang;
-  syncDraftsFromDom();
+  if (syncDrafts) syncDraftsFromDom();
   currentLang = lang;
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -605,11 +711,13 @@ function setLanguage(lang) {
     button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
   });
   applyTranslations(document);
+  updateDraftPrivacyNote();
   updateArtistEditCopy();
   applyDraftsToDom();
   const sourceLang = previousLang === lang ? (lang === 'ar' ? 'en' : 'ar') : previousLang;
-  draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
+  if (translateDrafts) draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
   updateRepeatControls();
+  updateDraftControls();
   updateBioCount();
   updateUploadErrors();
   document.querySelectorAll('[data-remove-file]').forEach((button) => {
@@ -933,6 +1041,9 @@ function addWork({ reveal = true } = {}) {
 document.querySelectorAll('[data-lang]').forEach((button) => {
   button.addEventListener('click', () => setLanguage(button.dataset.lang));
 });
+saveDraftButton.addEventListener('click', () => { void saveApplicationDraft(); });
+copyDraftLinkButton.addEventListener('click', () => { void copyApplicationDraftLink(); });
+deleteDraftButton.addEventListener('click', () => { void removeApplicationDraft(); });
 
 addWorkButton.addEventListener('click', addWork);
 addCertificateButton.addEventListener('click', () => {
@@ -1007,6 +1118,378 @@ function readLocalizedFields(card, fields) {
     ar: contentDrafts.ar.get(`${prefix}:${name}`) || '',
     en: contentDrafts.en.get(`${prefix}:${name}`) || ''
   }]));
+}
+
+function buildApplicationDraftSnapshot() {
+  syncDraftsFromDom();
+  const workCards = [...worksList.querySelectorAll('.work-card-form')];
+  const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
+  const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')];
+  const releaseCards = [...releasesList.querySelectorAll('.release-card-form')];
+  const profileImageInput = artistImageField.querySelector('input[type=file]');
+  const profileImageFile = profileImageInput?.files?.[0] && profileImageInput.checkValidity() ? profileImageInput.files[0] : null;
+  const validCardFile = (card) => {
+    const input = card.querySelector('input[type=file]');
+    return input?.files?.[0] && input.checkValidity() ? input.files[0] : null;
+  };
+  const workFiles = workCards.map(validCardFile);
+  const certificateFiles = certificateCards.map(validCardFile);
+  const exhibitionValue = form.elements.namedItem('exhibitionCount').value;
+  const data = {
+    language: currentLang,
+    profile: {
+      displayName: {
+        ar: form.elements.namedItem('displayNameAr').value.trim(),
+        en: form.elements.namedItem('displayNameEn').value.trim()
+      },
+      city: localizedProfileValue('city'),
+      specialty: localizedProfileValue('specialty'),
+      bio: localizedProfileValue('bio'),
+      exhibitionCount: Number(exhibitionValue || 0),
+      socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']
+        .map((platform) => ({ platform, url: form.elements.namedItem(`social-${platform}`).value.trim() }))
+        .filter((item) => item.url)
+    },
+    contact: {
+      email: form.elements.namedItem('email').value.trim(),
+      phone: form.elements.namedItem('phone').value.trim()
+    },
+    works: workCards.map((card) => ({
+      ...readLocalizedFields(card, ['title', 'medium', 'description']),
+      year: card.querySelector('[data-field="year"]').value.trim()
+    })),
+    certificates: certificateCards.map((card) => ({
+      ...readLocalizedFields(card, ['title', 'issuer']),
+      year: card.querySelector('[data-field="year"]').value.trim()
+    })),
+    interviews: interviewCards.map((card) => ({
+      title: readLocalizedFields(card, ['title']).title,
+      url: card.querySelector('[data-field="url"]').value.trim()
+    })),
+    releases: releaseCards.map((card) => ({
+      ...readLocalizedFields(card, ['type', 'title', 'description']),
+      url: card.querySelector('[data-field="url"]').value.trim()
+    }))
+  };
+  const hasText = [...form.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([name="exhibitionCount"]), textarea')]
+    .some((input) => input.value.trim());
+  const hasFiles = Boolean(profileImageFile) || workFiles.some(Boolean) || certificateFiles.some(Boolean);
+  return {
+    data,
+    profileImage: profileImageFile,
+    workFiles,
+    certificateFiles,
+    hasContent: hasText || hasFiles || Number.isFinite(data.profile.exhibitionCount) && data.profile.exhibitionCount > 0
+  };
+}
+
+function setDraftLocalizedValue(prefix, field, value) {
+  const pair = typeof value === 'string' ? { ar: value, en: value }
+    : value && typeof value === 'object' ? value : {};
+  contentDrafts.ar.set(`${prefix}:${field}`, String(pair.ar || ''));
+  contentDrafts.en.set(`${prefix}:${field}`, String(pair.en || ''));
+}
+
+function clearApplicationDraftForm() {
+  worksList.replaceChildren();
+  certificatesList.replaceChildren();
+  interviewsList.replaceChildren();
+  releasesList.replaceChildren();
+  contentDrafts.ar.clear();
+  contentDrafts.en.clear();
+  form.querySelectorAll('input[type="file"]').forEach((input) => {
+    input.value = '';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  form.querySelector('input[name="consent"]').checked = false;
+}
+
+function fillApplicationDraftForm(data) {
+  if (!data || !data.profile || !data.contact || !Array.isArray(data.works)
+    || !Array.isArray(data.certificates) || !Array.isArray(data.interviews) || !Array.isArray(data.releases)) {
+    throw new Error('application-draft-invalid');
+  }
+  clearApplicationDraftForm();
+  const profile = data.profile;
+  const displayName = profile.displayName || {};
+  form.elements.namedItem('displayNameAr').value = String(displayName.ar || '');
+  form.elements.namedItem('displayNameEn').value = String(displayName.en || '');
+  setDraftLocalizedValue('profile', 'city', profile.city);
+  setDraftLocalizedValue('profile', 'specialty', profile.specialty);
+  setDraftLocalizedValue('profile', 'bio', profile.bio);
+  form.elements.namedItem('exhibitionCount').value = String(profile.exhibitionCount ?? 0);
+  form.elements.namedItem('email').value = String(data.contact.email || '');
+  form.elements.namedItem('phone').value = String(data.contact.phone || '');
+  const socials = new Map((Array.isArray(profile.socials) ? profile.socials : []).map((item) => [item.platform, item.url]));
+  ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']
+    .forEach((platform) => { form.elements.namedItem(`social-${platform}`).value = String(socials.get(platform) || ''); });
+
+  const populateCards = (items, list, createCard, localizedFields, scalarFields = []) => items.forEach((item) => {
+    const card = createCard();
+    list.append(card);
+    const prefix = card.dataset.workId || card.dataset.certificateId || card.dataset.interviewId || card.dataset.releaseId;
+    localizedFields.forEach((field) => setDraftLocalizedValue(prefix, field, item[field]));
+    scalarFields.forEach((field) => {
+      const input = card.querySelector(`[data-field="${field}"]`);
+      if (input) input.value = String(item[field] || '');
+    });
+  });
+  populateCards(data.works, worksList, createWorkCard, ['title', 'medium', 'description'], ['year']);
+  populateCards(data.certificates, certificatesList, createCertificateCard, ['title', 'issuer'], ['year']);
+  populateCards(data.interviews, interviewsList, createInterviewCard, ['title'], ['url']);
+  populateCards(data.releases, releasesList, createReleaseCard, ['type', 'title', 'description'], ['url']);
+  setLanguage(data.language === 'en' ? 'en' : 'ar', { syncDrafts: false, translateDrafts: false });
+  updateRepeatControls();
+  updateBioCount();
+}
+
+function buildApplicationDraftResumeUrl() {
+  if (!applicationDraftId || !applicationDraftToken) return '';
+  const url = new URL(location.pathname, location.origin);
+  url.hash = new URLSearchParams({ draftId: applicationDraftId, token: applicationDraftToken }).toString();
+  return url.toString();
+}
+
+function readApplicationDraftLink() {
+  const fragment = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const draftId = fragment.get('draftId') || '';
+  const token = fragment.get('token') || '';
+  if (!draftId && !token) return false;
+  try {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.hash = '';
+    history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}`);
+  } catch { /* The recovery token still works for this page view. */ }
+  if (!/^DRAFT-[A-F0-9]{32}$/.test(draftId) || !/^[A-Fa-f0-9]{64}$/.test(token)) {
+    announce(t('draftLinkInvalid'), true);
+    return true;
+  }
+  applicationDraftId = draftId;
+  applicationDraftToken = token;
+  applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
+  updateDraftControls();
+  return true;
+}
+
+function draftInputForFile(kind, index) {
+  if (kind === 'profile') return artistImageField.querySelector('input[type=file]');
+  const cards = kind === 'works' ? worksList.querySelectorAll('.work-card-form') : certificatesList.querySelectorAll('.certificate-card-form');
+  return cards[index]?.querySelector('input[type=file]') || null;
+}
+
+function fileFromDraft(payload) {
+  const binary = atob(String(payload.base64 || ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new File([bytes], String(payload.name || 'attachment'), { type: String(payload.type || 'application/octet-stream') });
+}
+
+function assignDraftFile(input, file) {
+  if (!input || typeof DataTransfer !== 'function') return false;
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return Boolean(input.files?.length && input.checkValidity());
+}
+
+async function restoreApplicationDraftFiles(draft) {
+  const files = draft.files || {};
+  const groups = [
+    { kind: 'profile', refs: files.profile ? [files.profile] : [] },
+    { kind: 'works', refs: Array.isArray(files.works) ? files.works : [] },
+    { kind: 'certificates', refs: Array.isArray(files.certificates) ? files.certificates : [] }
+  ];
+  const batches = [];
+  groups.forEach(({ kind, refs }) => {
+    const existing = refs.flatMap((ref, index) => ref ? [{ index, ref }] : []);
+    for (let offset = 0; offset < existing.length; offset += 2) {
+      batches.push({ kind, items: existing.slice(offset, offset + 2) });
+    }
+  });
+  const total = batches.reduce((count, batch) => count + batch.items.length, 0);
+  if (!total) return { restored: 0, failed: 0, total: 0 };
+  let cursor = 0;
+  let processed = 0;
+  let restored = 0;
+  let failed = 0;
+  const worker = async () => {
+    while (cursor < batches.length) {
+      const batch = batches[cursor++];
+      try {
+        const response = await loadApplicationDraftFiles(applicationDraftId, applicationDraftToken,
+          batch.kind, batch.items.map((item) => item.index));
+        const byIndex = new Map((Array.isArray(response.files) ? response.files : []).map((file) => [Number(file.index), file]));
+        batch.items.forEach(({ index }) => {
+          const encoded = byIndex.get(index);
+          const input = draftInputForFile(batch.kind, index);
+          try {
+            if (!encoded?.base64 || !assignDraftFile(input, fileFromDraft(encoded))) failed += 1;
+            else restored += 1;
+          } catch { failed += 1; }
+        });
+      } catch {
+        failed += batch.items.length;
+      }
+      processed += batch.items.length;
+      announce(t('draftRestoring', processed, total));
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  return { restored, failed, total };
+}
+
+function draftErrorMessage(error, fallback = 'draftSaveFailed') {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'sheets-drafts-outdated' || message === 'sheets-upload-protocol-outdated') return t('draftBackendOutdated');
+  if (message === 'application-draft-service-unavailable' || message === 'sheets-network' || message === 'sheets-timeout') {
+    return t('draftStorageUnavailable');
+  }
+  if (message === 'application-draft-email-invalid') return t('draftEmailRequired');
+  if (message === 'application-draft-expired') return t('draftExpired');
+  if (message === 'application-draft-link-invalid' || message === 'application-draft-not-ready') return t('draftLinkInvalid');
+  if (message === 'application-draft-save-unverified') return t('draftSaveUnverified');
+  return t(fallback);
+}
+
+async function initializeApplicationDraft() {
+  if (!readApplicationDraftLink() || !applicationDraftId || !applicationDraftToken) return;
+  applicationDraftRestoring = true;
+  saveDraftButton.disabled = true;
+  submitButton.disabled = true;
+  announce(t('draftRestoring', 0, 0));
+  try {
+    const draft = await loadApplicationDraft(applicationDraftId, applicationDraftToken);
+    if (draft.status !== 'saved') throw new Error('application-draft-not-ready');
+    fillApplicationDraftForm(draft.data);
+    const filesResult = await restoreApplicationDraftFiles(draft);
+    applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
+    applicationDraftIsSaved = true;
+    updateDraftControls();
+    announce(filesResult.failed ? t('draftRestorePartial') : t('draftRestored'), filesResult.failed > 0);
+  } catch (error) {
+    applicationDraftId = '';
+    applicationDraftToken = '';
+    applicationDraftResumeUrl = '';
+    applicationDraftIsSaved = false;
+    updateDraftControls();
+    announce(draftErrorMessage(error, 'draftRestoreFailed'), true);
+  } finally {
+    applicationDraftRestoring = false;
+    saveDraftButton.disabled = Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled);
+    submitButton.disabled = false;
+  }
+}
+
+async function saveApplicationDraft() {
+  if (applicationDraftRestoring) return;
+  if (window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled) {
+    announce(t('draftBackendOutdated'), true);
+    return;
+  }
+  const emailInput = form.elements.namedItem('email');
+  emailInput.value = emailInput.value.trim();
+  if (!emailInput.value || !emailInput.checkValidity()) {
+    announce(t('draftEmailRequired'), true);
+    emailInput.focus();
+    return;
+  }
+  while (true) {
+    const pendingTranslation = draftTranslationPromise;
+    await pendingTranslation;
+    if (pendingTranslation === draftTranslationPromise) break;
+  }
+  const snapshot = buildApplicationDraftSnapshot();
+  if (!snapshot.hasContent) {
+    announce(t('draftNothingToSave'), true);
+    return;
+  }
+  if (!applicationDraftId || !applicationDraftToken) {
+    applicationDraftId = createApplicationDraftId();
+    applicationDraftToken = createApplicationDraftToken();
+  }
+  applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
+  const totalFiles = (snapshot.profileImage ? 1 : 0) + snapshot.workFiles.filter(Boolean).length + snapshot.certificateFiles.filter(Boolean).length;
+  saveDraftButton.disabled = true;
+  copyDraftLinkButton.disabled = true;
+  deleteDraftButton.disabled = true;
+  submitButton.disabled = true;
+  announce(t('draftSaving', 0, totalFiles));
+  try {
+    const result = await saveApplicationDraftInChunks(window.SHEETS_WEB_APP_URL || '', {
+      draftId: applicationDraftId,
+      token: applicationDraftToken,
+      data: snapshot.data,
+      profileImage: snapshot.profileImage,
+      workFiles: snapshot.workFiles,
+      certificateFiles: snapshot.certificateFiles,
+      onProgress: ({ completed, total }) => announce(t('draftSaving', completed, total))
+    });
+    applicationDraftIsSaved = true;
+    applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
+    updateDraftControls();
+    announce(result.emailSent ? t('draftSavedEmail') : t('draftSavedCopy'));
+  } catch (error) {
+    announce(draftErrorMessage(error), true);
+  } finally {
+    saveDraftButton.disabled = Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled);
+    copyDraftLinkButton.disabled = false;
+    deleteDraftButton.disabled = false;
+    submitButton.disabled = false;
+  }
+}
+
+async function copyApplicationDraftLink() {
+  if (!applicationDraftResumeUrl) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(applicationDraftResumeUrl);
+      announce(t('draftLinkCopied'));
+      return;
+    }
+  } catch { /* Fall back to selecting the recovery URL for manual copying. */ }
+  draftResumeLinkInput.focus();
+  draftResumeLinkInput.select();
+  let copied = false;
+  try { copied = Boolean(document.execCommand?.('copy')); } catch { /* Manual copy remains available. */ }
+  announce(t(copied ? 'draftLinkCopied' : 'draftLinkSelect'));
+}
+
+function clearApplicationDraftState() {
+  applicationDraftId = '';
+  applicationDraftToken = '';
+  applicationDraftResumeUrl = '';
+  applicationDraftIsSaved = false;
+  draftResumeLinkInput.value = '';
+  updateDraftControls();
+}
+
+async function removeApplicationDraft() {
+  if (!applicationDraftId || !applicationDraftToken || !applicationDraftIsSaved) return;
+  if (!window.confirm(t('draftDeleteConfirm'))) return;
+  saveDraftButton.disabled = true;
+  copyDraftLinkButton.disabled = true;
+  deleteDraftButton.disabled = true;
+  try {
+    await deleteApplicationDraft(window.SHEETS_WEB_APP_URL || '', {
+      draftId: applicationDraftId,
+      token: applicationDraftToken
+    });
+    try {
+      const status = await loadApplicationDraftStatus(applicationDraftId, applicationDraftToken);
+      if (status.status !== 'deleted') throw new Error('application-draft-delete-unverified');
+    } catch (error) {
+      if (!['application-draft-link-invalid', 'application-draft-expired'].includes(error?.message)) throw error;
+    }
+    clearApplicationDraftState();
+    announce(t('draftDeleted'));
+  } catch (error) {
+    announce(draftErrorMessage(error), true);
+  } finally {
+    saveDraftButton.disabled = false;
+    copyDraftLinkButton.disabled = false;
+    deleteDraftButton.disabled = false;
+  }
 }
 
 function validateBilingualFields() {
@@ -1121,6 +1604,7 @@ function prepareArtistEditShell() {
   if (!isArtistEditMode) return;
   document.querySelector('.apply-layout').classList.add('is-edit-mode');
   document.querySelector('.apply-aside').hidden = true;
+  draftTools.hidden = true;
   document.querySelector('.private-fields').hidden = true;
   form.querySelector('.contact-section')?.setAttribute('hidden', '');
   document.querySelector('#artist-image-upload').hidden = true;
@@ -1312,6 +1796,10 @@ form.addEventListener('submit', async (event) => {
       if (!response.ok || !result?.ok) throw new Error(result?.error || t('submitError'));
       applicationId = result.applicationId;
     }
+    if (applicationDraftId && applicationDraftToken) {
+      try { await deleteApplicationDraft(sheetsUrl, { draftId: applicationDraftId, token: applicationDraftToken }); } catch { /* Final submission remains successful; expiry cleans up any retained copy. */ }
+      clearApplicationDraftState();
+    }
     document.querySelector('#reference-number').textContent = applicationId;
     form.hidden = true;
     successPanel.hidden = false;
@@ -1336,6 +1824,10 @@ if (isArtistEditMode) prepareArtistEditShell();
 setLanguage(currentLang);
 updateBioCount();
 if (isArtistEditMode) void initializeArtistEdit();
+else {
+  void initializeApplicationDraftService();
+  void initializeApplicationDraft();
+}
 
 window.addEventListener('pagehide', () => {
   objectUrls.forEach((url) => URL.revokeObjectURL(url));

@@ -17,7 +17,7 @@
  * While this is empty the form keeps using the local /api/applications route
  * (the development server, or the browser storage fallback on static hosting).
  */
-const liveSheetsUrl = 'https://script.google.com/macros/s/AKfycby1TJq-MDm3oI1EXfI8FlWkjfMkCTX1pSfz-E3TPjDdk5tszi_KpXxZxWHthgR8y8Jg/exec';
+const liveSheetsUrl = 'https://script.google.com/macros/s/AKfycbyeCdIbFiFR8H4-KQA8H4_OMw_SXZAMJRK1QtL-Gg5Us1gD6v22Km_Nilre3xtr4ZA/exec';
 const hostname = window.location.hostname;
 const isLocalPreview = ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname)
   || hostname.endsWith('.e2b.app');

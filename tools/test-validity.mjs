@@ -12,7 +12,7 @@ assert.equal(isArtistExpired({ expiresAt: '2027-12-01' }, '2027-11-30T21:00:00.0
 assert.equal(isArtistExpired({ approvedAt: '2026-12-01T12:00:00.000Z' }, '2027-12-01T00:00:00.000Z'), true, 'the calculated fallback expires on the anniversary date');
 assert.equal(isArtistExpired({ expiresAt: '2028-01-15' }, '2027-12-01T00:00:00.000Z'), false, 'a renewed future expiry keeps the profile public');
 assert.equal(artistExpiryDate({ approvedAt: 'invalid' }), null);
-assert.equal(formatArtistExpiry('2027-12-01T12:00:00.000Z', 'ar'), '1 ديسمبر 2027');
-assert.equal(formatArtistExpiry('2027-12-01T12:00:00.000Z', 'en'), '1 December 2027');
+assert.equal(formatArtistExpiry('2027-12-01T12:00:00.000Z', 'ar'), '2027-12-01');
+assert.equal(formatArtistExpiry('2027-12-01T12:00:00.000Z', 'en'), '2027-12-01', 'expiry dates should have the same unambiguous format in both languages');
 
 console.log('OK artist profile validity dates use the one-year approval anniversary and render in Arabic and English');

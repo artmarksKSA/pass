@@ -65,6 +65,18 @@ async function patch(path, body) {
 
 const artistId = 'AM-ARTIST-2026-0001';
 const legacyStoredState = JSON.parse(seed);
+legacyStoredState.artists[0].cardNumber = 'BM-2026-0001';
+const autoCardRequestId = 'REQ-2026-AUTO-CARD';
+legacyStoredState.applications.push({
+  id: autoCardRequestId, submittedAt: fixedNow, status: 'pending',
+  profile: {
+    displayName: { ar: 'فنان جديد', en: 'New Artist' }, city: { ar: 'وارسو', en: 'Warsaw' },
+    specialty: { ar: 'رسم', en: 'Drawing' }, bio: { ar: '', en: '' }, exhibitionCount: 1,
+    socials: [], portfolioUrl: '', image: null
+  },
+  contact: { email: 'new-artist@example.invalid', phone: '' },
+  works: [], certificates: [], interviews: [], releases: [], reviewNote: '', artistId: null, cardNumber: ''
+});
 const legacyDemoProfile = legacyStoredState.artists[0].profile;
 legacyDemoProfile.bio = { ar: 'نبذة قديمة', en: 'Old sample bio' };
 legacyDemoProfile.image.url = '/assets/demo/artist-portrait.svg';
@@ -79,11 +91,17 @@ legacyDemoProfile.socials.push(
 storage.set('basamat.artist-registry.v1', JSON.stringify(legacyStoredState));
 const initialDashboard = await get('/api/admin/dashboard').then((response) => response.json());
 assert.equal(initialDashboard.artists?.[0]?.id, artistId);
+assert.equal(initialDashboard.artists[0].cardNumber, 'AM-AP-0001', 'old browser storage should migrate the demo card to the new public ID');
 assert.equal(initialDashboard.artists[0].profile.socials.length, 4, 'old browser storage should migrate the sample to four links');
 assert.equal(initialDashboard.artists[0].profile.image.url.endsWith('?v=20261209bb'), true, 'old browser storage should pick up the updated artist icon');
 const migratedStoredState = JSON.parse(storage.get('basamat.artist-registry.v1'));
+assert.equal(migratedStoredState.artists[0].cardNumber, 'AM-AP-0001', 'the card ID migration should persist to browser storage');
 assert.equal(migratedStoredState.artists[0].profile.socials.length, 4, 'the sample migration should persist without clearing other browser data');
 assert.deepEqual(migratedStoredState.artists[0].profile.bio, JSON.parse(seed).artists[0].profile.bio);
+const autoCardApproval = await patch(`/api/admin/applications/${encodeURIComponent(autoCardRequestId)}`, { action: 'approve' }).then((response) => response.json());
+assert.equal(autoCardApproval.ok, true);
+assert.equal(autoCardApproval.artist.cardNumber, 'AM-AP-0002', 'the static API should generate the next serial after the demo card');
+assert.equal((await get('/api/public-profile?id=AM-AP-0002')).status, 200, 'the generated static card ID should resolve to its profile');
 const generated = await post('/api/admin/artist-edit-link', { requestId: artistId });
 const link = await generated.json();
 assert.equal(generated.status, 200, JSON.stringify(link));

@@ -26,6 +26,15 @@ function addOneCalendarYear(value) {
   )).toISOString();
 }
 
+function nextArtistCardNumber(artists, applications) {
+  let highest = 0;
+  for (const entry of [...artists, ...applications]) {
+    const match = String(entry?.cardNumber || '').trim().match(/^AM-AP-(\d+)$/i);
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return `AM-AP-${String(highest + 1).padStart(4, '0')}`;
+}
+
 function cleanSocials(value) {
   const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
   if (!Array.isArray(value)) return [];
@@ -198,8 +207,8 @@ export function createMockStore(seed = seedData) {
       application.artistId = artist.id;
     }
 
-    const suffix = artist.id.slice(-4);
-    artist.cardNumber = String(cardNumber || application.cardNumber || artist.cardNumber || `BM-${year}-${suffix}`).trim().slice(0, 40);
+    artist.cardNumber = String(cardNumber || application.cardNumber || artist.cardNumber
+      || nextArtistCardNumber(state.artists, state.applications)).trim().slice(0, 40);
     artist.active = true;
     artist.approvedAt = approvedAt;
     artist.expiresAt = expiresAt;

@@ -21,6 +21,24 @@ const renewedFixtureStore = createMockStore(renewedFixture);
 assert.ok(renewedFixtureStore.getPublicProfile(renewedFixture.artists[0].cardNumber), 'a renewed mock profile returns when its expiry moves into the future');
 assert.equal(renewedFixtureStore.isPublicFile('expired-demo-public-file'), true, 'renewal republishes media without recreating the artist record');
 
+const generatedCardSeed = structuredClone(mockSeed);
+generatedCardSeed.artists = [];
+generatedCardSeed.applications = [];
+const generatedCardStore = createMockStore(generatedCardSeed);
+for (let index = 1; index <= 2; index += 1) {
+  const application = generatedCardStore.addApplication({
+    profile: {
+      displayName: { ar: `فنان ${index}`, en: `Artist ${index}` },
+      city: { ar: 'الرياض', en: 'Riyadh' }, specialty: { ar: 'رسم', en: 'Drawing' },
+      bio: { ar: '', en: '' }, exhibitionCount: 0, socials: []
+    },
+    contact: { email: `artist${index}@example.invalid`, phone: '' },
+    works: [], certificates: [], submittedAt: `2026-01-0${index}T00:00:00.000Z`
+  });
+  const approved = generatedCardStore.reviewApplication(application.id, { action: 'approve' });
+  assert.equal(approved.artist.cardNumber, `AM-AP-${String(index).padStart(4, '0')}`, 'new mock cards should use a global AM-AP sequence');
+}
+
 const systemTestSeed = structuredClone(mockSeed);
 systemTestSeed.artists[0].expiresAt = '2099-12-31T00:00:00.000Z';
 const app = createPortalServer({ store: createMockStore(systemTestSeed) });
@@ -96,7 +114,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/profile/?id=AM-ARTIST-2026-0001&lang=ar&mode=ad', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/?id=AM-ARTIST-2026-0001', '/profile/?id=AM-AP-0001', '/profile/?id=AM-ARTIST-2026-0001&lang=ar&mode=ad', '/assets/demo/work-01.svg', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -122,6 +140,7 @@ try {
   const adminScript = await fetch(`${base}/admin/admin.js`).then((response) => response.text());
   const appsScript = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
   const artistIcon = await readFile(new URL('../assets/icons/artist-at-work.svg', import.meta.url), 'utf8');
+  const homePreviewScript = await readFile(new URL('../assets/js/home-preview.js', import.meta.url), 'utf8');
   const baseStyles = await fetch(`${base}/styles.css`).then((response) => response.text());
   const adminStyles = await fetch(`${base}/admin/admin.css`).then((response) => response.text());
   const applyStyles = await fetch(`${base}/apply/apply.css`).then((response) => response.text());
@@ -140,7 +159,10 @@ try {
   assert.ok(profileScript.indexOf('profile-releases" aria-labelledby') < profileScript.indexOf('class="profile-socials"'), 'artist releases should appear before public contact links');
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
   assert.match(homeHtml, /class="home-preview-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage card should use the supplied artwork');
-  assert.match(homeHtml, /class="home-preview-serial"><bdi dir="ltr">BM-2026-0001<\/bdi>/, 'the card should show only its serial number');
+  assert.match(homeHtml, /class="home-preview-serial"><bdi dir="ltr">AM-AP-0001<\/bdi>/, 'the card should show only its new serial number');
+  assert.doesNotMatch(homeHtml, /BM-2026-0001/, 'the homepage sample should no longer display the legacy ID');
+  assert.ok(homeHtml.includes('href="profile/?id=AM-AP-0001"'), 'homepage profile links should use the public card ID');
+  assert.ok(homePreviewScript.includes('profile/?id=AM-AP-0001'), 'the homepage QR code should encode the public card ID');
   assert.doesNotMatch(homeHtml, /home-preview-(?:card|top|body|copy|qr|mark|live|kicker)|data-preview-qr|فنان تجريبي|فن تجريدي/, 'the card should have no surrounding UI, QR code, or artist details');
   assert.match(baseStyles, /\.home-preview-art \{[^}]*aspect-ratio: 752 \/ 416;/, 'the card image should preserve the supplied landscape ratio');
   assert.match(baseStyles, /\.home-preview-art \{[^}]*border-radius: 0;/, 'the artwork should not be wrapped in a rounded outer box');
@@ -148,14 +170,23 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209be/);
-  assert.match(profileHtml, /profile\.js\?v=20261209be/);
-  assert.match(profileHtml, /static-api\.js\?v=20261209am/);
-  assert.match(profileHtml, /data-validity-date/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bf/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bf/);
+  for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
+    assert.match(html, /static-api\.js\?v=20261209an/, 'every page should load the updated static ID generator');
+  }
+  assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
+  assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209al/);
   assert.match(profileScript, /sheets-public\.js\?v=20261209aq/, 'the public profile must load the updated Sheets mapper');
-  assert.match(profileScript, /demo-profile\.js\?v=20261209bb/, 'the public profile should load the updated instructional demo');
+  assert.match(profileScript, /demo-profile\.js\?v=20261209bc/, 'the public profile should load the updated instructional demo');
+  assert.match(profileScript, /artist-validity\.js\?v=20261209ak/, 'the profile should load the shared ISO expiry date formatter');
+  assert.match(profileScript, /const requestedId = profileParams\.get\('id'\) \|\| 'AM-AP-0001'/, 'the public demo should default to its new AM-AP card ID');
+  assert.match(profileScript, /dateLabel\.textContent = formatArtistExpiry\(expiry\)/, 'expiry dates should use one fixed format in both languages');
+  assert.match(profileScript, /dateLabel\.dir = 'ltr'/, 'the shared numeric expiry date should remain left-to-right in Arabic');
+  assert.equal((profileScript.match(/validUntil: 'Ext\.'/g) || []).length, 2, 'the compact expiry label should be the same in both languages');
+  assert.equal((profileScript.match(/validityLabel: 'Ext\.'/g) || []).length, 2, 'the compact expiry label should also remain when no date is set');
   assert.match(profileScript, /const siteBaseUrl = new URL\('\.\.\/', import\.meta\.url\);/, 'profile assets should resolve relative to the deployed site base');
   assert.match(profileScript, /artistPortraitFallbackUrl = new URL\('assets\/icons\/artist-at-work\.svg\?v=20261209bb', siteBaseUrl\)\.href/, 'profiles without a photo should show the artist icon');
   assert.match(profileScript, /const isAdMode = profileParams\.get\('mode'\) === 'ad'/, 'the artist profile should support an ad-only share link');
@@ -178,6 +209,8 @@ try {
   assert.match(applyScript, /privacyStrong: 'الخصوصية واعتماد النشر\.'/);
   assert.match(applyScript, /privacyText: 'تراجع الإدارة المعلومات والملفات قبل نشرها/);
   assert.match(applyScript, /consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها/);
+  assert.match(profileStyles, /\.profile-thanks \{ display: flex; flex-direction: column; align-items: center; gap: 4px;/, 'the closing thank-you note should stack beneath its heading on wider screens');
+  assert.match(profileStyles, /\.profile-thanks h2 \{ order: -1;/, 'the thank-you heading should precede its note');
   assert.match(profileStyles, /\.profile-thanks \{ flex-direction: column; align-items: center; gap: 4px; text-align: center; \}/);
   assert.match(profileStyles, /\.artist-portrait-placeholder img\[src\*="artist-at-work\.svg"\] \{[^}]*width: 48%;[^}]*max-height: 62%;/, 'the fallback artist icon should be clearly visible');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
@@ -425,6 +458,9 @@ try {
   assert.equal(publicResponse.status, 200);
   assert.equal(pickText(publicData.artist.displayName, 'ar'), 'فنان تجريبي');
   assert.equal(pickText(publicData.artist.displayName, 'en'), 'Demo Artist');
+  assert.equal(publicData.artist.cardNumber, 'AM-AP-0001');
+  const publicByCardNumber = await fetch(`${base}/api/public-profile?id=AM-AP-0001`).then((response) => response.json());
+  assert.equal(publicByCardNumber.artist.id, publicData.artist.id, 'the new public AM-AP number should resolve to the profile');
   assert.equal(pickText(publicData.artist.works[0].title, 'en'), 'Layers of Light');
   assert.equal('contact' in publicData.artist, false, 'private contact data must not reach the public profile');
   assert.equal('email' in publicData.artist, false);
@@ -438,6 +474,7 @@ try {
   assert.deepEqual(publicData.artist.socials.map((item) => item.platform), ['instagram', 'x', 'website', 'store'], 'the sample links should include the store');
   assert.equal(publicData.artist.socials.some((item) => item.platform === 'store' && item.url === 'https://example.com/store/demo-artist'), true, 'the demo preview should display the online-store link');
   assert.deepEqual(demoProfile.socials, publicData.artist.socials, 'the static demo should mirror the mock server sample links');
+  assert.equal(demoProfile.cardNumber, publicData.artist.cardNumber, 'the static demo should use the same public card ID as the mock server');
   assert.deepEqual(demoProfile.bio, publicData.artist.bio, 'the static demo and mock server should use matching instructional copy');
   assert.deepEqual(publicData.artist.stats, { works: 10, achievements: 30, certificates: 10, interviews: 10, releases: 10, exhibitions: 10 });
   assert.deepEqual(demoProfile.stats, publicData.artist.stats, 'the static demo should mirror the mock server demo counts');
@@ -502,7 +539,7 @@ try {
   assert.equal(missingPublicWork.status, 400, 'approval requires at least one public work');
   const duplicateCard = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'approve', cardNumber: 'BM-2026-0001', publishWorkIds: [request.works[0].id], publishCertificateIds: [] })
+    body: JSON.stringify({ action: 'approve', cardNumber: 'AM-AP-0001', publishWorkIds: [request.works[0].id], publishCertificateIds: [] })
   });
   assert.equal(duplicateCard.status, 409, 'an issued card number cannot be reused');
 

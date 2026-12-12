@@ -42,16 +42,10 @@ export function isArtistExpired(artist, now = new Date(), timeZone = 'UTC') {
   return expiry.toISOString().slice(0, 10) <= currentKey;
 }
 
-export function formatArtistExpiry(value, language = 'ar') {
+export function formatArtistExpiry(value) {
   const date = parseDate(value);
   if (!date) return '';
-  const locale = language === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(date);
+  return date.toISOString().slice(0, 10);
 }
 
 function parseDate(value) {

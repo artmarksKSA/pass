@@ -212,7 +212,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cc/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cc/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cd/);
   assert.doesNotMatch(applyHtml + applyScript, /viewSample|AM-AP-0001|profile\/\?id=/, 'the application page must not link to a sample profile');
   assert.match(applyScript, /interviewsTitle: 'الحضور الإعلامي'/);
   assert.match(profileScript, /interviewsTitle: 'الحضور الإعلامي'/);
@@ -362,6 +362,8 @@ try {
   assert.match(sheetsPublic, /application-draft-load/);
   assert.match(appsScript, /APPLICATION_DRAFT_TTL_DAYS = 30/);
   assert.match(applyScript, /The draft service is approved but not yet deployed or enabled/);
+  assert.match(applyScript, /draftPrivacyEnabled: 'تظل المسودة غير المعتمدة قابلة للاستعادة لمدة 30 يومًا من آخر حفظ مكتمل\.'/);
+  assert.match(applyScript, /draftPrivacyEnabled: 'Unapproved drafts can be restored for 30 days after the last completed save\.'/);
   assert.match(appsScript, /APPLICATION_DRAFTS_ENABLED_PROPERTY = 'APPLICATION_DRAFTS_ENABLED'/);
   assert.match(appsScript, /applicationDrafts: applicationDraftsEnabled_\(\) \? 1 : 0/);
   assert.match(applyScript, /exhibitionCount: Number\(form\.elements\.namedItem\('exhibitionCount'\)\.value\)/, 'the exhibition count should be included in the application payload');

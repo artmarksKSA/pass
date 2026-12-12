@@ -258,8 +258,7 @@ function getJsonp(params, callback) {
 const capabilities = getJsonp({ action: 'capabilities' }, 'capabilitiesCallback');
 assert.deepEqual(capabilities, {
   ok: true,
-  uploadProtocol: 2,
-  maxItemsPerType: 500,
+  uploadProtocol: 3,
   maxItemsPerChunk: 4,
   interviewProtocol: 1,
   releaseProtocol: 1,
@@ -301,14 +300,14 @@ const started = post({
     socials: [{ platform: 'store', url: 'https://example.org/shop' }]
   },
   contact: { email: 'artist@example.invalid', phone: '+48 123 456 789' },
-  worksCount: 500,
-  certificatesCount: 500,
+  worksCount: 501,
+  certificatesCount: 501,
   interviewsCount: 2,
   releasesCount: 2,
   profileImage: null
 });
 assert.equal(started.ok, true);
-assert.equal(started.uploadProtocol, 2);
+assert.equal(started.uploadProtocol, 3);
 
 function makeWork(index) {
   return {
@@ -352,11 +351,13 @@ function makeRelease(index) {
 const firstWorkBatch = [0, 1, 2, 3].map(makeWork);
 assert.equal(post({ action: 'append', requestId, kind: 'works', items: firstWorkBatch }).ok, true);
 assert.equal(post({ action: 'append', requestId, kind: 'works', items: firstWorkBatch }).ok, true, 'replayed batches should be idempotent');
-for (let offset = 4; offset < 500; offset += 4) {
-  assert.equal(post({ action: 'append', requestId, kind: 'works', items: Array.from({ length: 4 }, (_, index) => makeWork(offset + index)) }).ok, true);
+for (let offset = 4; offset < 501; offset += 4) {
+  const count = Math.min(4, 501 - offset);
+  assert.equal(post({ action: 'append', requestId, kind: 'works', items: Array.from({ length: count }, (_, index) => makeWork(offset + index)) }).ok, true);
 }
-for (let offset = 0; offset < 500; offset += 4) {
-  assert.equal(post({ action: 'append', requestId, kind: 'certificates', items: Array.from({ length: 4 }, (_, index) => makeCertificate(offset + index)) }).ok, true);
+for (let offset = 0; offset < 501; offset += 4) {
+  const count = Math.min(4, 501 - offset);
+  assert.equal(post({ action: 'append', requestId, kind: 'certificates', items: Array.from({ length: count }, (_, index) => makeCertificate(offset + index)) }).ok, true);
 }
 assert.equal(post({
   action: 'append', requestId, kind: 'interviews', items: [makeInterview(0), makeInterview(1)]
@@ -370,16 +371,16 @@ assert.equal(post({
 assert.equal(post({
   action: 'append', requestId, kind: 'releases', items: [{ ...makeRelease(0), url: 'http://example.org/not-secure' }]
 }).ok, false, 'release links must be HTTPS when supplied');
-assert.equal(driveFiles.length, 1000, 'replaying a batch must not duplicate Drive files and metadata-only items must not create files');
+assert.equal(driveFiles.length, 1002, 'replaying a batch must not duplicate Drive files and metadata-only items must not create files');
 
 const completed = post({ action: 'complete', requestId });
 assert.equal(completed.ok, true);
 const status = getJsonp({ action: 'status', requestId }, 'statusCallback');
 assert.equal(status.status, 'complete');
-assert.equal(status.expectedWorks, 500);
-assert.equal(status.expectedCertificates, 500);
-assert.equal(status.savedWorks, 500);
-assert.equal(status.savedCertificates, 500);
+assert.equal(status.expectedWorks, 501);
+assert.equal(status.expectedCertificates, 501);
+assert.equal(status.savedWorks, 501);
+assert.equal(status.savedCertificates, 501);
 assert.equal(status.expectedInterviews, 2);
 assert.equal(status.savedInterviews, 2);
 assert.equal(status.expectedReleases, 2);
@@ -458,10 +459,12 @@ assert.equal(renewedArtist.expiresAt.slice(0, 10), '2099-12-31');
 approvedRequestRow[21] = publicArtist.expiresAt;
 const restoredArtist = getJsonp({ action: 'profiles' }, 'restoredAfterExpiryTestCallback').artists.find((artist) => artist.id === requestId);
 assert.ok(restoredArtist, 'the fixture expiry should be restored after testing manual renewal');
-assert.equal(publicArtist.stats.certificates, 500);
+assert.equal(publicArtist.stats.works, 501);
+assert.equal(publicArtist.works.length, 501, 'the public profile should expose every approved artwork beyond 500');
+assert.equal(publicArtist.stats.certificates, 501);
 assert.equal(publicArtist.stats.interviews, 1, 'only the explicitly selected interview should count publicly');
 assert.equal(publicArtist.stats.releases, 2, 'all request releases should count after approval');
-assert.equal(publicArtist.stats.achievements, 503, 'published interviews and releases are included in the achievement counter');
+assert.equal(publicArtist.stats.achievements, 504, 'all certificates, interviews, and releases count toward achievements');
 assert.equal(publicArtist.interviews.length, 1);
 assert.equal(publicArtist.interviews[0].title.en, 'Interview 2');
 assert.equal(publicArtist.releases.length, 2);
@@ -507,7 +510,7 @@ assert.deepEqual(publicArtist.certificates[0], {
 });
 assert.equal('fileUrl' in publicArtist.certificates[0], false, 'uploaded certificate documents should stay private by default');
 assert.equal(sharedDriveFiles.has('mock-file-1'), true, 'approved artwork images remain publicly readable');
-assert.equal(sharedDriveFiles.has('mock-file-501'), false, 'certificate documents must not be shared automatically');
+assert.equal(sharedDriveFiles.has('mock-file-502'), false, 'certificate documents must not be shared automatically');
 
 const editRequestId = 'REQ-2026-EDIT000000000001';
 assert.equal(post({
@@ -573,7 +576,8 @@ assert.equal(getJsonp({ action: 'artist-editor', requestId, token: redeemedLogin
 assert.equal(getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'reusedArtistLoginCallback').error,
   'artist-login-link-invalid', 'email sign-in links must be single-use');
 assert.equal(editor.counts.certificates, 1);
-assert.equal(editor.limits.maxNewWorks, 499);
+assert.equal('maxNewWorks' in editor.limits, false, 'works do not have a fixed remaining-item cap');
+assert.equal('maxNewCertificates' in editor.limits, false, 'certificates do not have a fixed remaining-item cap');
 assert.equal('contact' in editor, false, 'the artist editor must not expose contact details');
 const fullProfile = {
   exhibitionCount: 7,
@@ -783,9 +787,12 @@ assert.notEqual(rotatedLink.token, editLink.token);
 assert.equal(getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'expiredArtistEditLinkCallback').error, 'artist-edit-link-invalid', 'generating a replacement link should invalidate the old one');
 const fullPortfolioLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId }, 'fullPortfolioEditLinkCallback');
 const fullPortfolioEditor = getJsonp({ action: 'artist-editor', requestId, token: fullPortfolioLink.token }, 'fullPortfolioEditorCallback');
-assert.equal(fullPortfolioEditor.limits.maxNewWorks, 0, 'the 500-item work limit applies to approved artists');
-assert.equal(post({
-  action: 'artist-edit-start', requestId, token: fullPortfolioLink.token, changeId: 'EDIT-LIMIT-TEST-01',
-  profile: fullPortfolioEditor.profile, worksCount: 1, certificatesCount: 0
-}).ok, false, 'the Apps Script endpoint must reject artist edits beyond 500 works');
-console.log('OK Apps Script accepts large portfolios, enforces one-time email sign-in and scoped sessions, protects artist edits until approval, recovers interrupted approvals without duplicates, and keeps certificate files private');
+assert.equal('maxNewWorks' in fullPortfolioEditor.limits, false, 'artist-editor responses do not advertise a fixed work-count ceiling');
+const highCapacityEdit = post({
+  action: 'artist-edit-start', requestId, token: fullPortfolioLink.token, changeId: 'EDIT-LARGE-CAPACITY-01',
+  profile: fullPortfolioEditor.profile, worksCount: 501, certificatesCount: 501
+});
+assert.equal(highCapacityEdit.ok, true, 'Apps Script must accept artist edits adding more than 500 works and certificates');
+assert.equal(highCapacityEdit.expectedWorks, 501);
+assert.equal(highCapacityEdit.expectedCertificates, 501);
+console.log('OK Apps Script accepts portfolios beyond 500 works and certificates, enforces one-time email sign-in, protects artist edits until approval, recovers interrupted approvals, and keeps certificate files private');

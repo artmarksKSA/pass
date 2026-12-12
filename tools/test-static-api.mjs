@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../assets/js/static-api.js', import.meta.url), 'utf8');
-const seed = await readFile(new URL('../data/demo-registry.json', import.meta.url), 'utf8');
 const storage = new Map();
 const fixedNow = '2026-12-09T12:00:00.000Z';
 class TestDate extends Date {
@@ -12,13 +11,7 @@ class TestDate extends Date {
 }
 const location = new URL('https://preview.example/apply/');
 const document = { currentScript: { src: 'https://preview.example/assets/js/static-api.js?v=test' } };
-const nativeFetch = async (input) => {
-  const url = new URL(typeof input === 'string' ? input : (input.url || input.toString()));
-  if (url.pathname === '/data/demo-registry.json') {
-    return new Response(seed, { status: 200, headers: { 'Content-Type': 'application/json' } });
-  }
-  return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
-};
+const nativeFetch = async () => new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
 const window = { fetch: nativeFetch };
 const localStorage = {
   getItem(key) { return storage.get(key) || null; },
@@ -63,11 +56,11 @@ async function patch(path, body) {
   });
 }
 
-const artistId = 'AM-ARTIST-2026-0001';
-const legacyStoredState = JSON.parse(seed);
-legacyStoredState.artists[0].cardNumber = 'BM-2026-0001';
+const retiredArtistId = 'AM-ARTIST-2026-0001';
+const retiredApplicationId = 'REQ-DEMO-001';
+const artistId = 'TEST-ARTIST-001';
 const autoCardRequestId = 'REQ-2026-AUTO-CARD';
-legacyStoredState.applications.push({
+const autoCardRequest = {
   id: autoCardRequestId, submittedAt: fixedNow, status: 'pending',
   profile: {
     displayName: { ar: 'فنان جديد', en: 'New Artist' }, city: { ar: 'وارسو', en: 'Warsaw' },
@@ -76,31 +69,79 @@ legacyStoredState.applications.push({
   },
   contact: { email: 'new-artist@example.invalid', phone: '' },
   works: [], certificates: [], interviews: [], releases: [], reviewNote: '', artistId: null, cardNumber: ''
-});
-const legacyDemoProfile = legacyStoredState.artists[0].profile;
-legacyDemoProfile.bio = { ar: 'نبذة قديمة', en: 'Old sample bio' };
-legacyDemoProfile.image.url = '/assets/demo/artist-portrait.svg';
-legacyDemoProfile.socials.push(
-  { platform: 'facebook', url: 'https://facebook.com/demo.artist' },
-  { platform: 'linkedin', url: 'https://linkedin.com/in/demo-artist' },
-  { platform: 'youtube', url: 'https://youtube.com/@demoartist' },
-  { platform: 'tiktok', url: 'https://tiktok.com/@demoartist' },
-  { platform: 'behance', url: 'https://behance.net/demoartist' },
-  { platform: 'snapchat', url: 'https://snapchat.com/add/demoartist' }
-);
+};
+const testArtist = {
+  id: artistId,
+  cardNumber: 'AM-AP-0001',
+  active: true,
+  approvedAt: '2026-12-01T12:00:00.000Z',
+  expiresAt: '2027-12-01T12:00:00.000Z',
+  profile: {
+    displayName: { ar: 'فنان اختبار', en: 'Test Artist' },
+    city: { ar: 'وارسو', en: 'Warsaw' },
+    specialty: { ar: 'رسم', en: 'Drawing' },
+    bio: { ar: 'نبذة للاختبار', en: 'A test biography' },
+    exhibitionCount: 1,
+    socials: [{ platform: 'website', url: 'https://example.org/test-artist' }],
+    portfolioUrl: '',
+    image: { id: 'test-artist-image', name: 'artist.svg', type: 'image/svg+xml', size: 0, url: '/assets/icons/artist-at-work.svg?v=20261209bb' }
+  },
+  works: [{
+    id: 'TEST-WORK-01', title: { ar: 'عمل اختبار', en: 'Test Work' }, year: '2025',
+    medium: { ar: 'رسم', en: 'Drawing' }, description: { ar: '', en: '' },
+    file: { id: 'test-work-file', name: 'work.png', type: 'image/png', size: 9, url: 'data:image/png;base64,iVBORw0KGgo=' }, public: true
+  }],
+  certificates: [{
+    id: 'TEST-CERT-01', title: { ar: 'شهادة اختبار', en: 'Test Certificate' },
+    issuer: { ar: 'جهة اختبار', en: 'Test Body' }, year: '2025',
+    file: { id: 'test-certificate-file', name: 'certificate.pdf', type: 'application/pdf', size: 9, url: 'data:application/pdf;base64,JVBERi0xLjQ=' }, public: true
+  }],
+  interviews: [{ id: 'TEST-INTERVIEW-01', title: { ar: 'لقاء اختبار', en: 'Test Interview' }, url: 'https://example.org/interviews/test', public: true }],
+  releases: [{
+    id: 'TEST-RELEASE-01', type: { ar: 'كتاب', en: 'Book' }, title: { ar: 'إصدار اختبار', en: 'Test Release' },
+    description: { ar: 'وصف للاختبار', en: 'A test description' }, url: 'https://example.org/releases/test', public: true
+  }]
+};
+const retiredSampleApplication = {
+  id: retiredApplicationId, submittedAt: fixedNow, status: 'pending', artistId: retiredArtistId, cardNumber: '',
+  profile: {
+    displayName: { ar: '', en: '' }, city: { ar: '', en: '' }, specialty: { ar: '', en: '' },
+    bio: { ar: '', en: '' }, exhibitionCount: 0, socials: [], portfolioUrl: '', image: null
+  },
+  contact: { email: '', phone: '' }, works: [], certificates: [], interviews: [], releases: [], reviewNote: ''
+};
+const retiredSampleArtist = {
+  id: retiredArtistId, cardNumber: 'AM-AP-0001', active: true, applicationId: retiredApplicationId,
+  approvedAt: fixedNow, expiresAt: '2099-12-31T00:00:00.000Z',
+  profile: { displayName: { ar: '', en: '' }, city: { ar: '', en: '' }, specialty: { ar: '', en: '' }, bio: { ar: '', en: '' }, exhibitionCount: 0, socials: [], portfolioUrl: '', image: null },
+  works: [], certificates: [], interviews: [], releases: []
+};
+const legacyStoredState = {
+  applications: [retiredSampleApplication, autoCardRequest],
+  artists: [retiredSampleArtist, testArtist],
+  artistEdits: [{ id: 'EDIT-RETIRED-SAMPLE', changeId: 'EDIT-RETIRED-SAMPLE', requestId: retiredArtistId, artistId: retiredArtistId, status: 'pending' }],
+  artistEditTokens: { [retiredArtistId]: 'retired-token', [retiredApplicationId]: 'retired-token' }
+};
 storage.set('basamat.artist-registry.v1', JSON.stringify(legacyStoredState));
 const initialDashboard = await get('/api/admin/dashboard').then((response) => response.json());
-assert.equal(initialDashboard.artists?.[0]?.id, artistId);
-assert.equal(initialDashboard.artists[0].cardNumber, 'AM-AP-0001', 'old browser storage should migrate the demo card to the new public ID');
-assert.equal(initialDashboard.artists[0].profile.socials.length, 4, 'old browser storage should migrate the sample to four links');
-assert.equal(initialDashboard.artists[0].profile.image.url.endsWith('?v=20261209bb'), true, 'old browser storage should pick up the updated artist icon');
+assert.deepEqual(initialDashboard.artists.map((artist) => artist.id), [artistId], 'legacy cleanup must remove only the retired artist');
+assert.deepEqual(initialDashboard.applications.map((application) => application.id), [autoCardRequestId], 'legacy cleanup must remove its linked request');
+assert.equal(initialDashboard.pendingEdits.length, 0, 'artist edit records tied to the retired profile must be cleared');
+assert.equal(initialDashboard.artists[0].cardNumber, 'AM-AP-0001', 'unrelated existing artist records must remain available');
+assert.equal(initialDashboard.artists[0].profile.image.url.includes('/assets/icons/artist-at-work.svg?v=20261209bb'), true);
+assert.equal((await get(`/api/public-profile?id=${encodeURIComponent(retiredArtistId)}`)).status, 404, 'the retired artist ID must no longer resolve');
+const publicByCardNumber = await get('/api/public-profile?id=AM-AP-0001').then((response) => response.json());
+assert.equal(publicByCardNumber.artist.id, artistId, 'an unrelated artist may continue using an existing card number');
 const migratedStoredState = JSON.parse(storage.get('basamat.artist-registry.v1'));
-assert.equal(migratedStoredState.artists[0].cardNumber, 'AM-AP-0001', 'the card ID migration should persist to browser storage');
-assert.equal(migratedStoredState.artists[0].profile.socials.length, 4, 'the sample migration should persist without clearing other browser data');
-assert.deepEqual(migratedStoredState.artists[0].profile.bio, JSON.parse(seed).artists[0].profile.bio);
+assert.equal(migratedStoredState.legacySampleCleanupVersion, 1, 'legacy cleanup should run once and leave a migration marker');
+assert.equal(migratedStoredState.artists.some((artist) => artist.id === retiredArtistId), false);
+assert.equal(migratedStoredState.applications.some((application) => application.id === retiredApplicationId), false);
+assert.equal(migratedStoredState.artistEdits.some((edit) => edit.artistId === retiredArtistId), false);
+assert.equal(Object.hasOwn(migratedStoredState.artistEditTokens, retiredArtistId), false);
+assert.equal(Object.hasOwn(migratedStoredState.artistEditTokens, retiredApplicationId), false);
 const autoCardApproval = await patch(`/api/admin/applications/${encodeURIComponent(autoCardRequestId)}`, { action: 'approve' }).then((response) => response.json());
 assert.equal(autoCardApproval.ok, true);
-assert.equal(autoCardApproval.artist.cardNumber, 'AM-AP-0002', 'the static API should generate the next serial after the demo card');
+assert.equal(autoCardApproval.artist.cardNumber, 'AM-AP-0002', 'the static API should increment from the remaining artist records');
 assert.equal((await get('/api/public-profile?id=AM-AP-0002')).status, 200, 'the generated static card ID should resolve to its profile');
 const generated = await post('/api/admin/artist-edit-link', { requestId: artistId });
 const link = await generated.json();
@@ -112,17 +153,22 @@ assert.equal(invalidEditor.status, 403);
 const editorResponse = await get(`/api/artist-editor?requestId=${encodeURIComponent(link.requestId)}&token=${encodeURIComponent(link.token)}`);
 const editor = await editorResponse.json();
 assert.equal(editor.ok, true);
-assert.equal(editor.profile.exhibitionCount, 10);
-assert.equal(editor.profile.socials.length, 4, 'the sample profile should show exactly four contact links');
-assert.deepEqual(editor.profile.socials.map((item) => item.platform), ['instagram', 'x', 'website', 'store']);
-assert.equal(editor.profile.socials.some((item) => item.platform === 'store'), true, 'the static fallback should preserve an artist online-store link');
-assert.equal(editor.counts.works, 10);
-assert.equal(editor.limits.maxNewWorks, 490);
-assert.equal(editor.counts.interviews, 10, 'private and public links count against the edit limit');
-assert.equal(editor.limits.maxNewInterviews, 490);
-assert.equal(editor.counts.releases, 10);
-assert.equal(editor.limits.maxNewReleases, 490);
+assert.equal(editor.profile.exhibitionCount, 1);
+assert.deepEqual(editor.profile.socials, [{ platform: 'website', url: 'https://example.org/test-artist' }], 'the static fallback should preserve an unrelated artist profile');
+assert.equal(editor.counts.works, 1);
+assert.equal('maxNewWorks' in editor.limits, false, 'the static editor must not impose a fixed work-count ceiling');
+assert.equal('maxNewCertificates' in editor.limits, false, 'the static editor must not impose a fixed certificate-count ceiling');
+assert.equal(editor.counts.interviews, 1, 'private and public links count against the edit limit');
+assert.equal(editor.limits.maxNewInterviews, 499);
+assert.equal(editor.counts.releases, 1);
+assert.equal(editor.limits.maxNewReleases, 499);
 assert.equal('contact' in editor, false);
+const highCapacityStart = await post('/api/artist-edits', {
+  action: 'artist-edit-start', requestId: link.requestId, token: link.token,
+  changeId: 'EDIT-STATIC-LARGE-CAPACITY', profile: { exhibitionCount: editor.profile.exhibitionCount },
+  worksCount: 501, certificatesCount: 501
+}).then((response) => response.json());
+assert.equal(highCapacityStart.ok, true, 'the static editor backend must accept more than 500 works and certificates');
 
 const changeId = 'EDIT-STATIC-00000001';
 const proposedProfile = {
@@ -166,12 +212,12 @@ assert.equal((await post('/api/artist-edits', {
   items: [{ index: 0, title: { ar: 'رابط غير آمن', en: 'Insecure URL' }, url: 'http://example.org/insecure' }]
 }).then((response) => response.json())).ok, false, 'the local fallback must reject non-HTTPS interview links');
 const beforeApproval = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
-assert.equal(beforeApproval.artist.displayName.en, 'Demo Artist');
+assert.equal(beforeApproval.artist.displayName.en, 'Test Artist');
 assert.equal(beforeApproval.artist.expiresAt, '2027-12-01T12:00:00.000Z');
-assert.equal(beforeApproval.artist.stats.exhibitions, 10);
-assert.equal(beforeApproval.artist.works.length, 10);
-assert.equal(beforeApproval.artist.interviews.length, 10, 'unapproved interview additions stay hidden');
-assert.equal(beforeApproval.artist.releases.length, 10, 'unapproved release additions stay hidden');
+assert.equal(beforeApproval.artist.stats.exhibitions, 1);
+assert.equal(beforeApproval.artist.works.length, 1);
+assert.equal(beforeApproval.artist.interviews.length, 1, 'unapproved interview additions stay hidden');
+assert.equal(beforeApproval.artist.releases.length, 1, 'unapproved release additions stay hidden');
 assert.equal((await post('/api/artist-edits', {
   action: 'artist-edit-complete', requestId: link.requestId, token: link.token, changeId
 }).then((response) => response.json())).status, 'pending');
@@ -189,21 +235,21 @@ const approved = await patch(`/api/admin/artist-edits/${encodeURIComponent(chang
 assert.equal(approved.ok, true);
 const afterApproval = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(afterApproval.artist.expiresAt, beforeApproval.artist.expiresAt, 'approved artist edits must not renew the validity term');
-assert.equal(afterApproval.artist.displayName.en, 'Demo Artist', 'artist-edit proposals cannot change identity fields');
-assert.equal(afterApproval.artist.stats.works, 11);
-assert.equal(afterApproval.artist.stats.certificates, 11);
+assert.equal(afterApproval.artist.displayName.en, 'Test Artist', 'artist-edit proposals cannot change identity fields');
+assert.equal(afterApproval.artist.stats.works, 2);
+assert.equal(afterApproval.artist.stats.certificates, 2);
 assert.equal(afterApproval.artist.stats.exhibitions, 6);
-assert.equal(afterApproval.artist.stats.interviews, 11);
-assert.equal(afterApproval.artist.releases.length, 11, 'all approved artist-edit releases become public');
+assert.equal(afterApproval.artist.stats.interviews, 2);
+assert.equal(afterApproval.artist.releases.length, 2, 'all approved artist-edit releases become public');
 assert.equal(afterApproval.artist.releases.at(-1).type.en, 'Book');
 assert.equal(afterApproval.artist.releases.at(-1).title.en, 'Colors from Nature');
-assert.equal(afterApproval.artist.stats.releases, 11);
-assert.equal(afterApproval.artist.stats.achievements, 33, 'published interviews and releases count as achievements');
-assert.equal(afterApproval.artist.works.length, 11);
+assert.equal(afterApproval.artist.stats.releases, 2);
+assert.equal(afterApproval.artist.stats.achievements, 6, 'published interviews and releases count as achievements');
+assert.equal(afterApproval.artist.works.length, 2);
 assert.equal(afterApproval.artist.works.at(-1).title.en, 'Added Work');
-assert.equal(afterApproval.artist.certificates.length, 11);
+assert.equal(afterApproval.artist.certificates.length, 2);
 assert.equal(afterApproval.artist.certificates.at(-1).title.en, 'Added Certificate');
-assert.equal(afterApproval.artist.interviews.length, 11, 'only one of the two new links becomes public');
+assert.equal(afterApproval.artist.interviews.length, 2, 'only one of the two new links becomes public');
 assert.equal(afterApproval.artist.interviews.some((item) => item.title.en === 'Added Interview'), true);
 assert.equal(afterApproval.artist.interviews.some((item) => item.title.en === 'Private Interview'), false);
 assert.equal('fileUrl' in afterApproval.artist.certificates.at(-1), false);
@@ -227,10 +273,10 @@ const emptySelectionEdit = await patch(`/api/admin/artist-edits/${encodeURICompo
 }).then((response) => response.json());
 assert.equal(emptySelectionEdit.ok, true, JSON.stringify(emptySelectionEdit));
 const afterEmptySelection = await get(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
-assert.equal(afterEmptySelection.artist.interviews.length, 11, 'an empty edit selection must preserve all already public interviews');
+assert.equal(afterEmptySelection.artist.interviews.length, 2, 'an empty edit selection must preserve all already public interviews');
 assert.equal(afterEmptySelection.artist.interviews.some((item) => item.title.en === 'Unpublished Interview'), false);
-assert.equal(afterEmptySelection.artist.stats.interviews, 11);
-assert.equal(afterEmptySelection.artist.releases.length, 11, 'subsequent edit approvals preserve existing public releases');
+assert.equal(afterEmptySelection.artist.stats.interviews, 2);
+assert.equal(afterEmptySelection.artist.releases.length, 2, 'subsequent edit approvals preserve existing public releases');
 
 /* A browser interrupted after staging public rows must keep them hidden, then
    finish the same edit on retry without duplicating the item. */
@@ -260,8 +306,8 @@ storedState.artistEdits.push({
   status: 'approving',
   profile: { exhibitionCount: 7 },
   baseExhibitionCount: 6,
-  baseWorks: 11,
-  baseCertificates: 11,
+  baseWorks: 2,
+  baseCertificates: 2,
   baseInterviews: storedArtist.interviews.length,
   baseReleases: storedArtist.releases.length,
   expectedWorks: 1,
@@ -286,14 +332,14 @@ const recoveryPatch = async (path, body) => recoveryWindow.fetch(path, {
 });
 const privateDuringRecovery = await recoveryGet(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(privateDuringRecovery.artist.stats.exhibitions, 6, 'interrupted static approvals must preserve the previously published exhibition count');
-assert.equal(privateDuringRecovery.artist.works.length, 11, 'staged static works remain hidden until a retry completes');
+assert.equal(privateDuringRecovery.artist.works.length, 2, 'staged static works remain hidden until a retry completes');
 const interruptedDashboard = await recoveryGet('/api/admin/dashboard').then((response) => response.json());
 assert.equal(interruptedDashboard.pendingEdits.some((edit) => edit.changeId === recoveryChangeId && edit.status === 'approving'), true);
 const recoveryApproval = await recoveryPatch(`/api/admin/artist-edits/${encodeURIComponent(recoveryChangeId)}`, { decision: 'approve' }).then((response) => response.json());
 assert.equal(recoveryApproval.ok, true, JSON.stringify(recoveryApproval));
 const publicAfterRecovery = await recoveryGet(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json());
 assert.equal(publicAfterRecovery.artist.stats.exhibitions, 7);
-assert.equal(publicAfterRecovery.artist.works.length, 12, 'the retry should expose exactly one recovery work');
+assert.equal(publicAfterRecovery.artist.works.length, 3, 'the retry should expose exactly one recovery work');
 assert.equal(publicAfterRecovery.artist.works.at(-1).id, recoveryWorkId);
 
 const stateBeforeExpiry = JSON.parse(storage.get('basamat.artist-registry.v1'));

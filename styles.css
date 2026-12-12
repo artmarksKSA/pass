@@ -141,11 +141,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .home-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 34px; }
 .home-hero-actions .button { min-height: 52px; padding-inline: 30px; }
 
-.home-preview { display: grid; justify-items: stretch; }
-.home-preview-art { position: relative; width: 100%; margin: 0; overflow: hidden; aspect-ratio: 752 / 416; border-radius: 0; }
-.home-preview-art-image { display: block; width: 100%; height: 100%; object-fit: cover; }
-.home-preview-serial { position: absolute; inset-block-start: 14px; right: 14px; color: #F2EDE2; direction: ltr; font-size: 13px; font-weight: 800; line-height: 1; text-shadow: 0 1px 4px rgba(0, 0, 0, .72); white-space: nowrap; }
-.home-preview-serial bdi { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.home-brand-visual { display: grid; justify-items: stretch; }
+.home-brand-art { width: 100%; margin: 0; overflow: hidden; aspect-ratio: 752 / 416; }
+.home-brand-art-image { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* Index of paths */
 .path-index { padding-block: clamp(22px, 3vw, 40px) clamp(30px, 4vw, 60px); border-top: 1px solid var(--line); }
@@ -155,13 +153,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .index-list { display: grid; }
 .index-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: clamp(14px, 2.4vw, 34px); padding: 24px 4px; transition: background .16s ease, padding .16s ease; }
 .index-list li + li { border-top: 1px solid var(--line); }
-.index-row:hover { background: var(--surface); padding-inline: 18px; }
+.index-row[href]:hover { background: var(--surface); padding-inline: 18px; }
 .index-num { color: var(--petrol); font-size: clamp(30px, 3.4vw, 44px); font-weight: 800; line-height: 1; direction: ltr; text-align: center; }
 .index-body { display: grid; gap: 4px; }
 .index-body strong { font-size: clamp(19px, 2vw, 25px); font-weight: 800; line-height: 1.35; }
 .index-body span { color: var(--ink-soft); font-size: 14.5px; }
 .index-arrow { color: var(--muted); font-size: 22px; transition: transform .16s ease, color .16s ease; }
-.index-row:hover .index-arrow { color: var(--petrol); transform: translateX(-6px); }
+.index-row[href]:hover .index-arrow { color: var(--petrol); transform: translateX(-6px); }
 
 .prototype-note { display: flex; align-items: flex-start; gap: 12px; margin-block-start: clamp(18px, 3vw, 40px); padding: 18px 22px; border-radius: var(--r-md); color: var(--ink-soft); background: var(--surface-soft); font-size: 14px; line-height: 1.8; }
 .prototype-note p { margin: 0; }
@@ -183,6 +181,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .site-colophon .footer-brand { display: inline-flex; align-items: center; justify-self: center; }
 .site-colophon .footer-brand img { display: block; width: 88px; height: auto; object-fit: contain; }
 .site-colophon .footer-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: clamp(14px, 2.4vw, 30px); }
+.home-footer .footer-brand { grid-column: 2; }
+.home-footer .footer-end { grid-column: 3; }
 .site-colophon .footer-legal { display: grid; gap: 5px; justify-items: end; }
 .footer-qr-group { display: inline-flex; align-items: flex-end; gap: 10px; }
 .footer-qr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .05em; text-decoration: none; }
@@ -207,7 +207,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
   .site-header { flex-wrap: wrap; padding-block: 16px; }
   .masthead-nav { order: 3; width: 100%; margin-inline-start: 0; }
   .home-hero { grid-template-columns: minmax(0, 1fr); }
-  .home-preview { max-width: 520px; }
+  .home-brand-visual { max-width: 520px; }
 }
 @media (max-width: 720px) {
   body { font-size: 16px; }
@@ -216,7 +216,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
   .home-hero h1 { font-size: clamp(34px, 9.4vw, 52px); }
   .home-hero-copy > p { font-size: 16px; }
   .home-hero-actions .button { width: 100%; }
-  .home-preview-serial { inset-block-start: 10px; right: 10px; font-size: 12px; }
   .index-row { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 10px; padding-block: 18px; }
   .index-body strong { font-size: 18px; }
   .index-body span { font-size: 13.5px; }

@@ -17,6 +17,6 @@ This project adopts `design-taste-frontend` from [Leonxlnx/taste-skill](https://
 
 ## Product rules that override the skill
 
-- No horizontal rules anywhere: not in CSS, not in the demo SVG assets.
+- No horizontal rules anywhere: not in CSS or SVG assets.
 - Arabic/English switching on the application form, the admin dashboard and the public profile.
 - The scanned profile opens with the artist photo or logo and then the bio; it never shows private contact data and carries no join-artist call to action.

@@ -1,12 +1,9 @@
 /*
- * Static fallback for the published demo (GitHub Pages).
+ * Static fallback for published pages without a backend.
  *
- * The repository ships a small Node server for local development. On GitHub Pages
- * there is no server, so every /api/... request is first sent to the origin: when
- * the origin answers with JSON (the development server, or any real backend) that
- * answer is used as-is. When it answers with a page or nothing at all, the request
- * is served from the browser's localStorage instead, so submitting, reviewing and
- * publishing a demo artist still work. Nothing leaves the device.
+ * Every /api/... request is sent to the origin first. When there is no JSON API,
+ * submissions and reviews are handled in the browser and saved to localStorage.
+ * The local registry starts empty, and nothing leaves the device.
  */
 (function () {
   'use strict';
@@ -18,6 +15,7 @@
   window.__SITE_BASE__ = siteBasePath;
 
   const STORE_KEY = 'basamat.artist-registry.v1';
+  const MAX_OPTIONAL_ITEMS_PER_TYPE = 500;
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`);
   const addOneCalendarYear = (value) => {
@@ -67,33 +65,30 @@
     return assetUrl(file.url);
   }
 
-  function loadSeed() {
-    if (!scriptUrl) return Promise.resolve({ applications: [], artists: [] });
-    return nativeFetch(new URL('../../data/demo-registry.json', scriptUrl), { headers: { Accept: 'application/json' } })
-      .then((response) => (response.ok ? response.json() : { applications: [], artists: [] }))
-      .catch(() => ({ applications: [], artists: [] }));
+  const LEGACY_SAMPLE_CLEANUP_VERSION = 1;
+  const LEGACY_SAMPLE_ARTIST_ID = 'AM-ARTIST-2026-0001';
+  const LEGACY_SAMPLE_APPLICATION_ID = 'REQ-DEMO-001';
+
+  function removeLegacySample(current) {
+    if (Number(current.legacySampleCleanupVersion) >= LEGACY_SAMPLE_CLEANUP_VERSION) return false;
+    current.artists = current.artists.filter((artist) => artist.id !== LEGACY_SAMPLE_ARTIST_ID);
+    current.applications = current.applications.filter((application) => application.id !== LEGACY_SAMPLE_APPLICATION_ID
+      && application.artistId !== LEGACY_SAMPLE_ARTIST_ID);
+    current.artistEdits = current.artistEdits.filter((edit) => edit.artistId !== LEGACY_SAMPLE_ARTIST_ID
+      && edit.requestId !== LEGACY_SAMPLE_ARTIST_ID && edit.requestId !== LEGACY_SAMPLE_APPLICATION_ID);
+    delete current.artistEditTokens[LEGACY_SAMPLE_ARTIST_ID];
+    delete current.artistEditTokens[LEGACY_SAMPLE_APPLICATION_ID];
+    current.legacySampleCleanupVersion = LEGACY_SAMPLE_CLEANUP_VERSION;
+    return true;
   }
 
-  function syncDemoArtistFromSeed(current, seed) {
-    const demoSeed = (seed.artists || []).find((artist) => artist.id === 'AM-ARTIST-2026-0001');
-    const storedDemo = (current.artists || []).find((artist) => artist.id === 'AM-ARTIST-2026-0001');
-    if (!demoSeed?.profile || !storedDemo?.profile) return false;
-    const fields = ['bio', 'image', 'socials'];
-    const changed = fields.some((field) => JSON.stringify(storedDemo.profile[field])
-      !== JSON.stringify(demoSeed.profile[field]));
-    const migrateLegacyCardNumber = storedDemo.cardNumber === 'BM-2026-0001'
-      && storedDemo.cardNumber !== demoSeed.cardNumber;
-    if (!changed && !migrateLegacyCardNumber) return false;
-    fields.forEach((field) => {
-      storedDemo.profile[field] = clone(demoSeed.profile[field]);
-    });
-    if (migrateLegacyCardNumber) storedDemo.cardNumber = demoSeed.cardNumber;
-    return true;
+  function emptyState() {
+    return { applications: [], artists: [], artistEdits: [], artistEditTokens: {}, legacySampleCleanupVersion: LEGACY_SAMPLE_CLEANUP_VERSION };
   }
 
   function state() {
     if (!statePromise) {
-      statePromise = loadSeed().then((seed) => {
+      statePromise = Promise.resolve().then(() => {
         try {
           const stored = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
           if (stored && Array.isArray(stored.applications) && Array.isArray(stored.artists)) {
@@ -102,13 +97,13 @@
               artistEdits: Array.isArray(stored.artistEdits) ? stored.artistEdits : [],
               artistEditTokens: stored.artistEditTokens && typeof stored.artistEditTokens === 'object' ? stored.artistEditTokens : {}
             };
-            if (syncDemoArtistFromSeed(current, seed)) save(current);
+            if (removeLegacySample(current)) save(current);
             return current;
           }
         } catch {
-          /* Storage can be unavailable in private modes; the demo still works in memory. */
+          /* Storage can be unavailable in private modes; local submissions still work in memory. */
         }
-        return { applications: clone(seed.applications || []), artists: clone(seed.artists || []), artistEdits: [], artistEditTokens: {} };
+        return emptyState();
       });
     }
     return statePromise;
@@ -118,7 +113,7 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(current));
     } catch {
-      /* Quota exceeded: keep the demo running in memory for this visit. */
+      /* Quota exceeded: keep this browser-local state in memory for this visit. */
     }
   }
 
@@ -481,11 +476,8 @@
       },
       counts: { works: works.length, certificates: certificates.length, interviews: interviews.length, releases: releases.length },
       limits: {
-        maxItemsPerType: 500,
-        maxNewWorks: Math.max(0, 500 - works.length),
-        maxNewCertificates: Math.max(0, 500 - certificates.length),
-        maxNewInterviews: Math.max(0, 500 - interviews.length),
-        maxNewReleases: Math.max(0, 500 - releases.length)
+        maxNewInterviews: Math.max(0, MAX_OPTIONAL_ITEMS_PER_TYPE - interviews.length),
+        maxNewReleases: Math.max(0, MAX_OPTIONAL_ITEMS_PER_TYPE - releases.length)
       },
       pendingEdit: pendingEdit ? { changeId: pendingEdit.changeId, status: pendingEdit.status, submittedAt: pendingEdit.submittedAt } : null
     };
@@ -503,10 +495,10 @@
     const exhibitionCount = Number(rawProfile.exhibitionCount);
     const profile = { exhibitionCount };
     if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)
-      || !Number.isSafeInteger(worksCount) || worksCount < 0 || worksCount > 500
-      || !Number.isSafeInteger(certificatesCount) || certificatesCount < 0 || certificatesCount > 500
-      || !Number.isSafeInteger(interviewsCount) || interviewsCount < 0 || interviewsCount > 500
-      || !Number.isSafeInteger(releasesCount) || releasesCount < 0 || releasesCount > 500
+      || !Number.isSafeInteger(worksCount) || worksCount < 0
+      || !Number.isSafeInteger(certificatesCount) || certificatesCount < 0
+      || !Number.isSafeInteger(interviewsCount) || interviewsCount < 0 || interviewsCount > MAX_OPTIONAL_ITEMS_PER_TYPE
+      || !Number.isSafeInteger(releasesCount) || releasesCount < 0 || releasesCount > MAX_OPTIONAL_ITEMS_PER_TYPE
       || !Number.isSafeInteger(exhibitionCount) || exhibitionCount < 0 || exhibitionCount > 9999) {
       return { ok: false, error: 'بيانات التعديل أو عدد الأعمال والشهادات غير صالح.' };
     }
@@ -514,9 +506,11 @@
     const certificates = resolved.artist.certificates || [];
     const interviews = resolved.artist.interviews || [];
     const releases = resolved.artist.releases || [];
-    if (works.length + worksCount > 500 || certificates.length + certificatesCount > 500
-      || interviews.length + interviewsCount > 500 || releases.length + releasesCount > 500) {
-      return { ok: false, error: 'يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.' };
+    if (!Number.isSafeInteger(works.length + worksCount)
+      || !Number.isSafeInteger(certificates.length + certificatesCount)
+      || interviews.length + interviewsCount > MAX_OPTIONAL_ITEMS_PER_TYPE
+      || releases.length + releasesCount > MAX_OPTIONAL_ITEMS_PER_TYPE) {
+      return { ok: false, error: 'تجاوز عدد المشاركات الإعلامية أو الإصدارات الحد المسموح.' };
     }
     current.artistEdits ||= [];
     const same = current.artistEdits.find((edit) => edit.changeId === changeId);
@@ -626,9 +620,16 @@
     if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
     const edit = current.artistEdits.find((item) => item.changeId === body.changeId && item.requestId === resolved.requestId && item.status === 'uploading');
     if (!edit) return { ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' };
-    const complete = (items, expected) => items.length === expected
-      && new Set(items.map((item) => item.index)).size === expected
-      && Array.from({ length: expected }, (_, index) => items.some((item) => item.index === index));
+    const complete = (items, expected) => {
+      if (!Array.isArray(items) || !Number.isSafeInteger(expected) || expected < 0 || items.length !== expected) return false;
+      const orders = new Set();
+      for (const item of items) {
+        const index = item?.index;
+        if (!Number.isSafeInteger(index) || index < 0 || index >= expected || orders.has(index)) return false;
+        orders.add(index);
+      }
+      return orders.size === expected;
+    };
     if (!complete(edit.works, edit.expectedWorks) || !complete(edit.certificates, edit.expectedCertificates)
       || !complete(edit.interviews || [], edit.expectedInterviews || 0)
       || !complete(edit.releases || [], edit.expectedReleases || 0)) return { ok: false, error: 'لم يكتمل رفع كل العناصر.' };
@@ -817,4 +818,6 @@
       return jsonResponse(400, { ok: false, error: error instanceof Error ? error.message : 'تعذر حفظ الطلب.' });
     }
   };
+
+  void state();
 })();

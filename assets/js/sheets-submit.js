@@ -1,14 +1,14 @@
 /*
  * Sends applications to Google Sheets through Apps Script. Large submissions
- * use small sequential batches so portfolios with hundreds of files stay under
- * the web app's request-size limit.
+ * use small sequential batches to stay under request-size limits and recover
+ * cleanly if an upload is interrupted.
  */
 
-import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209aq';
+import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ba';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
-const MAX_ITEMS_PER_TYPE = 500;
+const MAX_OPTIONAL_ITEMS_PER_TYPE = 500;
 const BATCH_SIZE = 4;
 const LEGACY_MAX_ITEMS_PER_TYPE = 4;
 const EXTENSION_BY_MIME = new Map([
@@ -70,7 +70,7 @@ async function filePart(file, name) {
 
 function interviewRecords(value) {
   if (!Array.isArray(value)) return [];
-  if (value.length > MAX_ITEMS_PER_TYPE) throw new Error('application-item-limit');
+  if (value.length > MAX_OPTIONAL_ITEMS_PER_TYPE) throw new Error('application-item-limit');
   return value.map((item) => {
     if (!item || typeof item !== 'object') throw new Error('interview-url-invalid');
     if (typeof item.url !== 'string') throw new Error('interview-url-invalid');
@@ -99,7 +99,7 @@ function hasLocalizedText(value, maxLength) {
 function releaseRecords(value) {
   if (value == null) return [];
   if (!Array.isArray(value)) throw new Error('release-records-invalid');
-  if (value.length > MAX_ITEMS_PER_TYPE) throw new Error('application-item-limit');
+  if (value.length > MAX_OPTIONAL_ITEMS_PER_TYPE) throw new Error('application-item-limit');
   return value.map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('release-record-invalid');
     if (!hasLocalizedText(item.type, 60)) throw new Error('release-type-required');
@@ -205,12 +205,9 @@ export async function submitArtistEditInChunks(url, {
   const certificates = Array.isArray(certificateRecords) ? certificateRecords : [];
   const interviews = interviewRecords(interviewRecordsInput);
   const releases = releaseRecords(releaseRecordsInput);
-  const maxNewWorks = Math.max(0, Number(limits.maxNewWorks ?? MAX_ITEMS_PER_TYPE));
-  const maxNewCertificates = Math.max(0, Number(limits.maxNewCertificates ?? MAX_ITEMS_PER_TYPE));
-  const maxNewInterviews = Math.max(0, Number(limits.maxNewInterviews ?? MAX_ITEMS_PER_TYPE));
-  const maxNewReleases = Math.max(0, Number(limits.maxNewReleases ?? MAX_ITEMS_PER_TYPE));
-  if (works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE || interviews.length > MAX_ITEMS_PER_TYPE
-    || releases.length > MAX_ITEMS_PER_TYPE || works.length > maxNewWorks || certificates.length > maxNewCertificates
+  const maxNewInterviews = Math.max(0, Number(limits.maxNewInterviews ?? MAX_OPTIONAL_ITEMS_PER_TYPE));
+  const maxNewReleases = Math.max(0, Number(limits.maxNewReleases ?? MAX_OPTIONAL_ITEMS_PER_TYPE));
+  if (interviews.length > MAX_OPTIONAL_ITEMS_PER_TYPE || releases.length > MAX_OPTIONAL_ITEMS_PER_TYPE
     || interviews.length > maxNewInterviews || releases.length > maxNewReleases) {
     throw new Error('application-item-limit');
   }
@@ -220,8 +217,10 @@ export async function submitArtistEditInChunks(url, {
     throw new Error('application-files-missing');
   }
 
-  if (url && (interviews.length || releases.length)) {
+  let batchSize = BATCH_SIZE;
+  if (url) {
     const capabilities = await loadSubmissionCapabilities();
+    batchSize = Math.min(BATCH_SIZE, capabilities.maxItemsPerChunk);
     if (interviews.length && Number(capabilities.interviewProtocol) !== 1) throw new Error('sheets-interviews-outdated');
     if (releases.length && Number(capabilities.releaseProtocol) !== 1) throw new Error('sheets-releases-outdated');
   }
@@ -236,7 +235,6 @@ export async function submitArtistEditInChunks(url, {
   });
   if (!start?.ok) throw new Error(start?.error || 'sheets-error');
 
-  const batchSize = BATCH_SIZE;
   const totalItems = works.length + certificates.length + interviews.length + releases.length;
   let uploadedItems = 0;
   const onBatchUploaded = (count, kind) => {
@@ -286,8 +284,8 @@ export async function submitApplicationInChunks(url, {
   const certificates = Array.isArray(payload?.certificates) ? payload.certificates : [];
   const interviews = interviewRecords(payload?.interviews);
   const releases = releaseRecords(payload?.releases);
-  if (works.length < 1 || works.length > MAX_ITEMS_PER_TYPE || certificates.length > MAX_ITEMS_PER_TYPE
-    || interviews.length > MAX_ITEMS_PER_TYPE || releases.length > MAX_ITEMS_PER_TYPE) {
+  if (works.length < 1 || interviews.length > MAX_OPTIONAL_ITEMS_PER_TYPE
+    || releases.length > MAX_OPTIONAL_ITEMS_PER_TYPE) {
     throw new Error('application-item-limit');
   }
   if (!Array.isArray(workFiles) || workFiles.length !== works.length
@@ -306,9 +304,6 @@ export async function submitApplicationInChunks(url, {
       return submitToSheets(url, legacyPayload);
     }
     throw new Error('sheets-upload-protocol-outdated');
-  }
-  if (Math.max(works.length, certificates.length, interviews.length, releases.length) > Math.min(MAX_ITEMS_PER_TYPE, capabilities.maxItemsPerType)) {
-    throw new Error('application-item-limit');
   }
   if (interviews.length && Number(capabilities.interviewProtocol) !== 1) {
     throw new Error('sheets-interviews-outdated');

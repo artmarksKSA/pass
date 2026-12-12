@@ -196,7 +196,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209ce/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cf/);
   assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -326,7 +326,7 @@ try {
   assert.match(profileStyles, /background-blend-mode: soft-light, normal;/, 'the paper grain should blend gently without replacing the folder colors');
   assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');
   assert.doesNotMatch(profileStyles, /--tab-fill: repeating-linear-gradient/, 'the folder ribbons should not use the rejected diagonal-line texture');
-  assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: var\(--tab-inline-start\); \}/, 'folder lips and labels should share the right-aligned starting edge');
+  assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: calc\(var\(--tab-inline-start\) \+ var\(--tab-offset, 0%\)\); \}/, 'folder lips and labels should offset from their right-aligned starting edge');
   assert.match(profileStyles, /\.profile-tab::before \{[\s\S]*height: calc\(var\(--tab-lip-height\) \+ 1px\);[\s\S]*-webkit-mask-image: url\("\.\.\/assets\/archive-folder-tab-mask\.svg"\);[\s\S]*mask-image: url\("\.\.\/assets\/archive-folder-tab-mask\.svg"\);[\s\S]*mask-size: 100% 100%;/, 'folder tab lips should use the rounded SVG contour and overlap the body without a seam');
   assert.doesNotMatch(profileStyles, /clip-path: polygon|\.profile-tab::before \{[^}]*border-radius/, 'raised folder lips should use the smooth contour rather than sharp or pill-shaped corners');
   assert.match(profileStyles, /\.profile-tab-label \{[^}]*inset-block-start: calc\(0px - var\(--tab-lip-height\) \+ 2px\);[^}]*align-items: center;[^}]*justify-content: center;[^}]*width: var\(--tab-width\);[^}]*min-height: calc\(var\(--tab-lip-height\) - 4px\);[^}]*padding-inline: 8px;[^}]*box-sizing: border-box;[^}]*font-family: var\(--font-display\);[^}]*font-size: clamp\(18px, 1\.6vw, 23px\);[^}]*text-align: center;[^}]*text-wrap: balance;[^}]*transform: translateY\(2px\);/, 'folder titles should stay centered and grow slightly with their tabs');
@@ -334,7 +334,7 @@ try {
   assert.match(profileStyles, /\.profile-tab-count \{[^}]*color: currentColor;[^}]*font-size: 25px;[^}]*font-variant-numeric: tabular-nums;/, 'the item counts should be larger and keep the folder text color');
   assert.match(profileStyles, /\.profile-tab-index \{[^}]*font-size: 23px;[^}]*font-variant-numeric: tabular-nums;/, 'the folder sequence numbers should also be easier to read');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*border-block-end: 1px solid rgba\(32, 40, 32, \.17\);/, 'folder rows should retain a light separating rule');
-  assert.doesNotMatch(profileStyles, /--tab-offset:/, 'all folder tabs should align on the same right edge rather than stagger separately');
+  for (const [kind, offset] of [['works', '0%'], ['certificates', '6%'], ['interviews', '2%'], ['releases', '8%'], ['socials', '4%']]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-offset: ${offset};`), `the ${kind} tab should stagger after starting at the archive heading's right edge`);
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(21%, 280px\);[\s\S]*--tab-inline-start: max\(32px, calc\(\(100% - 1200px\) \/ 2\)\);/, 'desktop folder tabs should line up with the archive heading on the right');
   assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-width: min\(34%, 210px\); --tab-inline-start: 18px;/, 'tablet folder tabs should align with the heading on the right');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-width: min\(48%, 180px\);/, 'mobile folder tabs should keep their right alignment at a readable size');

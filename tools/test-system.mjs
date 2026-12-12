@@ -183,8 +183,8 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bi/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bb/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bm/);
+  assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
@@ -293,6 +293,23 @@ try {
   assert.doesNotMatch(profileScript, /تقديم فنان|طلب انضمام فنان/, 'the scanned profile is focused on the artist');
   assert.doesNotMatch(profileScript, /اعتماد وخصوصية|هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/, 'the scanned profile must not show the application privacy note');
   assert.match(profileScript, /artist-portrait/, 'the scanned profile should open with the artist photo or logo');
+  assert.match(profileScript, /role="tablist" aria-labelledby="profile-sections-heading" aria-orientation="horizontal"/, 'the artist archive should expose its horizontal tab strip accessibly');
+  assert.match(profileScript, /role="tab" aria-selected=/, 'each portfolio folder should expose its selected state');
+  assert.match(profileScript, /aria-controls="profile-tab-content"/, 'each tab should point to the active content panel');
+  assert.match(profileScript, /role="tabpanel" aria-labelledby=/, 'the selected portfolio folder should label its content panel');
+  assert.match(profileScript, /data-profile-tab="\$\{section\.kind\}"/, 'tab activation should be bound to the selected collection');
+  assert.match(profileScript, /const isRtl = getComputedStyle\(currentTab\)\.direction === 'rtl'/, 'horizontal tab navigation should respect RTL and LTR direction');
+  assert.match(profileScript, /event\.key === 'ArrowRight'[\s\S]*?event\.key === 'ArrowLeft'/, 'the horizontal tabs should use left/right arrow navigation');
+  assert.match(profileScript, /activeSection = tabs\[nextIndex\]\.dataset\.profileTab/, 'the tabs should support arrow and Home/End keyboard navigation');
+  for (const color of ['#202820', '#3E4C35', '#6D7965', '#B7BCA5', '#D0D5BE', '#F3EBD8']) assert.ok(profileStyles.includes(color), `the artist profile should use the brush-reference palette color ${color}`);
+  assert.match(profileStyles, /\.profile-tab\[aria-selected="true"\]/, 'the active folder should be visually distinct');
+  assert.match(profileStyles, /\.profile-archive \{ width: 100vw;[\s\S]*margin-inline: calc\(50% - 50vw\);/, 'the archive ribbons should run edge-to-edge like the reference');
+  assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 46px;[\s\S]*padding-block-start: var\(--tab-lip-height\);/, 'the archive should use raised horizontal folder bands');
+  assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 88px;/, 'each archive folder should span the available width like the reference');
+  assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: var\(--tab-inset\); \}/, 'folder labels should sit in alternating raised tabs');
+  for (const [kind, offset] of [['works', 9], ['certificates', 48], ['interviews', 35], ['releases', 59], ['socials', 29]]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-inset: ${offset}%;`), `the ${kind} folder tab should use the source-inspired staggered placement`);
+  assert.match(profileStyles, /\.profile-archive-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);/, 'the selected archive content should follow the full-width folder bands');
+  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-lip-height: 37px;[\s\S]*min-height: 70px;/, 'the alternating horizontal archive bands should stay compact and readable on mobile');
   assert.match(profileScript, /data-work-preview/, 'artwork images should open a full-size preview');
   assert.match(profileScript, /dialog\.showModal\(\)/, 'the artwork preview should open as an accessible modal');
   assert.match(profileScript, /href="\$\{escapeHtml\(imageUrl\)\}" target="_blank"/, 'each image should keep a full-size link as a fallback');

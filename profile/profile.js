@@ -26,6 +26,7 @@ const INTERVIEWS_PER_PAGE = 5;
 const RELEASES_PER_PAGE = 5;
 const profilePageIndex = { works: 0, certificates: 0, interviews: 0, releases: 0 };
 let activeCollection = '';
+let activeSection = 'works';
 const expanded = { bio: false };
 const expandedDescriptions = new Set();
 
@@ -34,6 +35,14 @@ const strings = {
     brandName: 'بصمات فن',
     docTitle: 'مساحة الفنان',
     profileTitle: 'مساحة الفنان',
+    profileArchiveKicker: 'الأرشيف الفني',
+    profileSections: 'أقسام الملف الفني',
+    profileSectionsHint: 'اختر ملفًا لعرض محتواه',
+    worksTab: 'الأعمال',
+    certificatesTab: 'الشهادات',
+    interviewsTab: 'الحضور الإعلامي',
+    releasesTab: 'الإصدارات',
+    socialsTab: 'روابط الفنان',
     skip: 'انتقل إلى مساحة الفنان',
     languageLabel: 'اللغة',
     loading: 'يتم تجهيز مساحة الفنان…',
@@ -139,6 +148,14 @@ const strings = {
     brandName: 'Basamat Fann',
     docTitle: 'Artist Profile',
     profileTitle: 'Artist Profile',
+    profileArchiveKicker: 'THE ARTIST ARCHIVE',
+    profileSections: 'Inside the portfolio',
+    profileSectionsHint: 'Choose a folder to explore',
+    worksTab: 'Artworks',
+    certificatesTab: 'Certificates',
+    interviewsTab: 'Media',
+    releasesTab: 'Releases',
+    socialsTab: 'Artist links',
     skip: 'Skip to the artist profile',
     languageLabel: 'Language',
     loading: 'Preparing the artist profile…',
@@ -574,6 +591,32 @@ function renderProfile(artist) {
   const portrait = portraitUrl
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
     : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="${escapeHtml(artistPortraitFallbackUrl)}" alt="" data-artist-icon-fallback /></div>`;
+  const socials = Array.isArray(artist.socials)
+    ? artist.socials.filter((item) => item && typeof item.url === 'string' && /^https:\/\//i.test(item.url))
+    : [];
+  const socialLinks = renderSocials(socials);
+  const sectionContent = {
+    works: `<section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${renderMoreButton('works', works.length, WORKS_PER_PAGE)}</section>`,
+    certificates: `<section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderMoreButton('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>`,
+    interviews: interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderMoreButton('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : '',
+    releases: releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderMoreButton('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : '',
+    socials: socialLinks ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${socialLinks}</section>` : ''
+  };
+  const profileSections = [
+    { kind: 'works', title: t('worksTab'), count: works.length, content: sectionContent.works },
+    { kind: 'certificates', title: t('certificatesTab'), count: certificates.length, content: sectionContent.certificates },
+    ...(interviewsCount ? [{ kind: 'interviews', title: t('interviewsTab'), count: interviewsCount, content: sectionContent.interviews }] : []),
+    ...(releasesCount ? [{ kind: 'releases', title: t('releasesTab'), count: releasesCount, content: sectionContent.releases }] : []),
+    ...(socialLinks ? [{ kind: 'socials', title: t('socialsTab'), count: socials.length, content: sectionContent.socials }] : [])
+  ];
+  if (!profileSections.some((section) => section.kind === activeSection)) activeSection = profileSections[0]?.kind || 'works';
+  const profileTabs = profileSections.map((section, index) => {
+    const selected = section.kind === activeSection;
+    const count = formatCount(section.count);
+    return `<button class="profile-tab${selected ? ' is-active' : ''}" type="button" id="profile-tab-${section.kind}" role="tab" aria-selected="${selected}" aria-controls="profile-tab-content" aria-label="${escapeHtml(`${section.title} (${count})`)}" tabindex="${selected ? '0' : '-1'}" data-profile-tab="${section.kind}"><span class="profile-tab-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><span class="profile-tab-label">${escapeHtml(section.title)}</span><span class="profile-tab-count" aria-hidden="true">${escapeHtml(count)}</span></button>`;
+  }).join('');
+  const activeProfileSection = profileSections.find((section) => section.kind === activeSection) || profileSections[0];
+  const activeProfileContent = activeProfileSection?.content || sectionContent.works;
   document.title = `${displayName} | ${t('profileTitle')}`;
   const entrance = hasRendered ? '' : ' data-enter';
   const mediaEntrance = hasRendered ? '' : ' data-enter-media';
@@ -590,13 +633,16 @@ function renderProfile(artist) {
         </div>
       </section>
       <div class="profile-content-column">
-        <section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${renderMoreButton('works', works.length, WORKS_PER_PAGE)}</section>
-        <div class="profile-lower-grid">
-          <section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderMoreButton('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>
-        </div>
-        ${interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderMoreButton('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : ''}
-        ${releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderMoreButton('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : ''}
-        ${renderSocials(artist.socials) ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${renderSocials(artist.socials)}</section>` : ''}
+        <section class="profile-archive" aria-labelledby="profile-sections-heading">
+          <div class="profile-archive-heading">
+            <div><span class="section-kicker">${escapeHtml(t('profileArchiveKicker'))}</span><h2 id="profile-sections-heading">${escapeHtml(t('profileSections'))}</h2></div>
+            <p class="profile-archive-hint">${escapeHtml(t('profileSectionsHint'))}</p>
+          </div>
+          <div class="profile-archive-layout">
+            <div class="profile-tabs" role="tablist" aria-labelledby="profile-sections-heading" aria-orientation="horizontal">${profileTabs}</div>
+            <div class="profile-tab-panel" id="profile-tab-content" role="tabpanel" aria-labelledby="profile-tab-${activeProfileSection?.kind || 'works'}" tabindex="0">${activeProfileContent}</div>
+          </div>
+        </section>
         <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(interviewsCount))}</strong><span>${escapeHtml(t('interviewsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(releasesCount))}</strong><span>${escapeHtml(t('releasesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
@@ -654,6 +700,14 @@ document.addEventListener('click', (event) => {
     backdrop.close();
     return;
   }
+  const profileTab = event.target.closest('[data-profile-tab]');
+  if (profileTab) {
+    if (!artistCache) return;
+    activeSection = profileTab.dataset.profileTab;
+    renderProfile(artistCache);
+    mount.querySelector(`[data-profile-tab="${activeSection}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const pageButton = event.target.closest('[data-profile-page][data-page-step]');
   if (pageButton) {
     if (!artistCache) return;
@@ -702,6 +756,27 @@ document.addEventListener('click', (event) => {
     else expandedDescriptions.add(index);
     if (artistCache) renderProfile(artistCache);
   }
+});
+
+mount.addEventListener('keydown', (event) => {
+  const currentTab = event.target.closest('[data-profile-tab]');
+  if (!currentTab || !artistCache) return;
+  const tabs = [...mount.querySelectorAll('[data-profile-tab]')];
+  const currentIndex = tabs.indexOf(currentTab);
+  if (currentIndex < 0) return;
+  let nextIndex = null;
+  const isRtl = getComputedStyle(currentTab).direction === 'rtl';
+  if (event.key === 'ArrowRight') nextIndex = (currentIndex + (isRtl ? -1 : 1) + tabs.length) % tabs.length;
+  else if (event.key === 'ArrowLeft') nextIndex = (currentIndex + (isRtl ? 1 : -1) + tabs.length) % tabs.length;
+  else if (event.key === 'Home') nextIndex = 0;
+  else if (event.key === 'End') nextIndex = tabs.length - 1;
+  if (nextIndex === null) return;
+  event.preventDefault();
+  activeSection = tabs[nextIndex].dataset.profileTab;
+  renderProfile(artistCache);
+  const nextTab = mount.querySelector(`[data-profile-tab="${activeSection}"]`);
+  nextTab?.focus({ preventScroll: true });
+  nextTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 });
 
 document.addEventListener('click', async (event) => {

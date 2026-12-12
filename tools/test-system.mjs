@@ -140,6 +140,7 @@ try {
   }
   const homeHtml = await fetch(`${base}/`).then((response) => response.text());
   const cardArtResponse = await fetch(`${base}/assets/brand/artist-card-art.jpg`);
+  const paperTextureResponse = await fetch(`${base}/assets/paper-texture.png`);
   const profileHtml = await fetch(`${base}/profile/`).then((response) => response.text());
   const profileScript = await fetch(`${base}/profile/profile.js`).then((response) => response.text());
   const profileStyles = await fetch(`${base}/profile/profile.css`).then((response) => response.text());
@@ -163,6 +164,9 @@ try {
   assert.equal(cardArtResponse.status, 200, 'the supplied card artwork should be served');
   assert.match(cardArtResponse.headers.get('content-type') || '', /^image\/jpeg/, 'the card artwork should retain its JPEG format');
   assert.ok((await cardArtResponse.arrayBuffer()).byteLength > 1000, 'the served card artwork should not be empty');
+  assert.equal(paperTextureResponse.status, 200, 'the supplied paper texture should be available to the profile');
+  assert.match(paperTextureResponse.headers.get('content-type') || '', /^image\/png/, 'the paper texture should be served as a PNG');
+  assert.ok((await paperTextureResponse.arrayBuffer()).byteLength > 1000, 'the paper texture should not be empty');
   assert.match(artistIcon, /<title id="artist-icon-title">Artist with palette and brush<\/title>/, 'the bundled artist icon should have an accessible title');
   assert.match(artistIcon, /Font Awesome Free 6\.7\.2.*CC BY 4\.0/, 'the artist icon should retain its Font Awesome attribution and license');
   assert.match(homeHtml, /<h1>أصدر<br \/><em>جوازك الفني<\/em><\/h1>/, 'the homepage headline should say “Issue your art passport”');
@@ -183,7 +187,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bm/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bn/);
   assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -306,6 +310,9 @@ try {
   assert.match(profileStyles, /\.profile-archive \{ width: 100vw;[\s\S]*margin-inline: calc\(50% - 50vw\);/, 'the archive ribbons should run edge-to-edge like the reference');
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 46px;[\s\S]*padding-block-start: var\(--tab-lip-height\);/, 'the archive should use raised horizontal folder bands');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 88px;/, 'each archive folder should span the available width like the reference');
+  assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/paper-texture\.png"\), linear-gradient/, 'the archive ribbons should use the supplied paper texture over the existing color gradient');
+  assert.match(profileStyles, /background-blend-mode: soft-light, normal;/, 'the paper grain should blend gently without replacing the folder colors');
+  assert.doesNotMatch(profileStyles, /--tab-fill: repeating-linear-gradient/, 'the folder ribbons should not use the rejected diagonal-line texture');
   assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: var\(--tab-inset\); \}/, 'folder labels should sit in alternating raised tabs');
   for (const [kind, offset] of [['works', 9], ['certificates', 48], ['interviews', 35], ['releases', 59], ['socials', 29]]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-inset: ${offset}%;`), `the ${kind} folder tab should use the source-inspired staggered placement`);
   assert.match(profileStyles, /\.profile-archive-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);/, 'the selected archive content should follow the full-width folder bands');

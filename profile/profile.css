@@ -326,8 +326,8 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   align-items: start;
 }
 .profile-tabs {
-  --tab-lip-height: 46px;
-  --tab-width: min(36%, 520px);
+  --tab-lip-height: 42px;
+  --tab-width: min(34%, 500px);
   --tab-inset: 9%;
   display: flex;
   flex-direction: column;
@@ -415,6 +415,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   line-height: 1.1;
   text-align: center;
   text-wrap: balance;
+  transform: translateY(3px);
   overflow-wrap: anywhere;
 }
 .profile-tab-count {
@@ -480,7 +481,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-archive { margin-block-start: 28px; }
   .profile-archive-heading { width: calc(100% - 36px); align-items: flex-start; flex-direction: column; gap: 6px; }
   .profile-archive-hint { margin-block-start: 0; }
-  .profile-tabs { --tab-lip-height: 42px; --tab-width: min(48%, 300px); }
+  .profile-tabs { --tab-lip-height: 40px; --tab-width: min(46%, 280px); }
   .profile-tab { min-height: 80px; padding-inline: 22px; }
   .profile-tab[data-profile-tab="works"] { --tab-inset: 6%; }
   .profile-tab[data-profile-tab="certificates"] { --tab-inset: 38%; }
@@ -498,7 +499,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-archive-heading h2 { font-size: 27px; }
   .profile-archive-heading .section-kicker { font-size: 16px; }
   .profile-archive-hint { font-size: 11px; }
-  .profile-tabs { --tab-lip-height: 37px; --tab-width: min(60%, 270px); }
+  .profile-tabs { --tab-lip-height: 35px; --tab-width: min(58%, 250px); }
   .profile-tab { min-height: 70px; padding-inline: 14px; }
   .profile-tab[data-profile-tab="works"] { --tab-inset: 4%; }
   .profile-tab[data-profile-tab="certificates"] { --tab-inset: 31%; }

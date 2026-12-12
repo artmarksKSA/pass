@@ -2,8 +2,7 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209ak';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { demoProfile } from '../assets/js/demo-profile.js?v=20261209bc';
-import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209aq';
+import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ba';
 
 const siteBaseUrl = new URL('../', import.meta.url);
 const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bb', siteBaseUrl).href;
@@ -13,7 +12,7 @@ if (isAdMode) document.body.classList.add('profile-ad-mode');
 const state = document.querySelector('#profile-state');
 const mount = document.querySelector('#profile-content');
 const toast = document.querySelector('#profile-toast');
-const requestedId = profileParams.get('id') || 'AM-AP-0001';
+const requestedId = (profileParams.get('id') || '').trim();
 const languageButtons = [...document.querySelectorAll('[data-profile-lang]')];
 let toastTimer = 0;
 let artistCache = null;
@@ -281,10 +280,10 @@ function externalHttpsUrl(value) {
 function mediaUrl(value) {
   if (typeof value !== 'string') return '';
   if (value.startsWith('data:')) return value;
-  if (value.startsWith('/assets/demo/') || value.startsWith('/assets/icons/') || value.startsWith('/api/public/media/')) {
+  if (value.startsWith('/assets/icons/') || value.startsWith('/api/public/media/')) {
     return new URL(value.slice(1), siteBaseUrl).href;
   }
-  if (value.includes('/assets/demo/') || /^https:\/\/drive\.google\.com\/thumbnail\?/.test(value)) return value;
+  if (/^https:\/\/drive\.google\.com\/thumbnail\?/.test(value)) return value;
   return '';
 }
 
@@ -724,11 +723,14 @@ languageButtons.forEach((button) => {
 });
 
 async function loadProfile() {
+  errorCache = null;
+  if (!requestedId) {
+    showError(t('notFound'));
+    return;
+  }
   state.hidden = false;
   state.textContent = t('loading');
-  errorCache = null;
-  /* Approved artists live in the sheet; the scanned card must resolve there
-     first, then fall back to the local registry and the demo profile. */
+  /* Resolve approved artists from Sheets first, then use the local registry. */
   try {
     const published = await loadPublishedArtist(requestedId);
     if (published) {
@@ -749,22 +751,8 @@ async function loadProfile() {
     artistCache = result.artist;
     renderProfile(artistCache);
   } catch (error) {
-    /* Static fallback: the scanned page must still open when the mock API is
-       unreachable (a static host, or a preview proxy that drops the query string). */
-    const fallback = loadDemoProfile(requestedId);
-    if (fallback) {
-      artistCache = fallback;
-      renderProfile(artistCache);
-      void translateProfileContent(currentLang, ++translationSequence);
-      return;
-    }
     showError(error instanceof Error ? error.message : t('errorFallback'));
   }
-}
-
-function loadDemoProfile(id) {
-  if (!id) return demoProfile;
-  return id === demoProfile.id || id === demoProfile.cardNumber ? demoProfile : null;
 }
 
 /* Drive thumbnails can fail when a file is still private; never leave a

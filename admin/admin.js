@@ -65,7 +65,6 @@ function safeFileUrl(file) {
   if (!file || typeof file.url !== 'string') return '';
   const url = file.url;
   const trusted = url.startsWith('data:')
-    || url.includes('/assets/demo/')
     || url.startsWith('/assets/icons/')
     || url.startsWith('/api/admin/media/')
     || /^https:\/\/drive\.google\.com\//.test(url);
@@ -462,12 +461,8 @@ async function localRegistry() {
   }
 }
 
-/* The demo registry ships one sample artist; a live dashboard must not show it. */
-const DEMO_ARTIST_IDS = new Set(['AM-ARTIST-2026-0001']);
-
 async function liveArtists(applications = []) {
-  const { artists } = await localRegistry();
-  const localArtists = artists.filter((artist) => !DEMO_ARTIST_IDS.has(artist.id));
+  const { artists: localArtists } = await localRegistry();
   const knownIds = new Set(localArtists.flatMap((artist) => [artist.id, artist.cardNumber].filter(Boolean)));
   const sheetArtists = applications
     .filter((app) => app.source === 'sheet' && app.status === 'approved' && app.cardNumber)

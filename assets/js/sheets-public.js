@@ -75,16 +75,13 @@ function publicRequest(params, { timeout = 15000 } = {}) {
 
 export async function loadSubmissionCapabilities() {
   const payload = await publicRequest({ action: 'capabilities' });
-  const maxItemsPerType = Number(payload?.maxItemsPerType);
   const maxItemsPerChunk = Number(payload?.maxItemsPerChunk);
-  if (payload?.ok !== true || payload.uploadProtocol !== 2
-    || !Number.isSafeInteger(maxItemsPerType) || maxItemsPerType < 1
+  if (payload?.ok !== true || payload.uploadProtocol !== 3
     || !Number.isSafeInteger(maxItemsPerChunk) || maxItemsPerChunk < 1) {
     throw new Error('sheets-upload-protocol-outdated');
   }
   return {
     ...payload,
-    maxItemsPerType,
     maxItemsPerChunk,
     interviewProtocol: Number(payload.interviewProtocol) || 0,
     releaseProtocol: Number(payload.releaseProtocol) || 0

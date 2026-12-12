@@ -8,10 +8,10 @@ import { createMockStore } from './mock-store.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const maxFileSize = 5 * 1024 * 1024;
-const maxFilesPerApplication = 1001;
 const maxFieldSize = 2 * 1024 * 1024;
-const maxItemsPerType = 500;
+const maxOptionalItemsPerType = 500;
 const maxTotalUploadSize = 100 * 1024 * 1024;
+const maxApplicationRequestSize = maxTotalUploadSize + maxFieldSize + 16 * 1024 * 1024;
 const publicMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const mimeByExtension = new Map([
   ['.css', 'text/css; charset=utf-8'], ['.html', 'text/html; charset=utf-8'],
@@ -104,7 +104,7 @@ function parseMultipart(request) {
     try {
       parser = Busboy({
         headers: request.headers,
-        limits: { fileSize: maxFileSize, files: maxFilesPerApplication, fields: 3, fieldSize: maxFieldSize }
+        limits: { fileSize: maxFileSize, fields: 3, fieldSize: maxFieldSize }
       });
     } catch {
       rejectPromise(new HttpError(400, 'صيغة الطلب غير صالحة.'));
@@ -114,6 +114,7 @@ function parseMultipart(request) {
     const files = [];
     let parseError = null;
     let totalSize = 0;
+    let requestSize = 0;
     let settled = false;
     const fail = (error) => {
       if (settled) return;
@@ -143,6 +144,12 @@ function parseMultipart(request) {
     parser.on('filesLimit', () => { parseError ||= new HttpError(413, 'عدد الملفات أكبر من المسموح.'); });
     parser.on('fieldsLimit', () => { parseError ||= new HttpError(413, 'عدد الحقول أكبر من المسموح.'); });
     parser.on('error', () => fail(new HttpError(400, 'تعذرت قراءة الطلب.')));
+    request.on('data', (chunk) => {
+      requestSize += chunk.length;
+      if (requestSize > maxApplicationRequestSize) {
+        parseError ||= new HttpError(413, 'حجم بيانات الطلب والمرفقات يتجاوز السعة التشغيلية.');
+      }
+    });
     parser.on('finish', () => {
       if (settled) return;
       settled = true;
@@ -232,12 +239,12 @@ function normalizeApplication(payload, uploadedFiles) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new HttpError(400, 'بيانات الطلب غير مكتملة.');
   const profileInput = payload.profile || {};
   const contactInput = payload.contact || {};
-  if (!Array.isArray(payload.works) || payload.works.length < 1 || payload.works.length > maxItemsPerType) throw new HttpError(400, 'أرفق عملًا واحدًا على الأقل، وبحد أقصى 500 عمل.');
-  if (!Array.isArray(payload.certificates) || payload.certificates.length > maxItemsPerType) throw new HttpError(400, 'يمكن إرفاق 500 شهادة أو مستند كحد أقصى.');
+  if (!Array.isArray(payload.works) || payload.works.length < 1) throw new HttpError(400, 'أرفق عملًا واحدًا على الأقل.');
+  if (!Array.isArray(payload.certificates)) throw new HttpError(400, 'بيانات الشهادات غير صالحة.');
   const interviewInputs = payload.interviews == null ? [] : payload.interviews;
-  if (!Array.isArray(interviewInputs) || interviewInputs.length > maxItemsPerType) throw new HttpError(400, 'يمكن إرفاق 500 مقابلة كحد أقصى.');
+  if (!Array.isArray(interviewInputs) || interviewInputs.length > maxOptionalItemsPerType) throw new HttpError(400, 'يمكن إرفاق 500 مقابلة كحد أقصى.');
   const releaseInputs = payload.releases == null ? [] : payload.releases;
-  if (!Array.isArray(releaseInputs) || releaseInputs.length > maxItemsPerType) throw new HttpError(400, 'يمكن إضافة 500 إصدار كحد أقصى.');
+  if (!Array.isArray(releaseInputs) || releaseInputs.length > maxOptionalItemsPerType) throw new HttpError(400, 'يمكن إضافة 500 إصدار كحد أقصى.');
   const fileByField = new Map();
   for (const item of uploadedFiles) {
     if (!item.fieldName || fileByField.has(item.fieldName)) throw new HttpError(400, 'اسم ملف مكرر في الطلب.');
@@ -488,7 +495,7 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         const publishWorkIds = Array.isArray(body.publishWorkIds) ? body.publishWorkIds : [];
         const publishCertificateIds = Array.isArray(body.publishCertificateIds) ? body.publishCertificateIds : [];
         const publishInterviewIds = Array.isArray(body.publishInterviewIds) ? body.publishInterviewIds : [];
-        if (publishWorkIds.length > maxItemsPerType || publishCertificateIds.length > maxItemsPerType || publishInterviewIds.length > maxItemsPerType) throw new HttpError(400, 'يمكن نشر 500 عنصرًا من كل نوع كحد أقصى.');
+        if (publishInterviewIds.length > maxOptionalItemsPerType) throw new HttpError(400, 'يمكن نشر 500 مقابلة كحد أقصى.');
         if (![...publishWorkIds, ...publishCertificateIds, ...publishInterviewIds].every((itemId) => typeof itemId === 'string')) throw new HttpError(400, 'قائمة العناصر المراد نشرها غير صالحة.');
         let requestedCardNumber = '';
         if (action === 'approve') {
@@ -516,7 +523,7 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         const changeId = decodeURIComponent(editReviewMatch[1]);
         const body = await readJson(request);
         const publishInterviewIds = body.publishInterviewIds ?? [];
-        if (!Array.isArray(publishInterviewIds) || publishInterviewIds.length > maxItemsPerType
+        if (!Array.isArray(publishInterviewIds) || publishInterviewIds.length > maxOptionalItemsPerType
           || !publishInterviewIds.every((id) => typeof id === 'string')) {
           throw new HttpError(400, 'قائمة المقابلات المراد نشرها غير صالحة.');
         }

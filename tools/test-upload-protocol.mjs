@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { submitApplicationInChunks } from '../assets/js/sheets-submit.js';
+import { submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js';
 
 let state;
 let failNextBatch = false;
@@ -20,7 +20,7 @@ globalThis.document = {
       const callback = params.get('callback');
       queueMicrotask(() => {
         const payload = params.get('action') === 'capabilities'
-          ? { ok: true, uploadProtocol: 2, maxItemsPerType: 500, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1 }
+          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1 }
           : {
             ok: true,
             requestId: params.get('requestId'),
@@ -80,7 +80,7 @@ function emptyState() {
 
 function receive(payload) {
   postedPayloads.push(payload);
-  if (payload.action === 'start') {
+  if (['start', 'artist-edit-start'].includes(payload.action)) {
     state.requestId = payload.requestId;
     state.expectedWorks = payload.worksCount;
     state.expectedCertificates = payload.certificatesCount;
@@ -89,7 +89,7 @@ function receive(payload) {
     state.status = 'uploading';
     return { ok: true, applicationId: payload.requestId };
   }
-  if (payload.action === 'append') {
+  if (['append', 'artist-edit-append'].includes(payload.action)) {
     if (failNextBatch) {
       failNextBatch = false;
       return { ok: false, error: 'simulated-batch-loss' };
@@ -99,12 +99,12 @@ function receive(payload) {
     for (const item of payload.items) saved.add(item.index);
     return { ok: true, applicationId: payload.requestId };
   }
-  if (payload.action === 'complete') {
+  if (['complete', 'artist-edit-complete'].includes(payload.action)) {
     if (state.works.size !== state.expectedWorks || state.certificates.size !== state.expectedCertificates
       || state.interviews.size !== state.expectedInterviews || state.releases.size !== state.expectedReleases) {
       return { ok: false, error: 'incomplete' };
     }
-    state.status = 'complete';
+    state.status = payload.action === 'artist-edit-complete' ? 'pending' : 'complete';
     return { ok: true, applicationId: payload.requestId };
   }
   throw new Error(`Unexpected Apps Script action: ${payload.action}`);
@@ -141,8 +141,8 @@ try {
   state = emptyState();
   postedPayloads.length = 0;
   const progress = [];
-  const works = makeItems('works', 500);
-  const certificates = makeItems('certificates', 500);
+  const works = makeItems('works', 501);
+  const certificates = makeItems('certificates', 501);
   const interviews = makeItems('interviews', 500);
   const releases = makeItems('releases', 500);
   const file = new Blob(['mock portrait'], { type: 'image/png' });
@@ -150,15 +150,15 @@ try {
     requestId: 'REQ-2026-0123456789ABCDEF',
     payload: { profile: { displayName: { ar: 'فنانة اختبار', en: 'Test Artist' } }, contact: {}, works, certificates, interviews, releases },
     profileImage: file,
-    workFiles: makeFiles(500, 'image/png'),
-    certificateFiles: makeFiles(500, 'application/pdf'),
+    workFiles: makeFiles(501, 'image/png'),
+    certificateFiles: makeFiles(501, 'application/pdf'),
     onProgress: (update) => progress.push(update)
   });
 
   const appendPayloads = postedPayloads.filter((payload) => payload.action === 'append');
-  assert.equal(appendPayloads.length, 500, 'each 500-item category should be sent in 4-item batches');
+  assert.equal(appendPayloads.length, 502, 'categories above 500 should still be sent in 4-item batches');
   assert.ok(appendPayloads.every((payload) => payload.items.length >= 1 && payload.items.length <= 4));
-  assert.equal(appendPayloads.reduce((count, payload) => count + payload.items.length, 0), 2000);
+  assert.equal(appendPayloads.reduce((count, payload) => count + payload.items.length, 0), 2002);
   assert.equal(appendPayloads.filter((payload) => payload.kind === 'interviews').length, 125);
   assert.equal(appendPayloads.filter((payload) => payload.kind === 'interviews').every((payload) => payload.items.every((item) => !item.image && !item.file && item.url.startsWith('https://'))), true, 'interview chunks carry only HTTPS links and text, not files');
   assert.equal(appendPayloads.filter((payload) => payload.kind === 'releases').length, 125);
@@ -166,13 +166,34 @@ try {
   assert.equal(appendPayloads.filter((payload) => ['works', 'certificates'].includes(payload.kind)).some((payload) => payload.items.some((item) => !item.image?.base64 && !item.file?.base64)), false);
   assert.equal(result.verified, true, 'the completed upload should be confirmed by the read-only status endpoint');
   assert.equal(state.status, 'complete');
-  assert.equal(state.works.size, 500);
-  assert.equal(state.certificates.size, 500);
+  assert.equal(state.works.size, 501);
+  assert.equal(state.certificates.size, 501);
   assert.equal(state.interviews.size, 500);
   assert.equal(state.releases.size, 500);
-  assert.equal(progress.at(-1).completed, 2001);
-  assert.equal(progress.at(-1).total, 2001);
-  console.log('OK Apps Script upload protocol handles 500 works, certificates, interviews, and releases in verified 4-item batches');
+  assert.equal(progress.at(-1).completed, 2003);
+  assert.equal(progress.at(-1).total, 2003);
+  await assert.rejects(submitApplicationInChunks('https://example.test/macros/s/test/exec', {
+    requestId: 'REQ-2026-OPTIONAL-LIMIT-01',
+    payload: { profile: {}, contact: {}, works: makeItems('works', 1), certificates: [], interviews: makeItems('interviews', 501) },
+    workFiles: makeFiles(1, 'image/png'), certificateFiles: []
+  }), /application-item-limit/, 'the 500-item cap remains scoped to interviews, not artworks or certificates');
+
+  state = emptyState();
+  postedPayloads.length = 0;
+  const editResult = await submitArtistEditInChunks('https://example.test/macros/s/test/exec', {
+    requestId: 'REQ-2026-EDIT-CAPACITY-01', token: 'test-edit-token', changeId: 'EDIT-CAPACITY-OVER-500',
+    profile: { exhibitionCount: 3 },
+    works: makeItems('works', 501), certificates: makeItems('certificates', 501),
+    workFiles: makeFiles(501, 'image/png'), certificateFiles: makeFiles(501, 'application/pdf')
+  });
+  const editAppendPayloads = postedPayloads.filter((payload) => payload.action === 'artist-edit-append');
+  assert.equal(editAppendPayloads.length, 252, 'artist edits should also upload more than 500 works and certificates in 4-item batches');
+  assert.ok(editAppendPayloads.every((payload) => payload.items.length >= 1 && payload.items.length <= 4));
+  assert.equal(editAppendPayloads.filter((payload) => payload.kind === 'works').reduce((count, payload) => count + payload.items.length, 0), 501);
+  assert.equal(editAppendPayloads.filter((payload) => payload.kind === 'certificates').reduce((count, payload) => count + payload.items.length, 0), 501);
+  assert.equal(editResult.verified, true);
+  assert.equal(state.status, 'pending');
+  console.log('OK application and artist-edit uploads handle over 500 works and certificates in verified 4-item batches while preserving optional-item limits');
 
   state = emptyState();
   failNextBatch = true;

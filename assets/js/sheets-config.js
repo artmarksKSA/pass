@@ -11,7 +11,7 @@
  *        Execute as: Me
  *        Who has access: Anyone
  *   4. If the deployment URL changes, update it below.
- *   5. Verify the deployed URL answers ?action=capabilities with uploadProtocol: 2,
+ *   5. Verify the deployed URL answers ?action=capabilities with uploadProtocol: 3,
  *      interviewProtocol: 1, and releaseProtocol: 1.
  *
  * While this is empty the form keeps using the local /api/applications route

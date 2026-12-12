@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { isArtistExpired } from '../assets/js/artist-validity.js';
 
-const seedPath = fileURLToPath(new URL('../data/demo-registry.json', import.meta.url));
-const seedData = JSON.parse(readFileSync(seedPath, 'utf8'));
+const seedData = { applications: [], artists: [] };
 const clone = (value) => structuredClone(value);
 const reviewStatuses = new Set(['in_review', 'needs_info', 'rejected']);
+const MAX_OPTIONAL_ITEMS_PER_TYPE = 500;
 
 function safeCount(value) {
   const count = Number(value);
@@ -274,11 +272,8 @@ export function createMockStore(seed = seedData) {
       },
       counts: { works: works.length, certificates: certificates.length, interviews: interviews.length, releases: releases.length },
       limits: {
-        maxItemsPerType: 500,
-        maxNewWorks: Math.max(0, 500 - works.length),
-        maxNewCertificates: Math.max(0, 500 - certificates.length),
-        maxNewInterviews: Math.max(0, 500 - interviews.length),
-        maxNewReleases: Math.max(0, 500 - releases.length)
+        maxNewInterviews: Math.max(0, MAX_OPTIONAL_ITEMS_PER_TYPE - interviews.length),
+        maxNewReleases: Math.max(0, MAX_OPTIONAL_ITEMS_PER_TYPE - releases.length)
       },
       pendingEdit: pendingEdit ? {
         changeId: pendingEdit.changeId,
@@ -297,19 +292,21 @@ export function createMockStore(seed = seedData) {
     const expectedInterviews = Number(interviewsCount);
     const expectedReleases = Number(releasesCount);
     const cleanedProfile = cleanArtistEditProfile(profile);
-    if (!cleanedProfile || !Number.isSafeInteger(expectedWorks) || expectedWorks < 0 || expectedWorks > 500
-      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0 || expectedCertificates > 500
-      || !Number.isSafeInteger(expectedInterviews) || expectedInterviews < 0 || expectedInterviews > 500
-      || !Number.isSafeInteger(expectedReleases) || expectedReleases < 0 || expectedReleases > 500) {
+    if (!cleanedProfile || !Number.isSafeInteger(expectedWorks) || expectedWorks < 0
+      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0
+      || !Number.isSafeInteger(expectedInterviews) || expectedInterviews < 0 || expectedInterviews > MAX_OPTIONAL_ITEMS_PER_TYPE
+      || !Number.isSafeInteger(expectedReleases) || expectedReleases < 0 || expectedReleases > MAX_OPTIONAL_ITEMS_PER_TYPE) {
       return { ok: false, error: 'بيانات التعديل أو عدد الأعمال والشهادات غير صالح.' };
     }
     const currentWorks = Array.isArray(resolved.artist.works) ? resolved.artist.works.length : 0;
     const currentCertificates = Array.isArray(resolved.artist.certificates) ? resolved.artist.certificates.length : 0;
     const currentInterviews = (Array.isArray(resolved.artist.interviews) ? resolved.artist.interviews : []).length;
     const currentReleases = (Array.isArray(resolved.artist.releases) ? resolved.artist.releases : []).length;
-    if (currentWorks + expectedWorks > 500 || currentCertificates + expectedCertificates > 500
-      || currentInterviews + expectedInterviews > 500 || currentReleases + expectedReleases > 500) {
-      return { ok: false, error: 'يمكن أن يحتوي الملف على 500 عمل و500 شهادة كحد أقصى.' };
+    if (!Number.isSafeInteger(currentWorks + expectedWorks)
+      || !Number.isSafeInteger(currentCertificates + expectedCertificates)
+      || currentInterviews + expectedInterviews > MAX_OPTIONAL_ITEMS_PER_TYPE
+      || currentReleases + expectedReleases > MAX_OPTIONAL_ITEMS_PER_TYPE) {
+      return { ok: false, error: 'تجاوز عدد المشاركات الإعلامية أو الإصدارات الحد المسموح.' };
     }
     const sameEdit = artistEdits.find((edit) => edit.changeId === changeId);
     if (sameEdit) {
@@ -439,9 +436,16 @@ export function createMockStore(seed = seedData) {
     if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
     const edit = artistEdits.find((entry) => entry.changeId === changeId && entry.requestId === resolved.requestId);
     if (!edit || edit.status !== 'uploading') return { ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' };
-    const isComplete = (items, expected) => items.length === expected
-      && new Set(items.map((item) => item.index)).size === expected
-      && Array.from({ length: expected }, (_, index) => index).every((index) => items.some((item) => item.index === index));
+    const isComplete = (items, expected) => {
+      if (!Array.isArray(items) || !Number.isSafeInteger(expected) || expected < 0 || items.length !== expected) return false;
+      const orders = new Set();
+      for (const item of items) {
+        const index = item?.index;
+        if (!Number.isSafeInteger(index) || index < 0 || index >= expected || orders.has(index)) return false;
+        orders.add(index);
+      }
+      return orders.size === expected;
+    };
     if (!isComplete(edit.works, edit.expectedWorks) || !isComplete(edit.certificates, edit.expectedCertificates)
       || !isComplete(edit.interviews || [], edit.expectedInterviews || 0)
       || !isComplete(edit.releases || [], edit.expectedReleases || 0)) {
@@ -574,7 +578,7 @@ export function createMockStore(seed = seedData) {
     if (!artist || !artist.active || isArtistExpired(artist)) return null;
     const toPublicFileUrl = (file) => {
       if (!file) return '';
-      if (typeof file.url === 'string' && (file.url.startsWith('/assets/demo/') || file.url.startsWith('/assets/icons/'))) return file.url;
+      if (typeof file.url === 'string' && file.url.startsWith('/assets/icons/')) return file.url;
       return file.id ? `/api/public/media/${encodeURIComponent(file.id)}` : '';
     };
     const publicWorks = (Array.isArray(artist.works) ? artist.works : []).filter(isPublishedEditItem);

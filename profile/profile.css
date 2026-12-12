@@ -1,7 +1,7 @@
 .artist-profile-page { background: var(--paper); }
 .profile-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; width: min(1200px, calc(100% - 64px)); margin-inline: auto; padding-block: 14px 12px; }
 .profile-masthead { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; margin: 0; }
-.profile-validity { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; width: max-content; max-width: 100%; padding-block-end: 6px; border-bottom: 1px solid var(--ink-soft); color: var(--ink); text-align: end; }
+.profile-validity { display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: max-content; max-width: 100%; padding-block-end: 6px; border-bottom: 1px solid var(--ink-soft); color: var(--ink); text-align: end; }
 .profile-validity-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
 .profile-validity-date { color: var(--ink); font-size: clamp(14px, 2vw, 21px); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; }
 .profile-home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-block-start: 2px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink); background: transparent; font-size: 12px; font-weight: 700; text-decoration: none; transition: border-color .16s ease, color .16s ease, background .16s ease; }
@@ -62,7 +62,6 @@ body.profile-ad-mode a[href*="/apply/"] { display: none; }
 .work-preview-trigger { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 2px; color: inherit; background: transparent; cursor: zoom-in; text-decoration: none; }
 .work-preview-trigger:focus-visible { outline: 3px solid var(--petrol); outline-offset: -3px; }
 .public-work img, .public-file-placeholder { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 2px; color: var(--petrol); background: var(--surface-soft); font-size: 13px; font-weight: 700; text-align: center; }
-.public-work img[src*="/demo/"] { filter: grayscale(1) contrast(1.05); }
 .public-work img { transition: transform .7s cubic-bezier(.22, 1, .36, 1); }
 .public-work:hover img { transform: scale(1.02); }
 .artwork-preview-dialog { width: min(96vw, 1440px); max-width: calc(100vw - 24px); max-height: 96vh; max-height: 96dvh; margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 2px; color: var(--paper); background: #101615; }

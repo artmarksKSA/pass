@@ -8,7 +8,7 @@
  *      (لأول نشر: New deployment ← Web app؛ وإذا تغيّر الرابط حدّث sheets-config.js)
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Authorize صلاحيات الشيت والبريد (MailApp) والترجمة (LanguageApp) عند الطلب؛ تأكد أن action=capabilities يعيد uploadProtocol: 2 وinterviewProtocol: 1 وreleaseProtocol: 1
+ *   4. Authorize صلاحيات الشيت والبريد (MailApp) والترجمة (LanguageApp) عند الطلب؛ تأكد أن action=capabilities يعيد uploadProtocol: 3 وinterviewProtocol: 1 وreleaseProtocol: 1
  *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
  *      (بدونه ترفض لوحة الإدارة قراءة الطلبات). ARTIST_ACCESS_URL اختياري لتغيير رابط صفحة دخول الفنان.
  *
@@ -79,7 +79,7 @@ const HEADERS = {
 
 const FOLDER_NAME = 'بصمات فن — مرفقات الطلبات';
 const UPLOAD_IN_PROGRESS_STATUS = 'جارٍ الرفع';
-const MAX_ITEMS_PER_TYPE = 500;
+const MAX_OPTIONAL_ITEMS_PER_TYPE = 500;
 const MAX_ITEMS_PER_BATCH = 4;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_BASE64_LENGTH = 4 * Math.ceil(MAX_FILE_BYTES / 3);
@@ -126,8 +126,7 @@ function doGet(e) {
   if (params.action === 'review-artist-edit') return reviewArtistEdit_(params);
   if (params.action === 'capabilities') return reply_(params, {
     ok: true,
-    uploadProtocol: 2,
-    maxItemsPerType: MAX_ITEMS_PER_TYPE,
+    uploadProtocol: 3,
     maxItemsPerChunk: MAX_ITEMS_PER_BATCH,
     interviewProtocol: 1,
     releaseProtocol: 1,
@@ -670,7 +669,7 @@ function selectedInterviewIdsForRequest_(requestId, params) {
     .sort((a, b) => (Number(a['ترتيب المقابلة']) || 0) - (Number(b['ترتيب المقابلة']) || 0));
   if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewSelection')) {
     const selection = String(params.publishInterviewSelection || '');
-    if (!/^[01]*$/.test(selection) || selection.length > MAX_ITEMS_PER_TYPE || selection.length > rows.length) {
+    if (!/^[01]*$/.test(selection) || selection.length > MAX_OPTIONAL_ITEMS_PER_TYPE || selection.length > rows.length) {
       return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
     }
     return { ok: true, ids: rows.filter((_row, index) => selection.charAt(index) === '1')
@@ -793,11 +792,8 @@ function artistEditor_(params) {
     },
     counts: { works: works.length, certificates: certificates.length, interviews: interviews.length, releases: releases.length },
     limits: {
-      maxItemsPerType: MAX_ITEMS_PER_TYPE,
-      maxNewWorks: Math.max(0, MAX_ITEMS_PER_TYPE - works.length),
-      maxNewCertificates: Math.max(0, MAX_ITEMS_PER_TYPE - certificates.length),
-      maxNewInterviews: Math.max(0, MAX_ITEMS_PER_TYPE - interviews.length),
-      maxNewReleases: Math.max(0, MAX_ITEMS_PER_TYPE - releases.length)
+      maxNewInterviews: Math.max(0, MAX_OPTIONAL_ITEMS_PER_TYPE - interviews.length),
+      maxNewReleases: Math.max(0, MAX_OPTIONAL_ITEMS_PER_TYPE - releases.length)
     },
     pendingEdit: pendingEdit ? {
       changeId: pendingEdit['رقم التعديل'],
@@ -917,10 +913,10 @@ function startArtistEdit_(body) {
     const expectedCertificates = Number(body.certificatesCount ?? 0);
     const expectedInterviews = Number(body.interviewsCount ?? 0);
     const expectedReleases = Number(body.releasesCount ?? 0);
-    if (!Number.isSafeInteger(expectedWorks) || expectedWorks < 0 || expectedWorks > MAX_ITEMS_PER_TYPE
-      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0 || expectedCertificates > MAX_ITEMS_PER_TYPE
-      || !Number.isSafeInteger(expectedInterviews) || expectedInterviews < 0 || expectedInterviews > MAX_ITEMS_PER_TYPE
-      || !Number.isSafeInteger(expectedReleases) || expectedReleases < 0 || expectedReleases > MAX_ITEMS_PER_TYPE) {
+    if (!Number.isSafeInteger(expectedWorks) || expectedWorks < 0
+      || !Number.isSafeInteger(expectedCertificates) || expectedCertificates < 0
+      || !Number.isSafeInteger(expectedInterviews) || expectedInterviews < 0 || expectedInterviews > MAX_OPTIONAL_ITEMS_PER_TYPE
+      || !Number.isSafeInteger(expectedReleases) || expectedReleases < 0 || expectedReleases > MAX_OPTIONAL_ITEMS_PER_TYPE) {
       return json_({ ok: false, error: 'حجم قائمة الأعمال أو الشهادات أو المقابلات أو الإصدارات غير صالح.' });
     }
     const profile = cleanArtistEditProfile_(body.profile);
@@ -930,11 +926,11 @@ function startArtistEdit_(body) {
     const currentInterviews = visibleItemsForRequest_('interviews', requestId);
     const currentReleases = visibleItemsForRequest_('releases', requestId);
     const currentExhibitionCount = safeCount_(auth.request['عدد المعارض']);
-    if (currentWorks.length + expectedWorks > MAX_ITEMS_PER_TYPE
-      || currentCertificates.length + expectedCertificates > MAX_ITEMS_PER_TYPE
-      || currentInterviews.length + expectedInterviews > MAX_ITEMS_PER_TYPE
-      || currentReleases.length + expectedReleases > MAX_ITEMS_PER_TYPE) {
-      return json_({ ok: false, error: 'يمكن أن يحتوي الملف على 500 عنصر من كل نوع كحد أقصى.' });
+    if (!Number.isSafeInteger(currentWorks.length + expectedWorks)
+      || !Number.isSafeInteger(currentCertificates.length + expectedCertificates)
+      || currentInterviews.length + expectedInterviews > MAX_OPTIONAL_ITEMS_PER_TYPE
+      || currentReleases.length + expectedReleases > MAX_OPTIONAL_ITEMS_PER_TYPE) {
+      return json_({ ok: false, error: 'تجاوز عدد المشاركات الإعلامية أو الإصدارات الحد المسموح.' });
     }
 
     const edits = sheet_(TABS.edits, HEADERS.edits);
@@ -1118,11 +1114,8 @@ function editOrdersComplete_(sheetName, headers, changeId, orderHeader, expected
     .map((item) => Number(item[orderHeader]));
   if (orders.length !== expected) return false;
   const unique = new Set(orders);
-  if (unique.size !== expected) return false;
-  for (let index = 1; index <= expected; index += 1) {
-    if (!unique.has(index)) return false;
-  }
-  return true;
+  return unique.size === expected
+    && orders.every((order) => Number.isSafeInteger(order) && order >= 1 && order <= expected);
 }
 
 function completeArtistEdit_(body) {
@@ -1173,7 +1166,7 @@ function artistEditInterviewSelection_(changeId, params, editValues, status) {
   const count = staged.length;
   const normalize = (value) => {
     const selection = String(value || '');
-    if (!/^[01]*$/.test(selection) || selection.length > count || selection.length > MAX_ITEMS_PER_TYPE) return null;
+    if (!/^[01]*$/.test(selection) || selection.length > count || selection.length > MAX_OPTIONAL_ITEMS_PER_TYPE) return null;
     return selection.padEnd(count, '0');
   };
   if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewSelection')) {
@@ -1713,16 +1706,16 @@ function startApplication_(body) {
     const interviewsCount = Number(body.interviewsCount ?? 0);
     const releasesCount = Number(body.releasesCount ?? 0);
     if (!requestId) return json_({ ok: false, error: 'رقم الطلب مفقود.' });
-    if (!Number.isSafeInteger(worksCount) || worksCount < 1 || worksCount > MAX_ITEMS_PER_TYPE) {
-      return json_({ ok: false, error: 'عدد الأعمال يجب أن يكون بين 1 و500.' });
+    if (!Number.isSafeInteger(worksCount) || worksCount < 1) {
+      return json_({ ok: false, error: 'أرفق عملًا واحدًا على الأقل.' });
     }
-    if (!Number.isSafeInteger(certificatesCount) || certificatesCount < 0 || certificatesCount > MAX_ITEMS_PER_TYPE) {
-      return json_({ ok: false, error: 'عدد الشهادات يجب أن يكون بين 0 و500.' });
+    if (!Number.isSafeInteger(certificatesCount) || certificatesCount < 0) {
+      return json_({ ok: false, error: 'عدد الشهادات غير صالح.' });
     }
-    if (!Number.isSafeInteger(interviewsCount) || interviewsCount < 0 || interviewsCount > MAX_ITEMS_PER_TYPE) {
+    if (!Number.isSafeInteger(interviewsCount) || interviewsCount < 0 || interviewsCount > MAX_OPTIONAL_ITEMS_PER_TYPE) {
       return json_({ ok: false, error: 'عدد المقابلات يجب أن يكون بين 0 و500.' });
     }
-    if (!Number.isSafeInteger(releasesCount) || releasesCount < 0 || releasesCount > MAX_ITEMS_PER_TYPE) {
+    if (!Number.isSafeInteger(releasesCount) || releasesCount < 0 || releasesCount > MAX_OPTIONAL_ITEMS_PER_TYPE) {
       return json_({ ok: false, error: 'عدد الإصدارات يجب أن يكون بين 0 و500.' });
     }
 
@@ -1768,7 +1761,7 @@ function startApplication_(body) {
       '', '', interviewsCount, releasesCount
     ]);
     SpreadsheetApp.flush();
-    return json_({ ok: true, applicationId: requestId, uploadProtocol: 2 });
+    return json_({ ok: true, applicationId: requestId, uploadProtocol: 3 });
   } catch (error) {
     return json_({ ok: false, error: String(error && error.message ? error.message : error) });
   } finally {

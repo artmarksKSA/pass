@@ -187,7 +187,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bo/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bp/);
   assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -316,9 +316,14 @@ try {
   assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');
   assert.doesNotMatch(profileStyles, /--tab-fill: repeating-linear-gradient/, 'the folder ribbons should not use the rejected diagonal-line texture');
   assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: var\(--tab-inset\); \}/, 'folder labels should sit in alternating raised tabs');
+  assert.match(profileStyles, /\.profile-tab-label \{[^}]*font-family: var\(--font-display\);[^}]*font-size: clamp\(16px, 1\.7vw, 20px\);[^}]*text-wrap: balance;/, 'folder names should be larger and use a refined balanced display type style');
+  assert.match(profileStyles, /\.profile-tab-count \{[^}]*color: currentColor;[^}]*font-size: 20px;[^}]*font-variant-numeric: tabular-nums;/, 'the item counts should be larger and keep the folder text color');
+  assert.match(profileStyles, /\.profile-tab-index \{[^}]*font-size: 14px;[^}]*font-variant-numeric: tabular-nums;/, 'the folder sequence numbers should also be easier to read');
+  assert.match(profileStyles, /\.profile-tab \{[\s\S]*border-block-end: 1px solid rgba\(32, 40, 32, \.17\);/, 'folder rows should retain a light separating rule');
   for (const [kind, offset] of [['works', 9], ['certificates', 48], ['interviews', 35], ['releases', 59], ['socials', 29]]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-inset: ${offset}%;`), `the ${kind} folder tab should use the source-inspired staggered placement`);
   assert.match(profileStyles, /\.profile-archive-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);/, 'the selected archive content should follow the full-width folder bands');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-lip-height: 37px;[\s\S]*min-height: 70px;/, 'the alternating horizontal archive bands should stay compact and readable on mobile');
+  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*\.profile-tab-label \{ font-size: 15px; \}[\s\S]*\.profile-tab-index \{[^}]*font-size: 12px; \}[\s\S]*\.profile-tab-count \{[^}]*font-size: 16px; \}/, 'folder titles and numbers should remain visibly larger on narrow screens');
   assert.match(profileScript, /data-work-preview/, 'artwork images should open a full-size preview');
   assert.match(profileScript, /dialog\.showModal\(\)/, 'the artwork preview should open as an accessible modal');
   assert.match(profileScript, /href="\$\{escapeHtml\(imageUrl\)\}" target="_blank"/, 'each image should keep a full-size link as a fallback');
@@ -357,6 +362,9 @@ try {
   assert.ok(profileHtml.indexOf('class="profile-home-link"') < profileHtml.indexOf('class="profile-masthead"'), 'the RTL profile header should place the home link before the left-side masthead');
   assert.match(profileStyles, /\.profile-validity \{[^}]*border-bottom: 1px solid var\(--ink-soft\)/, 'the date underline should be darker than the general divider color');
   assert.match(profileStyles, /\.profile-validity \{[^}]*flex-direction: row;[^}]*align-items: baseline;/, 'the Ext. label should share a line with the expiry date');
+  assert.match(profileStyles, /\.profile-validity \{[^}]*direction: ltr;/, 'Ext. should stay on the left of the date in both Arabic and English');
+  assert.match(profileStyles, /\.profile-validity-label \{[^}]*font-size: var\(--profile-validity-font-size\);/);
+  assert.match(profileStyles, /\.profile-validity-date \{[^}]*font-size: var\(--profile-validity-font-size\);/, 'Ext. and the expiry date should use the same font size');
   assert.doesNotMatch(profileStyles, /\.profile-topbar \{[^}]*border-bottom/, 'the header must not have a full-width divider');
   assert.match(profileStyles, /\.artwork-preview-image \{[^}]*object-fit: contain;/, 'the preview should show the entire artwork without cropping');
   assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');

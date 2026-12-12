@@ -291,8 +291,8 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border: 1px solid var(--line);
   border-radius: 12px;
   background-color: var(--surface);
-  background-image: url("../assets/paper-texture.png"), linear-gradient(112deg, rgba(183, 188, 165, .2), transparent 56%);
-  background-size: 512px 512px, 100% 100%;
+  background-image: url("../assets/paper-texture.png?v=20261209bw"), linear-gradient(112deg, rgba(183, 188, 165, .2), transparent 56%);
+  background-size: 1024px 1024px, 100% 100%;
   background-position: 0 50%, center;
   background-repeat: repeat, no-repeat;
   background-blend-mode: soft-light, normal;
@@ -327,8 +327,8 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 }
 .profile-tabs {
   --tab-lip-height: 42px;
-  --tab-width: min(34%, 500px);
-  --tab-inset: 9%;
+  --tab-width: min(18%, 240px);
+  --tab-half-width: min(9%, 120px);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -349,7 +349,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border-block-end: 1px solid rgba(32, 40, 32, .17);
   color: var(--tab-ink, var(--profile-ink));
   background-image: var(--tab-fill);
-  background-size: 512px 512px, 100% 100%;
+  background-size: 1024px 1024px, 100% 100%;
   background-position: 0 50%, center;
   background-repeat: repeat, no-repeat;
   background-blend-mode: soft-light, normal;
@@ -363,24 +363,29 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   inset-block-start: calc(0px - var(--tab-lip-height));
   width: var(--tab-width);
   height: calc(var(--tab-lip-height) + 1px);
-  border-radius: clamp(10px, 1.4vw, 18px) clamp(10px, 1.4vw, 18px) 0 0;
   background-image: var(--tab-fill);
-  background-size: 512px 512px, 100% 100%;
+  background-size: 1024px 1024px, 100% 100%;
   background-position: 0 50%, center;
   background-repeat: repeat, no-repeat;
   background-blend-mode: soft-light, normal;
+  -webkit-mask-image: url("../assets/archive-folder-tab-mask.svg");
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-image: url("../assets/archive-folder-tab-mask.svg");
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
   content: "";
   pointer-events: none;
 }
 .profile-tab::before,
-.profile-tab .profile-tab-label { inset-inline-start: var(--tab-inset); }
-.profile-tab[data-profile-tab="works"] { --tab-start: #3E4C35; --tab-end: #53624B; --tab-ink: #F3EBD8; --tab-accent: #F3EBD8; --tab-inset: 9%; }
-.profile-tab[data-profile-tab="certificates"] { --tab-start: #879383; --tab-end: #A3AD9B; --tab-ink: #202820; --tab-accent: #3E4C35; --tab-inset: 48%; }
-.profile-tab[data-profile-tab="interviews"] { --tab-start: #A3AD9B; --tab-end: #B7BCA5; --tab-ink: #202820; --tab-accent: #3E4C35; --tab-inset: 35%; }
-.profile-tab[data-profile-tab="releases"] { --tab-start: #B7BCA5; --tab-end: var(--profile-stone); --tab-ink: #202820; --tab-accent: #3E4C35; --tab-inset: 59%; }
-.profile-tab[data-profile-tab="socials"] { --tab-start: var(--profile-stone); --tab-end: var(--profile-cream); --tab-ink: #202820; --tab-accent: #3E4C35; --tab-inset: 29%; }
+.profile-tab .profile-tab-label { inset-inline-start: calc(50% - var(--tab-half-width) + var(--tab-offset, 0%)); }
+.profile-tab[data-profile-tab="works"] { --tab-start: #3E4C35; --tab-end: #53624B; --tab-ink: #F3EBD8; --tab-accent: #F3EBD8; --tab-offset: -2%; }
+.profile-tab[data-profile-tab="certificates"] { --tab-start: #879383; --tab-end: #A3AD9B; --tab-ink: #202820; --tab-accent: #3E4C35; --tab-offset: 2%; }
+.profile-tab[data-profile-tab="interviews"] { --tab-start: #A3AD9B; --tab-end: #B7BCA5; --tab-ink: #202820; --tab-accent: #3E4C35; --tab-offset: -1%; }
+.profile-tab[data-profile-tab="releases"] { --tab-start: #B7BCA5; --tab-end: var(--profile-stone); --tab-ink: #202820; --tab-accent: #3E4C35; --tab-offset: 3%; }
+.profile-tab[data-profile-tab="socials"] { --tab-start: var(--profile-stone); --tab-end: var(--profile-cream); --tab-ink: #202820; --tab-accent: #3E4C35; --tab-offset: 0%; }
 .profile-tab {
-  --tab-fill: url("../assets/paper-texture.png"), linear-gradient(108deg, var(--tab-start), var(--tab-end));
+  --tab-fill: url("../assets/paper-texture.png?v=20261209bw"), linear-gradient(108deg, var(--tab-start), var(--tab-end));
 }
 .profile-tab:hover:not([aria-selected="true"]) { filter: brightness(1.035); }
 .profile-tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 rgba(32, 40, 32, .28); }
@@ -400,22 +405,22 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-tab-label {
   position: absolute;
   z-index: 1;
-  inset-block-start: calc(0px - var(--tab-lip-height) + 4px);
+  inset-block-start: calc(0px - var(--tab-lip-height) + 2px);
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--tab-width);
-  min-height: calc(var(--tab-lip-height) - 8px);
+  min-height: calc(var(--tab-lip-height) - 4px);
   padding-inline: 8px;
   box-sizing: border-box;
   color: currentColor;
   font-family: var(--font-display);
-  font-size: clamp(19px, 2vw, 26px);
+  font-size: clamp(17px, 1.5vw, 21px);
   font-weight: 800;
   line-height: 1.1;
   text-align: center;
   text-wrap: balance;
-  transform: translateY(3px);
+  transform: translateY(2px);
   overflow-wrap: anywhere;
 }
 .profile-tab-count {
@@ -481,14 +486,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-archive { margin-block-start: 28px; }
   .profile-archive-heading { width: calc(100% - 36px); align-items: flex-start; flex-direction: column; gap: 6px; }
   .profile-archive-hint { margin-block-start: 0; }
-  .profile-tabs { --tab-lip-height: 40px; --tab-width: min(46%, 280px); }
+  .profile-tabs { --tab-lip-height: 40px; --tab-width: min(30%, 180px); --tab-half-width: min(15%, 90px); }
   .profile-tab { min-height: 80px; padding-inline: 22px; }
-  .profile-tab[data-profile-tab="works"] { --tab-inset: 6%; }
-  .profile-tab[data-profile-tab="certificates"] { --tab-inset: 38%; }
-  .profile-tab[data-profile-tab="interviews"] { --tab-inset: 28%; }
-  .profile-tab[data-profile-tab="releases"] { --tab-inset: 45%; }
-  .profile-tab[data-profile-tab="socials"] { --tab-inset: 22%; }
-  .profile-tab-label { font-size: 20px; }
+  .profile-tab-label { font-size: clamp(15px, 2.2vw, 17px); }
   .profile-tab-index { inset-inline-start: 18px; }
   .profile-tab-count { inset-inline-end: 18px; }
   .profile-tab-panel { width: calc(100% - 36px); padding: 22px; }
@@ -499,14 +499,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-archive-heading h2 { font-size: 27px; }
   .profile-archive-heading .section-kicker { font-size: 16px; }
   .profile-archive-hint { font-size: 11px; }
-  .profile-tabs { --tab-lip-height: 35px; --tab-width: min(58%, 250px); }
+  .profile-tabs { --tab-lip-height: 35px; --tab-width: min(45%, 160px); --tab-half-width: min(22.5%, 80px); }
   .profile-tab { min-height: 70px; padding-inline: 14px; }
-  .profile-tab[data-profile-tab="works"] { --tab-inset: 4%; }
-  .profile-tab[data-profile-tab="certificates"] { --tab-inset: 31%; }
-  .profile-tab[data-profile-tab="interviews"] { --tab-inset: 20%; }
-  .profile-tab[data-profile-tab="releases"] { --tab-inset: 38%; }
-  .profile-tab[data-profile-tab="socials"] { --tab-inset: 26%; }
-  .profile-tab-label { font-size: clamp(16px, 4.6vw, 18px); }
+  .profile-tab-label { font-size: clamp(14px, 4vw, 16px); }
   .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 18px; }
   .profile-tab-count { inset-block-end: 9px; inset-inline-end: 12px; font-size: 20px; }
   .profile-tab-panel { padding: 16px; border-radius: 2px; }

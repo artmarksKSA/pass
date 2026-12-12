@@ -196,7 +196,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209cc/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cd/);
   assert.match(profileHtml, /profile\.js\?v=20261209be/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -320,7 +320,7 @@ try {
   assert.match(profileStyles, /\.profile-archive-heading \{[^}]*margin: 0 auto 18px;/, 'the archive heading should leave breathing room before the folder rows');
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 48px;[\s\S]*padding-block-start: var\(--tab-lip-height\);/, 'the raised folder lips should be slightly taller while preserving the full-width ribbons');
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(21%, 280px\);/, 'raised folder lips should be slightly wider and keep the text contained');
-  assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 116px;/, 'each archive folder should have generous vertical space so the raised tabs do not crowd each other');
+  assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 98px;/, 'each archive folder should keep balanced vertical spacing while the tabs stagger horizontally');
   assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the archive ribbons should use the updated high-resolution paper texture over the existing color gradient');
   assert.match(profileStyles, /\.artist-hero \{[\s\S]*background-image: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the artist portrait cover should share the same high-resolution natural paper finish');
   assert.match(profileStyles, /background-blend-mode: soft-light, normal;/, 'the paper grain should blend gently without replacing the folder colors');
@@ -334,13 +334,13 @@ try {
   assert.match(profileStyles, /\.profile-tab-count \{[^}]*color: currentColor;[^}]*font-size: 25px;[^}]*font-variant-numeric: tabular-nums;/, 'the item counts should be larger and keep the folder text color');
   assert.match(profileStyles, /\.profile-tab-index \{[^}]*font-size: 23px;[^}]*font-variant-numeric: tabular-nums;/, 'the folder sequence numbers should also be easier to read');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*border-block-end: 1px solid rgba\(32, 40, 32, \.17\);/, 'folder rows should retain a light separating rule');
-  for (const [kind, offset] of [['works', '-2%'], ['certificates', '2%'], ['interviews', '-1%'], ['releases', '3%'], ['socials', '0%']]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-offset: ${offset};`), `the ${kind} folder tab should stay close to the centered stagger`);
+  for (const [kind, offset] of [['works', '-6%'], ['certificates', '6%'], ['interviews', '-3%'], ['releases', '7%'], ['socials', '-5%']]) assert.match(profileStyles, new RegExp(`\\.profile-tab\\[data-profile-tab="${kind}"\\][^\\n]*--tab-offset: ${offset};`), `the ${kind} folder tab should follow the horizontal stagger`);
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(21%, 280px\);[\s\S]*--tab-half-width: min\(10\.5%, 140px\);/, 'desktop tab centers should adapt to the slightly larger curved folder lips');
   assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-width: min\(34%, 210px\); --tab-half-width: min\(17%, 105px\);/, 'tablet tab centers should adapt to the slightly larger curved folder lips');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-width: min\(48%, 180px\); --tab-half-width: min\(24%, 90px\);/, 'mobile tab centers should adapt to the slightly larger curved folder lips');
   assert.match(profileStyles, /\.profile-archive-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);/, 'the selected archive content should follow the full-width folder bands');
-  assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-lip-height: 46px;[\s\S]*--tab-width: min\(34%, 210px\);[\s\S]*\.profile-tab \{ min-height: 108px; padding-inline: 24px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(16px, 2\.4vw, 19px\); \}/, 'tablet folder rows should leave more vertical space around their tabs');
-  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-lip-height: 40px;[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*min-height: 88px;/, 'mobile folder lips should stay readable with more space between rows');
+  assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-lip-height: 46px;[\s\S]*--tab-width: min\(34%, 210px\);[\s\S]*\.profile-tab \{ min-height: 92px; padding-inline: 24px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(16px, 2\.4vw, 19px\); \}/, 'tablet folder rows should preserve a balanced rhythm around their horizontally staggered tabs');
+  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-lip-height: 40px;[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*min-height: 78px;/, 'mobile folder lips should keep a balanced rhythm with horizontal staggering');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*\.profile-archive-heading \.section-kicker \{ font-size: 16px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(15px, 4\.1vw, 17px\); \}[\s\S]*\.profile-tab-index \{[^}]*font-size: 18px; \}[\s\S]*\.profile-tab-count \{[^}]*font-size: 20px; \}/, 'archive headings and folder numbers should stay prominent on narrow screens');
   assert.match(profileScript, /data-work-preview/, 'artwork images should open a full-size preview');
   assert.match(profileScript, /dialog\.showModal\(\)/, 'the artwork preview should open as an accessible modal');

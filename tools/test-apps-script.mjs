@@ -201,7 +201,11 @@ function mockCreateDriveFile(blob, folder) {
       return this;
     },
     setTrashed(value) { stored.trashed = Boolean(value); return this; },
-    setSharing() { sharedDriveFiles.add(id); return this; }
+    setSharing(access) {
+      if (access === 'private') sharedDriveFiles.delete(id);
+      else sharedDriveFiles.add(id);
+      return this;
+    }
   };
 }
 
@@ -233,7 +237,8 @@ const context = {
   PropertiesService: {
     getScriptProperties: () => ({
       getProperty: (key) => key === 'ADMIN_KEY' ? 'test-admin-key' : (scriptProperties.get(key) ?? null),
-      setProperty(key, value) { scriptProperties.set(key, String(value)); return this; }
+      setProperty(key, value) { scriptProperties.set(key, String(value)); return this; },
+      deleteProperty(key) { scriptProperties.delete(key); return this; }
     })
   },
   CacheService: {
@@ -277,11 +282,15 @@ const context = {
         },
         setContent(value) { stored.blob = { ...stored.blob, bytes: String(value) }; return this; },
         setTrashed(value) { stored.trashed = Boolean(value); return this; },
-        setSharing() { sharedDriveFiles.add(stored.id); return this; }
+        setSharing(access) {
+          if (access === 'private') sharedDriveFiles.delete(stored.id);
+          else sharedDriveFiles.add(stored.id);
+          return this;
+        }
       };
     },
-    Access: { ANYONE_WITH_LINK: 'anyone' },
-    Permission: { VIEW: 'view' }
+    Access: { ANYONE_WITH_LINK: 'anyone', PRIVATE: 'private' },
+    Permission: { VIEW: 'view', NONE: 'none' }
   },
   ScriptApp: {
     getProjectTriggers: () => [...projectTriggers],
@@ -385,6 +394,11 @@ assert.equal(getJsonp({
 }, 'translationQuotaCallback').error, 'translation-daily-limit');
 assert.equal(translationCalls, 1, 'the daily translation limit should reject uncached text without calling LanguageApp');
 assert.equal(getJsonp({ action: 'status', requestId: 'REQ-2026-MISSING00000001' }, 'missingCallback').status, 'missing');
+const legacyRequestsSheet = sheets.get('الطلبات');
+legacyRequestsSheet.rows[0] = legacyRequestsSheet.rows[0].slice(0, -1);
+getJsonp({ action: 'list', key: 'test-admin-key' }, 'legacyHeaderMigrationCallback');
+assert.equal(legacyRequestsSheet.rows[0][24], 'حالة الحساب', 'the new account-state header should append cleanly to existing request sheets');
+assert.equal(context.requestAccountIsActive_({ 'حالة الحساب': '' }), true, 'legacy rows with an empty account-state cell remain active');
 
 const requestId = 'REQ-2026-TEST000000000001';
 const started = post({
@@ -499,6 +513,7 @@ const adminList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'adminCall
 assert.equal(adminList.ok, true);
 assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === requestId), true);
 assert.equal(adminList.requests.find((row) => row['رقم الطلب'] === requestId)['عدد المعارض'], '400');
+assert.equal(adminList.requests.find((row) => row['رقم الطلب'] === requestId)['حالة الحساب'], 'نشط');
 assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === pendingId), false, 'unfinished uploads must stay out of the admin queue');
 const stagedInterviews = adminList.interviews.filter((row) => row['رقم الطلب'] === requestId);
 assert.equal(stagedInterviews.length, 2);
@@ -891,6 +906,73 @@ const highCapacityEdit = post({
 assert.equal(highCapacityEdit.ok, true, 'Apps Script must accept artist edits adding more than 500 works and certificates');
 assert.equal(highCapacityEdit.expectedWorks, 501);
 assert.equal(highCapacityEdit.expectedCertificates, 501);
+
+const toggleRequestRow = requestsSheet.rows.find((row) => row[0] === editRequestId);
+assert.equal(toggleRequestRow[24], 'نشط', 'new accounts should be active by default in the request sheet');
+const toggleEmailHash = context.editTokenHash_('edit@example.invalid');
+scriptProperties.set('ARTIST_LOGIN_DAY', new Date().toISOString().slice(0, 10));
+scriptProperties.set('ARTIST_LOGIN_DAY_COUNT', '0');
+translationCache.delete('artist-login-cooldown:' + toggleEmailHash);
+translationCache.delete('artist-login-window:' + toggleEmailHash);
+const sentBeforeToggleLogin = sentEmails.length;
+assert.deepEqual(post({ action: 'artist-login-request', email: 'edit@example.invalid' }), { ok: true });
+assert.equal(sentEmails.length, sentBeforeToggleLogin + 1, 'an active artist should be able to request a sign-in link before deactivation');
+const toggleLoginToken = sentEmails.at(-1).body.match(/#token=([A-Fa-f0-9]{64})/)[1];
+const toggleMediaIds = sheets.get('الأعمال').rows.filter((row) => row[0] === editRequestId)
+  .map((row) => context.driveId_(row[9])).filter(Boolean);
+assert.ok(toggleMediaIds.length > 0);
+assert.equal(toggleMediaIds.every((id) => sharedDriveFiles.has(id)), true, 'approved account artwork should be link-shared before disabling');
+assert.equal(getJsonp({
+  action: 'artist-account-status', key: 'wrong', requestId: editRequestId, active: 'false'
+}, 'wrongArtistAccountStatusCallback').error, 'admin-key-invalid', 'only an admin can disable artist accounts');
+assert.equal(getJsonp({
+  action: 'artist-account-status', key: 'test-admin-key', requestId: editRequestId, active: 'paused'
+}, 'invalidArtistAccountStatusCallback').error, 'artist-account-state-invalid');
+const disabledAccount = getJsonp({
+  action: 'artist-account-status', key: 'test-admin-key', requestId: editRequestId, active: 'false'
+}, 'disabledArtistAccountCallback');
+assert.equal(disabledAccount.ok, true);
+assert.equal(disabledAccount.active, false);
+assert.equal(toggleRequestRow[24], 'معطل');
+assert.equal(getJsonp({ action: 'profiles' }, 'profilesWithoutDisabledAccountCallback').artists
+  .some((artist) => artist.id === editRequestId), false, 'a disabled artist account must disappear from public profiles');
+assert.equal(toggleMediaIds.some((id) => sharedDriveFiles.has(id)), false, 'account deactivation should revoke public Drive link sharing for artwork');
+assert.equal(getJsonp({
+  action: 'update', key: 'test-admin-key', requestId: editRequestId, status: 'معتمد', cardNumber: toggleRequestRow[18]
+}, 'repeatApprovalWhileDisabledCallback').ok, true);
+assert.equal(toggleMediaIds.some((id) => sharedDriveFiles.has(id)), false, 're-approving a disabled account must not republish its Drive media');
+translationCache.delete('artist-login-cooldown:' + toggleEmailHash);
+translationCache.delete('artist-login-window:' + toggleEmailHash);
+const sentWhileDisabled = sentEmails.length;
+assert.deepEqual(post({ action: 'artist-login-request', email: 'edit@example.invalid' }), { ok: true });
+assert.equal(sentEmails.length, sentWhileDisabled, 'disabled artists must not receive new sign-in links');
+assert.equal(getJsonp({
+  action: 'artist-edit-link', key: 'test-admin-key', requestId: editRequestId
+}, 'disabledArtistEditLinkCallback').error, 'artist-account-disabled', 'admins cannot create edit links for disabled accounts');
+assert.equal(getJsonp({
+  action: 'artist-editor', requestId: editRequestId, token: fullPortfolioLink.token
+}, 'disabledArtistEditorCallback').error, 'artist-edit-link-invalid');
+assert.equal(getJsonp({
+  action: 'artist-editor', requestId: editRequestId, token: redeemedLogin.sessionToken
+}, 'disabledArtistSessionCallback').error, 'artist-edit-link-invalid');
+const reactivatedAccount = getJsonp({
+  action: 'artist-account-status', key: 'test-admin-key', requestId: editRequestId, active: 'true'
+}, 'reactivatedArtistAccountCallback');
+assert.equal(reactivatedAccount.ok, true);
+assert.equal(reactivatedAccount.active, true);
+assert.equal(toggleRequestRow[24], 'نشط');
+assert.equal(getJsonp({ action: 'profiles' }, 'profilesWithReactivatedAccountCallback').artists
+  .some((artist) => artist.id === editRequestId), true, 'reactivating should restore public profile visibility');
+assert.equal(toggleMediaIds.every((id) => sharedDriveFiles.has(id)), true, 'reactivating should restore link sharing for public artwork');
+assert.equal(getJsonp({
+  action: 'artist-editor', requestId: editRequestId, token: fullPortfolioLink.token
+}, 'revokedDisabledArtistLinkAfterReactivationCallback').error, 'artist-edit-link-invalid', 'disabled links must not become valid again after reactivation');
+assert.equal(getJsonp({
+  action: 'artist-editor', requestId: editRequestId, token: redeemedLogin.sessionToken
+}, 'revokedDisabledArtistSessionAfterReactivationCallback').error, 'artist-edit-link-invalid', 'pre-disable sign-in sessions must stay revoked after reactivation');
+assert.equal(getJsonp({
+  action: 'artist-login-redeem', token: toggleLoginToken
+}, 'revokedDisabledArtistLoginCallback').error, 'artist-login-link-invalid', 'one-time login links created before deactivation must not revive after reactivation');
 
 const applicationDraftId = `DRAFT-${'A'.repeat(32)}`;
 const applicationDraftToken = 'B'.repeat(64);

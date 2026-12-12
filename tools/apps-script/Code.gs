@@ -38,7 +38,7 @@ const HEADERS = {
     'المدينة (عربي)', 'المدينة (إنجليزي)', 'التخصص (عربي)', 'التخصص (إنجليزي)',
     'النبذة (عربي)', 'النبذة (إنجليزي)', 'البريد', 'الجوال', 'روابط التواصل',
     'صورة الفنان', 'عدد الأعمال', 'عدد الشهادات', 'ملاحظات الإدارة', 'رقم البطاقة', 'عدد المعارض',
-    'تاريخ الاعتماد', 'تاريخ انتهاء الصلاحية', 'عدد المقابلات', 'عدد الإصدارات'
+    'تاريخ الاعتماد', 'تاريخ انتهاء الصلاحية', 'عدد المقابلات', 'عدد الإصدارات', 'حالة الحساب'
   ],
   works: [
     'رقم الطلب', 'ترتيب العمل', 'العنوان (عربي)', 'العنوان (إنجليزي)', 'السنة',
@@ -114,6 +114,7 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const ADMIN_KEY_PROPERTY = 'ADMIN_KEY';
 const ADMIN_KEY_FALLBACK = '';
 const ARTIST_EDIT_TOKEN_PROPERTY_PREFIX = 'ARTIST_EDIT_TOKEN_HASH_';
+const ARTIST_ACCESS_VERSION_PROPERTY_PREFIX = 'ARTIST_ACCESS_VERSION_';
 const ARTIST_ACCESS_URL_PROPERTY = 'ARTIST_ACCESS_URL';
 const DEFAULT_ARTIST_ACCESS_URL = 'https://artmarksksa.github.io/pass/artist-access/';
 const ARTIST_LOGIN_LINK_TTL_SECONDS = 600;
@@ -142,6 +143,7 @@ function doGet(e) {
   if (params.action === 'update') return updateRequest_(params);
   if (params.action === 'profiles') return publicProfiles_(params);
   if (params.action === 'artist-edit-link') return createArtistEditLink_(params);
+  if (params.action === 'artist-account-status') return setArtistAccountActive_(params);
   if (params.action === 'artist-login-redeem') return redeemArtistLogin_(params);
   if (params.action === 'artist-editor') return artistEditor_(params);
   if (params.action === 'artist-edit-status') return artistEditStatus_(params);
@@ -407,7 +409,9 @@ function publicProfiles_(params) {
   try {
     const today = todayDateKey_();
     const requests = readSheet_(TABS.requests, HEADERS.requests)
-      .filter((row) => row['الحالة'] === 'معتمد' && !requestIsExpired_(row, today));
+      .filter((row) => row['الحالة'] === 'معتمد'
+        && requestAccountIsActive_(row)
+        && !requestIsExpired_(row, today));
     const editRows = readSheet_(TABS.edits, HEADERS.edits);
     const approvedIds = new Set(editRows.filter((edit) => edit['الحالة'] === 'معتمد')
       .map((edit) => edit['رقم التعديل']));
@@ -530,6 +534,24 @@ function artistEditSessionCacheKey_(token) {
   return 'artist-edit-session:' + editTokenHash_(token);
 }
 
+function artistAccessVersionProperty_(requestId) {
+  return ARTIST_ACCESS_VERSION_PROPERTY_PREFIX + String(requestId || '').trim();
+}
+
+function artistAccessVersion_(requestId) {
+  return Number(PropertiesService.getScriptProperties().getProperty(artistAccessVersionProperty_(requestId))) || 0;
+}
+
+function bumpArtistAccessVersion_(requestId) {
+  const next = artistAccessVersion_(requestId) + 1;
+  PropertiesService.getScriptProperties().setProperty(artistAccessVersionProperty_(requestId), String(next));
+  return next;
+}
+
+function requestAccountIsActive_(request) {
+  return String(request && request['حالة الحساب'] || '').trim() !== 'معطل';
+}
+
 function artistAccessUrl_() {
   const configured = String(PropertiesService.getScriptProperties().getProperty(ARTIST_ACCESS_URL_PROPERTY)
     || DEFAULT_ARTIST_ACCESS_URL).trim();
@@ -569,13 +591,18 @@ function requestArtistLogin_(body) {
 
     const approvedRequests = readSheet_(TABS.requests, HEADERS.requests)
       .filter((request) => request['الحالة'] === 'معتمد'
+        && requestAccountIsActive_(request)
         && String(request['البريد'] || '').trim().toLowerCase() === email);
     if (!approvedRequests.length) return json_({ ok: true });
 
-    const requestIds = approvedRequests.slice(0, 100).map((request) => request['رقم الطلب']);
+    const selectedRequests = approvedRequests.slice(0, 100);
+    const requestIds = selectedRequests.map((request) => request['رقم الطلب']);
+    const versions = Object.fromEntries(selectedRequests.map((request) => [
+      request['رقم الطلب'], artistAccessVersion_(request['رقم الطلب'])
+    ]));
     const token = newArtistAccessToken_();
     const cacheKey = artistLoginLinkCacheKey_(token);
-    cache.put(cacheKey, JSON.stringify({ requestIds, emailHash }), ARTIST_LOGIN_LINK_TTL_SECONDS);
+    cache.put(cacheKey, JSON.stringify({ requestIds, emailHash, versions }), ARTIST_LOGIN_LINK_TTL_SECONDS);
     login = { token, cacheKey };
   } catch (error) {
     return json_({ ok: true });
@@ -628,19 +655,25 @@ function redeemArtistLogin_(params) {
   try { linkData = JSON.parse(raw); } catch (error) { return reply_(params, { ok: false, error: 'artist-login-link-invalid' }); }
   const requestIds = Array.isArray(linkData.requestIds) ? linkData.requestIds.slice(0, 100) : [];
   const emailHash = String(linkData.emailHash || '');
+  const versions = linkData.versions && typeof linkData.versions === 'object' ? linkData.versions : {};
   if (!requestIds.length || !emailHash) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
   const records = readSheet_(TABS.requests, HEADERS.requests);
   const byId = new Map(records.map((request) => [request['رقم الطلب'], request]));
   const approvedRequests = requestIds.map((id) => byId.get(id)).filter((request) => request
     && request['الحالة'] === 'معتمد'
+    && requestAccountIsActive_(request)
+    && Object.prototype.hasOwnProperty.call(versions, request['رقم الطلب'])
+    && Number(versions[request['رقم الطلب']]) === artistAccessVersion_(request['رقم الطلب'])
     && editTokenHash_(String(request['البريد'] || '').trim().toLowerCase()) === emailHash);
   if (!approvedRequests.length) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
 
   const sessionToken = newArtistAccessToken_();
   const approvedIds = approvedRequests.map((request) => request['رقم الطلب']);
+  const approvedVersions = Object.fromEntries(approvedIds.map((id) => [id, artistAccessVersion_(id)]));
   CacheService.getScriptCache().put(artistEditSessionCacheKey_(sessionToken), JSON.stringify({
     requestIds: approvedIds,
-    emailHash
+    emailHash,
+    versions: approvedVersions
   }), ARTIST_LOGIN_SESSION_TTL_SECONDS);
   return reply_(params, {
     ok: true,
@@ -763,7 +796,9 @@ function validateArtistEditToken_(requestId, token) {
     return { ok: false, error: 'artist-edit-link-invalid' };
   }
   const request = findRequestRecord_(id);
-  if (!request || request['الحالة'] !== 'معتمد') return { ok: false, error: 'artist-edit-link-invalid' };
+  if (!request || request['الحالة'] !== 'معتمد' || !requestAccountIsActive_(request)) {
+    return { ok: false, error: 'artist-edit-link-invalid' };
+  }
 
   const expectedHash = PropertiesService.getScriptProperties().getProperty(editTokenProperty_(id)) || '';
   if (expectedHash && editTokenHash_(secret) === expectedHash) return { ok: true, request };
@@ -776,7 +811,10 @@ function validateArtistEditToken_(requestId, token) {
   }
   const sessionRequestIds = session && Array.isArray(session.requestIds) ? session.requestIds : [];
   const currentEmailHash = editTokenHash_(String(request['البريد'] || '').trim().toLowerCase());
-  if (!sessionRequestIds.includes(id) || !session.emailHash || session.emailHash !== currentEmailHash) {
+  const sessionVersions = session && session.versions && typeof session.versions === 'object' ? session.versions : {};
+  if (!sessionRequestIds.includes(id) || !session.emailHash || session.emailHash !== currentEmailHash
+    || !Object.prototype.hasOwnProperty.call(sessionVersions, id)
+    || Number(sessionVersions[id]) !== artistAccessVersion_(id)) {
     return { ok: false, error: 'artist-edit-link-invalid' };
   }
   return { ok: true, request };
@@ -787,11 +825,92 @@ function createArtistEditLink_(params) {
   if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
   if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
   const requestId = String(params.requestId || '').trim();
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(requestId)) return reply_(params, { ok: false, error: 'artist-not-approved' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return reply_(params, { ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const request = findRequestRecord_(requestId);
+    if (!request || request['الحالة'] !== 'معتمد') return reply_(params, { ok: false, error: 'artist-not-approved' });
+    if (!requestAccountIsActive_(request)) return reply_(params, { ok: false, error: 'artist-account-disabled' });
+    const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    PropertiesService.getScriptProperties().setProperty(editTokenProperty_(requestId), editTokenHash_(token));
+    return reply_(params, { ok: true, requestId, token });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function setArtistAccountActive_(params) {
+  const expected = adminKey_();
+  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
+  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
+  const requestId = String(params.requestId || '').trim();
+  const activeValue = String(params.active || '').trim();
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(requestId) || !['true', 'false'].includes(activeValue)) {
+    return reply_(params, { ok: false, error: 'artist-account-state-invalid' });
+  }
+  const active = activeValue === 'true';
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return reply_(params, { ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requests = sheet_(TABS.requests, HEADERS.requests);
+    const found = requests.getRange('A:A').createTextFinder(requestId).matchEntireCell(true).findNext();
+    if (!found) return reply_(params, { ok: false, error: 'artist-not-approved' });
+    const row = found.getRow();
+    const request = findRequestRecord_(requestId);
+    if (!request || request['الحالة'] !== 'معتمد') {
+      return reply_(params, { ok: false, error: 'artist-not-approved' });
+    }
+    const wasActive = requestAccountIsActive_(request);
+    const stateColumn = HEADERS.requests.indexOf('حالة الحساب') + 1;
+    if (stateColumn < 1) return reply_(params, { ok: false, error: 'artist-account-state-unavailable' });
+
+    if (wasActive !== active) {
+      if (active) {
+        const media = setRequestPublicMedia_(requestId, true);
+        requests.getRange(row, stateColumn).setValue('نشط');
+        SpreadsheetApp.flush();
+        return reply_(params, {
+          ok: true, requestId, active: true, changed: true,
+          mediaFilesAttempted: media.attempted, mediaFailures: media.failures
+        });
+      }
+      requests.getRange(row, stateColumn).setValue('معطل');
+      bumpArtistAccessVersion_(requestId);
+      PropertiesService.getScriptProperties().deleteProperty(editTokenProperty_(requestId));
+      SpreadsheetApp.flush();
+    }
+
+    const media = setRequestPublicMedia_(requestId, active);
+    return reply_(params, {
+      ok: true, requestId, active, changed: wasActive !== active,
+      mediaFilesAttempted: media.attempted, mediaFailures: media.failures
+    });
+  } catch (error) {
+    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function setRequestPublicMedia_(requestId, publicAccess) {
   const request = findRequestRecord_(requestId);
-  if (!request || request['الحالة'] !== 'معتمد') return reply_(params, { ok: false, error: 'artist-not-approved' });
-  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  PropertiesService.getScriptProperties().setProperty(editTokenProperty_(requestId), editTokenHash_(token));
-  return reply_(params, { ok: true, requestId, token });
+  if (!request) return { attempted: 0, failures: 0 };
+  const approvedIds = approvedEditIds_();
+  const urls = [request['صورة الفنان']].concat(
+    readSheet_(TABS.works, HEADERS.works)
+      .filter((work) => work['رقم الطلب'] === requestId && editItemIsVisible_(work, approvedIds))
+      .map((work) => work['رابط الصورة'])
+  );
+  const uniqueUrls = [...new Set(urls.map((url) => String(url || '').trim()).filter(Boolean))];
+  let attempted = 0;
+  let failures = 0;
+  uniqueUrls.forEach((url) => {
+    if (!driveId_(url)) return;
+    attempted += 1;
+    if (!setDriveFileAccess_(url, publicAccess)) failures += 1;
+  });
+  return { attempted, failures };
 }
 
 function artistEditor_(params) {
@@ -1352,6 +1471,7 @@ function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSh
   const proposal = JSON.parse(edit['بيانات الملف المقترحة'] || '{}');
   const profile = cleanArtistEditProfile_(proposal);
   if (!profile) throw new Error('بيانات الملف المقترحة غير صالحة.');
+  const accountIsActive = requestAccountIsActive_(findRequestRecord_(requestId));
 
   const workBase = Number(edit['عدد الأعمال الحالية']) || 0;
   const certificateBase = Number(edit['عدد الشهادات الحالية']) || 0;
@@ -1418,7 +1538,7 @@ function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSh
       workMarkers.add(marker);
     }
     /* Also retry sharing if a previous admin approval stopped mid-flight. */
-    shareDriveFile_(work['رابط الصورة']);
+    if (accountIsActive) shareDriveFile_(work['رابط الصورة']);
   });
 
   const certificatesSheet = sheet_(TABS.certificates, HEADERS.certificates);
@@ -1562,6 +1682,8 @@ function driveThumb_(url, size) {
    and contact details remain private. */
 function publishRequestFiles_(requestId, sheet, row) {
   const values = sheet.getRange(row, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
+  const accountStatusIndex = HEADERS.requests.indexOf('حالة الحساب');
+  if (!requestAccountIsActive_({ 'حالة الحساب': values[accountStatusIndex] })) return;
   shareDriveFile_(values[14]);
   readSheet_(TABS.works, HEADERS.works)
     .filter((work) => work['رقم الطلب'] === requestId)
@@ -1569,12 +1691,21 @@ function publishRequestFiles_(requestId, sheet, row) {
 }
 
 function shareDriveFile_(url) {
+  return setDriveFileAccess_(url, true);
+}
+
+function setDriveFileAccess_(url, publicAccess) {
   const id = driveId_(url);
-  if (!id) return;
+  if (!id) return true;
   try {
-    DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    DriveApp.getFileById(id).setSharing(
+      publicAccess ? DriveApp.Access.ANYONE_WITH_LINK : DriveApp.Access.PRIVATE,
+      publicAccess ? DriveApp.Permission.VIEW : DriveApp.Permission.NONE
+    );
+    return true;
   } catch (error) {
-    /* the file may have been removed; the link simply stays private */
+    /* The caller reports permission failures; the sheet itself remains authoritative. */
+    return false;
   }
 }
 
@@ -2264,7 +2395,7 @@ function submitLegacyApplication_(body) {
       '',
       '',
       safeCount_(profile.exhibitionCount),
-      '', '', interviews.length, releases.length
+      '', '', interviews.length, releases.length, 'نشط'
     ]);
 
     const worksSheet = sheet_(TABS.works, HEADERS.works);
@@ -2380,7 +2511,7 @@ function startApplication_(body) {
       '',
       '',
       safeCount_(profile.exhibitionCount),
-      '', '', interviewsCount, releasesCount
+      '', '', interviewsCount, releasesCount, 'نشط'
     ]);
     SpreadsheetApp.flush();
     return json_({ ok: true, applicationId: requestId, uploadProtocol: 3 });

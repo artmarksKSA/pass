@@ -316,7 +316,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 
 .profile-archive { width: 100vw; min-width: 0; margin-block-start: clamp(28px, 4vw, 52px); margin-inline: calc(50% - 50vw); }
 .profile-archive-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; width: min(1200px, calc(100% - 64px)); margin: 0 auto 10px; }
-.profile-archive-heading .section-kicker { color: var(--profile-forest); }
+.profile-archive-heading .section-kicker { color: var(--profile-forest); font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: 0; }
 .profile-archive-heading h2 { margin: 4px 0 0; color: var(--profile-ink); font-family: var(--font-display); font-size: clamp(24px, 3vw, 36px); font-weight: 800; line-height: 1.2; }
 .profile-archive-hint { display: flex; align-items: center; gap: 8px; margin: 0 0 3px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .profile-archive-layout {
@@ -327,7 +327,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 }
 .profile-tabs {
   --tab-lip-height: 46px;
-  --tab-width: min(40%, 560px);
+  --tab-width: min(36%, 520px);
   --tab-inset: 9%;
   display: flex;
   flex-direction: column;
@@ -391,7 +391,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   inset-block-end: 13px;
   inset-inline-start: clamp(18px, 3.8vw, 44px);
   color: currentColor;
-  font-size: 15px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: .1em;
   font-variant-numeric: tabular-nums;
@@ -406,11 +406,13 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   justify-content: center;
   width: var(--tab-width);
   min-height: calc(var(--tab-lip-height) - 8px);
+  padding-inline: 8px;
+  box-sizing: border-box;
   color: currentColor;
   font-family: var(--font-display);
-  font-size: clamp(18px, 1.85vw, 23px);
+  font-size: clamp(19px, 2vw, 26px);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -429,7 +431,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border-radius: 0;
   color: currentColor;
   background: transparent;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -478,14 +480,14 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-archive { margin-block-start: 28px; }
   .profile-archive-heading { width: calc(100% - 36px); align-items: flex-start; flex-direction: column; gap: 6px; }
   .profile-archive-hint { margin-block-start: 0; }
-  .profile-tabs { --tab-lip-height: 42px; --tab-width: min(52%, 340px); }
+  .profile-tabs { --tab-lip-height: 42px; --tab-width: min(48%, 300px); }
   .profile-tab { min-height: 80px; padding-inline: 22px; }
   .profile-tab[data-profile-tab="works"] { --tab-inset: 6%; }
   .profile-tab[data-profile-tab="certificates"] { --tab-inset: 38%; }
   .profile-tab[data-profile-tab="interviews"] { --tab-inset: 28%; }
   .profile-tab[data-profile-tab="releases"] { --tab-inset: 45%; }
   .profile-tab[data-profile-tab="socials"] { --tab-inset: 22%; }
-  .profile-tab-label { font-size: 18px; }
+  .profile-tab-label { font-size: 20px; }
   .profile-tab-index { inset-inline-start: 18px; }
   .profile-tab-count { inset-inline-end: 18px; }
   .profile-tab-panel { width: calc(100% - 36px); padding: 22px; }
@@ -494,17 +496,18 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 @media (max-width: 560px) {
   .artist-hero { padding: 16px; }
   .profile-archive-heading h2 { font-size: 27px; }
+  .profile-archive-heading .section-kicker { font-size: 16px; }
   .profile-archive-hint { font-size: 11px; }
-  .profile-tabs { --tab-lip-height: 37px; --tab-width: min(62%, 290px); }
+  .profile-tabs { --tab-lip-height: 37px; --tab-width: min(60%, 270px); }
   .profile-tab { min-height: 70px; padding-inline: 14px; }
   .profile-tab[data-profile-tab="works"] { --tab-inset: 4%; }
   .profile-tab[data-profile-tab="certificates"] { --tab-inset: 31%; }
   .profile-tab[data-profile-tab="interviews"] { --tab-inset: 20%; }
   .profile-tab[data-profile-tab="releases"] { --tab-inset: 38%; }
   .profile-tab[data-profile-tab="socials"] { --tab-inset: 26%; }
-  .profile-tab-label { font-size: 16px; }
-  .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 13px; }
-  .profile-tab-count { inset-block-end: 9px; inset-inline-end: 12px; font-size: 18px; }
+  .profile-tab-label { font-size: clamp(16px, 4.6vw, 18px); }
+  .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 18px; }
+  .profile-tab-count { inset-block-end: 9px; inset-inline-end: 12px; font-size: 20px; }
   .profile-tab-panel { padding: 16px; border-radius: 2px; }
   .profile-tab-panel .profile-section-heading h2 { font-size: 27px; }
   .profile-tab-panel .profile-more-button { width: 100%; justify-content: space-between; }

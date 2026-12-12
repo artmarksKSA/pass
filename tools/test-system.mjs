@@ -170,7 +170,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209bf/);
+  assert.match(profileHtml, /profile\.css\?v=20261209bg/);
   assert.match(profileHtml, /profile\.js\?v=20261209bf/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209an/, 'every page should load the updated static ID generator');
@@ -211,6 +211,10 @@ try {
   assert.match(applyScript, /consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها/);
   assert.match(profileStyles, /\.profile-thanks \{ display: flex; flex-direction: column; align-items: center; gap: 4px;/, 'the closing thank-you note should stack beneath its heading on wider screens');
   assert.match(profileStyles, /\.profile-thanks h2 \{ order: -1;/, 'the thank-you heading should precede its note');
+  assert.match(profileStyles, /\.profile-thanks p \{[^}]*font-size: 15px;[^}]*letter-spacing: 0;/, 'the closing note should be comfortably readable beside the large thank-you heading');
+  assert.match(profileStyles, /\.profile-thanks p \{ margin: 0; font-size: 14px; line-height: 1\.6; letter-spacing: 0; text-align: center; \}/, 'the closing note should remain readable on mobile');
+  assert.match(profileStyles, /\.profile-interviews \.profile-section-heading \.section-kicker \{ font-size: 12px; \}/, 'the media section kicker should be slightly larger without changing other section labels');
+  assert.match(profileStyles, /\.public-interview \.section-kicker \{ font-size: 10px; \}/, 'per-item media labels should also remain legible');
   assert.match(profileStyles, /\.profile-thanks \{ flex-direction: column; align-items: center; gap: 4px; text-align: center; \}/);
   assert.match(profileStyles, /\.artist-portrait-placeholder img\[src\*="artist-at-work\.svg"\] \{[^}]*width: 48%;[^}]*max-height: 62%;/, 'the fallback artist icon should be clearly visible');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');

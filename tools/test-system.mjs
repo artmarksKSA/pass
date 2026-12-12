@@ -149,6 +149,7 @@ try {
   const accessStyles = await fetch(`${base}/artist-access/access.css`).then((response) => response.text());
   const adminHtml = await fetch(`${base}/admin/`).then((response) => response.text());
   const sheetsConfig = await fetch(`${base}/assets/js/sheets-config.js`).then((response) => response.text());
+  const sheetsAdminScript = await fetch(`${base}/assets/js/sheets-admin.js`).then((response) => response.text());
   const applyScript = await fetch(`${base}/apply/apply.js`).then((response) => response.text());
   const translationScript = await fetch(`${base}/assets/js/translation.js`).then((response) => response.text());
   const sheetsSubmit = await fetch(`${base}/assets/js/sheets-submit.js`).then((response) => response.text());
@@ -255,7 +256,7 @@ try {
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
   assert.match(applyHtml, /apply\.css\?v=20261209cc/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209ay/);
+  assert.match(adminHtml, /admin\.js\?v=20261209az/);
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /form\.querySelector\('\.contact-section'\)\?\.setAttribute\('hidden', ''\)/, 'artist edit mode should not show irrelevant contact inputs');
@@ -265,6 +266,13 @@ try {
   assert.match(applyHtml, /data-i18n="translationNotice"/);
   assert.match(applyStyles, /\.translation-disclosure/);
   assert.match(profileScript, /translateProfileContent/);
+  assert.match(adminHtml, /admin\.css\?v=20261209ae/);
+  assert.match(adminStyles, /\.artist-card-actions \.button \{ min-height: 44px;/);
+  assert.match(adminScript, /setArtistAccountActive/);
+  assert.match(adminScript, /data-toggle-artist=/);
+  assert.match(adminScript, /تعطيل الحساب/);
+  assert.match(sheetsAdminScript, /action: 'artist-account-status'/);
+  assert.match(sheetsAdminScript, /typeof result\.active !== 'boolean'/);
   assert.match(adminScript, /translateAdminContent/);
   assert.match(adminScript, /إعادة محاولة الاعتماد/, 'an interrupted approval should have an explicit retry action');
   assert.match(adminScript, /اعتماد غير مكتمل/, 'the admin UI should disclose an interrupted approval state');
@@ -429,7 +437,7 @@ try {
   assert.equal(toSheetStatus('in_review'), 'قيد المراجعة');
   const approvedSheetRequest = mapSheetData({
     requests: [{
-      'رقم الطلب': 'REQ-TEST-001', 'الحالة': 'معتمد', 'رقم البطاقة': 'BM-2026-0001', 'عدد المعارض': '6'
+      'رقم الطلب': 'REQ-TEST-001', 'الحالة': 'معتمد', 'رقم البطاقة': 'BM-2026-0001', 'عدد المعارض': '6', 'حالة الحساب': 'نشط'
     }],
     interviews: [{
       'رقم الطلب': 'REQ-TEST-001', 'ترتيب المقابلة': '1', 'معرف المقابلة': 'REQ-TEST-001-INTERVIEW-001',
@@ -446,6 +454,11 @@ try {
   })[0];
   assert.equal(approvedSheetRequest.status, 'approved');
   assert.equal(approvedSheetRequest.cardNumber, 'BM-2026-0001');
+  assert.equal(approvedSheetRequest.accountActive, true, 'sheet-backed artist accounts default to active unless explicitly disabled');
+  const legacySheetRequest = mapSheetData({ requests: [{ 'رقم الطلب': 'REQ-TEST-LEGACY', 'الحالة': 'معتمد' }] })[0];
+  assert.equal(legacySheetRequest.accountActive, true, 'legacy rows with no account-state header remain active');
+  const disabledSheetRequest = mapSheetData({ requests: [{ 'رقم الطلب': 'REQ-TEST-DISABLED', 'الحالة': 'معتمد', 'حالة الحساب': 'معطل' }] })[0];
+  assert.equal(disabledSheetRequest.accountActive, false, 'the admin mapper should preserve disabled account state');
   assert.equal(approvedSheetRequest.profile.exhibitionCount, 6);
   assert.deepEqual(approvedSheetRequest.interviews, [{
     id: 'REQ-TEST-001-INTERVIEW-001', title: { ar: 'حوار فني', en: 'Artist Interview' },

@@ -130,6 +130,24 @@ export function createArtistEditLink({ key, requestId }) {
   return sheetRequest({ action: 'artist-edit-link', key, requestId });
 }
 
+export async function setArtistAccountActive({ key, requestId, active }) {
+  if (typeof active !== 'boolean') throw new Error('حالة الحساب غير صالحة.');
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localAdminRequest(`/api/admin/artists/${encodeURIComponent(requestId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active })
+    });
+  }
+  const result = await sheetRequest({
+    action: 'artist-account-status', key, requestId, active: String(active)
+  });
+  if (result?.ok !== true || typeof result.active !== 'boolean') {
+    throw new Error(result?.error || 'artist-account-control-not-deployed');
+  }
+  return result;
+}
+
 export function reviewArtistEdit({ key, changeId, decision, note, publishInterviewIds = [] }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/artist-edits/${encodeURIComponent(changeId)}`, {
@@ -360,7 +378,8 @@ export function mapSheetData(data) {
       interviews: interviewItems,
       releases: releaseItems,
       reviewNote: row['ملاحظات الإدارة'] || '',
-      cardNumber: row['رقم البطاقة'] || ''
+      cardNumber: row['رقم البطاقة'] || '',
+      accountActive: String(row['حالة الحساب'] || '').trim() !== 'معطل'
     };
   });
 }

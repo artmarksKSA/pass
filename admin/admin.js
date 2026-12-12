@@ -1,6 +1,6 @@
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ai';
+import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209aj';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -387,9 +387,10 @@ function renderDetail(app) {
 
 function renderCards() {
   cardsMount.innerHTML = state.artists.map((artist) => {
+    const active = artist.active !== false;
     const url = publicUrl(artist.cardNumber || artist.id);
     const requestId = artist.source === 'sheet' ? artist.id : (artist.applicationId || artist.id);
-    return `<article class="artist-card"><div><span class="eyebrow">${artist.active ? 'بطاقة فعّالة' : 'بطاقة موقوفة'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${artist.active ? '' : ' is-inactive'}">${artist.active ? 'الرابط يعمل' : 'الملف مخفي مؤقتًا'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button>${artist.active ? `<button class="button button-secondary" type="button" data-create-artist-edit-link data-request-id="${escapeHtml(requestId)}">إنشاء رابط تعديل</button>` : ''}${artist.source === 'sheet' ? '' : `<button class="button ${artist.active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-next-active="${artist.active ? 'false' : 'true'}">${artist.active ? 'إيقاف البطاقة' : 'إعادة التفعيل'}</button>`}</div><div class="artist-edit-link-result" data-artist-edit-link-result hidden><label><span>الرابط الخاص — أرسله يدويًا</span><input type="url" readonly dir="ltr" data-artist-edit-link-value /></label><button class="button button-secondary" type="button" data-copy-artist-edit-link>نسخ الرابط</button></div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
+    return `<article class="artist-card"><div><span class="eyebrow">${active ? 'حساب نشط' : 'حساب معطل'}</span><h3>${escapeHtml(pick(artist.profile?.displayName) || contentLabel('artist'))}</h3><p>${escapeHtml(pick(artist.profile?.specialty) || '')} · ${escapeHtml(pick(artist.profile?.city) || '')}</p><p dir="ltr">${escapeHtml(artist.cardNumber || artist.id)}</p><span class="card-state${active ? '' : ' is-inactive'}">${active ? 'الملف ظاهر للعامة' : 'الملف مخفي ودخول الفنان متوقف'}</span><div class="artist-card-actions"><a class="button button-secondary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">فتح الملف</a><button class="button button-secondary" type="button" data-copy-url="${escapeHtml(url)}">نسخ الرابط</button><button class="button button-secondary" type="button" data-download-qr="${escapeHtml(artist.id)}">تنزيل QR</button>${active ? `<button class="button button-secondary" type="button" data-create-artist-edit-link data-request-id="${escapeHtml(requestId)}">إنشاء رابط تعديل</button>` : ''}<button class="button ${active ? 'button-danger' : 'button-primary'}" type="button" data-toggle-artist="${escapeHtml(artist.id)}" data-artist-source="${escapeHtml(artist.source || '')}" data-next-active="${active ? 'false' : 'true'}">${active ? 'تعطيل الحساب' : 'إعادة تفعيل الحساب'}</button></div><div class="artist-edit-link-result" data-artist-edit-link-result hidden><label><span>الرابط الخاص — أرسله يدويًا</span><input type="url" readonly dir="ltr" data-artist-edit-link-value /></label><button class="button button-secondary" type="button" data-copy-artist-edit-link>نسخ الرابط</button></div></div><div class="qr-code" data-qr-for="${escapeHtml(artist.id)}"></div></article>`;
   }).join('') || '<p class="empty-review">لا توجد بطاقات صادرة بعد.</p>';
   cardsMount.querySelectorAll('[data-qr-for]').forEach((mount) => {
     const artist = state.artists.find((entry) => entry.id === mount.dataset.qrFor);
@@ -470,7 +471,7 @@ async function liveArtists(applications = []) {
     .map((app) => ({
       id: app.id,
       cardNumber: app.cardNumber,
-      active: true,
+      active: app.accountActive !== false,
       source: 'sheet',
       profile: app.profile
     }));
@@ -664,12 +665,37 @@ async function saveReviewNote() {
 
 async function toggleArtist(button) {
   const id = button.dataset.toggleArtist;
+  const active = button.dataset.nextActive === 'true';
+  const confirmation = active
+    ? 'إعادة تفعيل الحساب؟ سيظهر الملف للعامة وتُعاد مشاركة صور الأعمال المنشورة.'
+    : 'تعطيل الحساب؟ سيُخفى الملف عن العامة ويُمنع الفنان من الدخول، وتُوقف مشاركة صور الأعمال. ستبقى البيانات محفوظة ويمكن إعادة التفعيل.';
+  if (!window.confirm(confirmation)) return;
+  button.disabled = true;
   try {
-    await apiPatch(`/api/admin/artists/${encodeURIComponent(id)}`, { active: button.dataset.nextActive === 'true' });
+    const result = button.dataset.artistSource === 'sheet'
+      ? await setArtistAccountActive({ key: storedKey(), requestId: id, active })
+      : await apiPatch(`/api/admin/artists/${encodeURIComponent(id)}`, { active });
     await loadDashboard();
-    announce(button.dataset.nextActive === 'true' ? 'تمت إعادة تفعيل البطاقة.' : 'تم إيقاف البطاقة وإخفاء ملفها العام.');
+    if (Number(result?.mediaFailures) > 0) {
+      announce(`تغيرت حالة الحساب، لكن تعذر تحديث صلاحيات ${result.mediaFailures} ملف في Drive؛ راجعها يدويًا.`, true);
+    } else {
+      announce(active
+        ? 'أُعيد تفعيل الحساب وإظهار ملف الفنان للعامة.'
+        : 'عُطّل الحساب وأُخفي ملف الفنان ومُنِع دخوله؛ البيانات محفوظة.');
+    }
   } catch (error) {
-    announce(error instanceof Error ? error.message : 'تعذر تحديث البطاقة.', true);
+    const message = error instanceof Error ? error.message : '';
+    if (message === 'sheets-script-invalid' || message === 'artist-account-control-not-deployed') {
+      announce('تعطيل الحساب غير متاح في نسخة Apps Script المنشورة بعد. انسخ آخر Code.gs وانشر إصدارًا جديدًا ثم أعد المحاولة.', true);
+    } else if (['sheets-network', 'sheets-timeout', 'admin-key-invalid', 'admin-key-missing'].includes(message)) {
+      announce(gateMessage(message), true);
+    } else if (message === 'artist-account-disabled') {
+      announce('الحساب معطّل بالفعل. حدّث اللوحة ثم أعد المحاولة.', true);
+    } else {
+      announce(message || 'تعذر تحديث حالة الحساب.', true);
+    }
+  } finally {
+    if (button.isConnected) button.disabled = false;
   }
 }
 

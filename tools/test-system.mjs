@@ -212,7 +212,10 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cc/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cd/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ce/);
+  assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
+  assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
+  assert.match(applyScript, /draftToolsTitle: 'Notice'/);
   assert.doesNotMatch(applyHtml + applyScript, /viewSample|AM-AP-0001|profile\/\?id=/, 'the application page must not link to a sample profile');
   assert.match(applyScript, /interviewsTitle: 'الحضور الإعلامي'/);
   assert.match(profileScript, /interviewsTitle: 'الحضور الإعلامي'/);

@@ -26,9 +26,9 @@
 }
 .profile-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; width: min(1200px, calc(100% - 64px)); margin-inline: auto; padding-block: 14px 12px; }
 .profile-masthead { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; margin: 0; }
-.profile-validity { display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: max-content; max-width: 100%; padding-block-end: 6px; border-bottom: 1px solid var(--ink-soft); color: var(--ink); text-align: end; }
-.profile-validity-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
-.profile-validity-date { color: var(--ink); font-size: clamp(14px, 2vw, 21px); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; }
+.profile-validity { --profile-validity-font-size: clamp(14px, 2vw, 21px); display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: max-content; max-width: 100%; padding-block-end: 6px; border-bottom: 1px solid var(--ink-soft); color: var(--ink); direction: ltr; text-align: end; }
+.profile-validity-label { color: var(--muted); font-size: var(--profile-validity-font-size); font-weight: 700; letter-spacing: .04em; }
+.profile-validity-date { color: var(--ink); font-size: var(--profile-validity-font-size); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; }
 .profile-home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-block-start: 2px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink); background: transparent; font-size: 12px; font-weight: 700; text-decoration: none; transition: border-color .16s ease, color .16s ease, background .16s ease; }
 .profile-home-link:hover { border-color: var(--petrol); color: var(--petrol); background: var(--surface); }
 .profile-home-link:focus-visible { outline: 3px solid var(--petrol); outline-offset: 3px; }
@@ -391,10 +391,11 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   inset-block-end: 13px;
   inset-inline-start: clamp(18px, 3.8vw, 44px);
   color: currentColor;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: .14em;
-  opacity: .78;
+  letter-spacing: .1em;
+  font-variant-numeric: tabular-nums;
+  opacity: .9;
 }
 .profile-tab-label {
   position: absolute;
@@ -406,10 +407,12 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   width: var(--tab-width);
   min-height: calc(var(--tab-lip-height) - 8px);
   color: currentColor;
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.7vw, 20px);
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .profile-tab-count {
@@ -426,8 +429,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border-radius: 0;
   color: currentColor;
   background: transparent;
-  font-size: 12px;
+  font-size: 20px;
   font-weight: 800;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .profile-tab-panel {
@@ -481,7 +485,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-tab[data-profile-tab="interviews"] { --tab-inset: 28%; }
   .profile-tab[data-profile-tab="releases"] { --tab-inset: 45%; }
   .profile-tab[data-profile-tab="socials"] { --tab-inset: 22%; }
-  .profile-tab-label { font-size: 13.5px; }
+  .profile-tab-label { font-size: 16px; }
   .profile-tab-index { inset-inline-start: 18px; }
   .profile-tab-count { inset-inline-end: 18px; }
   .profile-tab-panel { width: calc(100% - 36px); padding: 22px; }
@@ -498,9 +502,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-tab[data-profile-tab="interviews"] { --tab-inset: 20%; }
   .profile-tab[data-profile-tab="releases"] { --tab-inset: 38%; }
   .profile-tab[data-profile-tab="socials"] { --tab-inset: 26%; }
-  .profile-tab-label { font-size: 12px; }
-  .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 9px; }
-  .profile-tab-count { inset-block-end: 9px; inset-inline-end: 12px; font-size: 11px; }
+  .profile-tab-label { font-size: 15px; }
+  .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 12px; }
+  .profile-tab-count { inset-block-end: 9px; inset-inline-end: 12px; font-size: 16px; }
   .profile-tab-panel { padding: 16px; border-radius: 2px; }
   .profile-tab-panel .profile-section-heading h2 { font-size: 27px; }
   .profile-tab-panel .profile-more-button { width: 100%; justify-content: space-between; }

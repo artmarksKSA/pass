@@ -7,11 +7,15 @@ import { addOneCalendarYear } from '../assets/js/artist-validity.js';
 const source = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
 const sheets = new Map();
 const driveFiles = [];
+const driveFilesById = new Map();
+const driveFolders = new Map();
+const driveFoldersByName = new Map();
 const sharedDriveFiles = new Set();
 const scriptProperties = new Map();
 const translationCache = new Map();
+const projectTriggers = [];
 let translationCalls = 0;
-let uploadFolder = null;
+let driveFolderSequence = 0;
 let uuidSequence = 0;
 let failAfterNextAppendOnSheet = '';
 let failAfterNextEditStatusValue = '';
@@ -171,6 +175,53 @@ function conditionalRuleBuilder() {
   };
 }
 
+function mockDriveBytes(blob) {
+  const value = blob?.bytes ?? blob ?? '';
+  if (Buffer.isBuffer(value)) return Buffer.from(value);
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  return Buffer.from(String(value), 'utf8');
+}
+
+function mockCreateDriveFile(blob, folder) {
+  const id = `mock-file-${driveFiles.length + 1}`;
+  const stored = { id, blob, folderId: folder.id, trashed: false };
+  driveFiles.push(stored);
+  driveFilesById.set(id, stored);
+  return {
+    getId: () => id,
+    getUrl: () => `https://drive.google.com/file/d/${id}/view`,
+    getBlob() {
+      return {
+        getDataAsString: () => mockDriveBytes(stored.blob).toString('utf8'),
+        getBytes: () => mockDriveBytes(stored.blob)
+      };
+    },
+    setContent(value) {
+      stored.blob = { ...stored.blob, bytes: String(value) };
+      return this;
+    },
+    setTrashed(value) { stored.trashed = Boolean(value); return this; },
+    setSharing() { sharedDriveFiles.add(id); return this; }
+  };
+}
+
+function mockCreateDriveFolder(name, parent = null) {
+  const id = `mock-folder-${++driveFolderSequence}`;
+  const folder = {
+    id,
+    name: String(name || 'folder'),
+    parentId: parent?.id || '',
+    trashed: false,
+    createFolder(childName) { return mockCreateDriveFolder(childName, this); },
+    createFile(blob) { return mockCreateDriveFile(blob, this); },
+    getId: () => id,
+    setTrashed(value) { this.trashed = Boolean(value); return this; }
+  };
+  driveFolders.set(id, folder);
+  if (!driveFoldersByName.has(folder.name)) driveFoldersByName.set(folder.name, folder);
+  return folder;
+}
+
 const context = {
   SpreadsheetApp: {
     getActiveSpreadsheet: () => workbook,
@@ -202,20 +253,49 @@ const context = {
     translate: (text, source, target) => { translationCalls += 1; return `${target}:${text}`; }
   },
   DriveApp: {
-    getFoldersByName() { return { hasNext: () => Boolean(uploadFolder), next: () => uploadFolder }; },
-    createFolder() {
-      uploadFolder = {
-        createFile(blob) {
-          const id = `mock-file-${driveFiles.length + 1}`;
-          driveFiles.push({ id, blob });
-          return { getUrl: () => `https://drive.google.com/file/d/${id}/view` };
-        }
-      };
-      return uploadFolder;
+    getFoldersByName(name) {
+      const folder = driveFoldersByName.get(String(name));
+      return { hasNext: () => Boolean(folder), next: () => folder };
     },
-    getFileById(id) { return { setSharing() { sharedDriveFiles.add(id); } }; },
+    createFolder(name) { return mockCreateDriveFolder(name); },
+    getFolderById(id) {
+      const folder = driveFolders.get(String(id));
+      if (!folder) throw new Error('mock folder not found');
+      return folder;
+    },
+    getFileById(id) {
+      const stored = driveFilesById.get(String(id));
+      if (!stored) throw new Error('mock file not found');
+      return {
+        getId: () => stored.id,
+        getUrl: () => `https://drive.google.com/file/d/${stored.id}/view`,
+        getBlob() {
+          return {
+            getDataAsString: () => mockDriveBytes(stored.blob).toString('utf8'),
+            getBytes: () => mockDriveBytes(stored.blob)
+          };
+        },
+        setContent(value) { stored.blob = { ...stored.blob, bytes: String(value) }; return this; },
+        setTrashed(value) { stored.trashed = Boolean(value); return this; },
+        setSharing() { sharedDriveFiles.add(stored.id); return this; }
+      };
+    },
     Access: { ANYONE_WITH_LINK: 'anyone' },
     Permission: { VIEW: 'view' }
+  },
+  ScriptApp: {
+    getProjectTriggers: () => [...projectTriggers],
+    newTrigger(handler) {
+      return {
+        timeBased() { return this; },
+        everyDays() { return this; },
+        create() {
+          const trigger = { getHandlerFunction: () => handler };
+          projectTriggers.push(trigger);
+          return trigger;
+        }
+      };
+    }
   },
   Utilities: {
     DigestAlgorithm: { SHA_256: 'SHA_256' },
@@ -224,6 +304,7 @@ const context = {
     getUuid: () => `00000000-0000-4000-8000-${String(++uuidSequence).padStart(12, '0')}`,
     formatDate: (date) => date.toISOString().slice(0, 10),
     computeDigest: (_algorithm, value) => createHash('sha256').update(String(value)).digest(),
+    base64Encode: (value) => Buffer.from(value).toString('base64'),
     base64EncodeWebSafe: (value) => Buffer.from(value).toString('base64url'),
     newBlob: (bytes, type, name) => ({ bytes, type, name })
   },
@@ -263,8 +344,23 @@ assert.deepEqual(capabilities, {
   interviewProtocol: 1,
   releaseProtocol: 1,
   artistLogin: 1,
-  artistEditSessions: 1
+  artistEditSessions: 1,
+  applicationDrafts: 0
 });
+const disabledDraftId = `DRAFT-${'D'.repeat(32)}`;
+const disabledDraftToken = 'E'.repeat(64);
+assert.equal(post({ action: 'application-draft-start', draftId: disabledDraftId, token: disabledDraftToken }).error,
+  'application-draft-service-unavailable', 'draft writes must stay disabled until the service is approved and explicitly enabled');
+assert.equal(getJsonp({ action: 'application-draft-status', draftId: disabledDraftId, token: disabledDraftToken }, 'disabledDraftCallback').error,
+  'application-draft-service-unavailable', 'draft reads must stay disabled while the feature is off');
+scriptProperties.set('APPLICATION_DRAFTS_ENABLED', '1');
+assert.equal(getJsonp({ action: 'capabilities' }, 'enabledCapabilitiesCallback').applicationDrafts, 1,
+  'the draft service should advertise itself only after explicit opt-in');
+for (let index = 0; index < 5; index += 1) {
+  assert.equal(context.reserveApplicationDraftEmail_('rate-limit@example.org'), true, 'the per-email recovery-email quota should allow up to five sends per window');
+}
+assert.equal(context.reserveApplicationDraftEmail_('rate-limit@example.org'), false,
+  'the per-email recovery-email limit must prevent email abuse');
 const translationInput = 'نبذة عن فنان';
 const translated = getJsonp({
   action: 'translate', source: 'ar', target: 'en', texts: JSON.stringify([translationInput, ''])
@@ -795,4 +891,149 @@ const highCapacityEdit = post({
 assert.equal(highCapacityEdit.ok, true, 'Apps Script must accept artist edits adding more than 500 works and certificates');
 assert.equal(highCapacityEdit.expectedWorks, 501);
 assert.equal(highCapacityEdit.expectedCertificates, 501);
-console.log('OK Apps Script accepts portfolios beyond 500 works and certificates, enforces one-time email sign-in, protects artist edits until approval, recovers interrupted approvals, and keeps certificate files private');
+
+const applicationDraftId = `DRAFT-${'A'.repeat(32)}`;
+const applicationDraftToken = 'B'.repeat(64);
+const applicationDraftData = {
+  language: 'ar',
+  profile: {
+    displayName: { ar: 'فنانة المسودة', en: 'Draft Artist' },
+    city: { ar: 'وارسو', en: 'Warsaw' }, specialty: { ar: 'رسم', en: 'Drawing' },
+    bio: { ar: 'نبذة للمسودة', en: 'A draft biography' }, exhibitionCount: 3,
+    socials: [{ platform: 'website', url: 'https://example.org/draft-artist' }]
+  },
+  contact: { email: 'draft@example.org', phone: '+48 123 456 789' },
+  works: [
+    { title: { ar: 'عمل أول', en: 'First Work' }, year: '2025', medium: { ar: 'رسم', en: 'Drawing' }, description: { ar: '', en: '' } },
+    { title: { ar: 'عمل ثانٍ', en: 'Second Work' }, year: '2024', medium: { ar: 'ألوان', en: 'Color' }, description: { ar: '', en: '' } }
+  ],
+  certificates: [{ title: { ar: 'شهادة', en: 'Certificate' }, issuer: { ar: 'جهة اختبار', en: 'Test Body' }, year: '2024' }],
+  interviews: [],
+  releases: []
+};
+const invalidApplicationDraftEmail = post({
+  action: 'application-draft-start', draftId: applicationDraftId, token: applicationDraftToken,
+  data: { ...applicationDraftData, contact: { ...applicationDraftData.contact, email: 'not-an-email' } }
+});
+assert.equal(invalidApplicationDraftEmail.error, 'application-draft-email-invalid', 'drafts must have a valid email for sending the recovery link');
+const applicationDraftStart = post({
+  action: 'application-draft-start', draftId: applicationDraftId, token: applicationDraftToken, data: applicationDraftData
+});
+assert.equal(applicationDraftStart.ok, true, JSON.stringify(applicationDraftStart));
+assert.equal(applicationDraftStart.status, 'saving');
+assert.equal(projectTriggers.length, 1, 'the first draft should schedule daily retention cleanup');
+const draftStatusBeforeComplete = getJsonp({
+  action: 'application-draft-status', draftId: applicationDraftId, token: applicationDraftToken
+}, 'draftStatusBeforeCompleteCallback');
+assert.equal(draftStatusBeforeComplete.status, 'saving');
+assert.equal(getJsonp({
+  action: 'application-draft-load', draftId: applicationDraftId, token: 'C'.repeat(64)
+}, 'invalidDraftTokenCallback').error, 'application-draft-link-invalid', 'draft data must not load without its secret token');
+assert.equal(getJsonp({
+  action: 'application-draft-load', draftId: applicationDraftId, token: applicationDraftToken
+}, 'draftBeforeCompleteCallback').error, 'application-draft-not-ready');
+const draftPng = { name: 'work.png', type: 'image/png', base64: 'iVBORw0KGgo=' };
+const draftPdf = { name: 'certificate.pdf', type: 'application/pdf', base64: 'JVBERi0xLjQ=' };
+const invalidDraftUpload = post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'profile', items: [{ index: 0, file: draftPdf }]
+});
+assert.equal(invalidDraftUpload.ok, false, 'profile portraits must not accept certificate PDFs');
+assert.equal(post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'profile', items: [{ index: 0, file: { ...draftPng, name: 'portrait.png' } }]
+}).ok, true);
+assert.equal(post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'works', items: [{ index: 0, file: draftPng }, { index: 1, file: { ...draftPng, name: 'work-2.png' } }]
+}).ok, true);
+assert.equal(post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'certificates', items: [{ index: 0, file: draftPdf }]
+}).ok, true);
+const completedApplicationDraft = post({ action: 'application-draft-complete', draftId: applicationDraftId, token: applicationDraftToken });
+assert.equal(completedApplicationDraft.ok, true, JSON.stringify(completedApplicationDraft));
+assert.equal(completedApplicationDraft.status, 'saved');
+assert.equal(completedApplicationDraft.fileCount, 4);
+assert.equal(completedApplicationDraft.emailSent, true, 'a successful save should email the private recovery link');
+assert.match(sentEmails.at(-1).body, new RegExp(`#draftId=${applicationDraftId}&token=${applicationDraftToken}`));
+assert.equal(getJsonp({
+  action: 'application-draft-status', draftId: applicationDraftId, token: applicationDraftToken
+}, 'draftStatusAfterCompleteCallback').emailSent, true);
+const loadedApplicationDraft = getJsonp({
+  action: 'application-draft-load', draftId: applicationDraftId, token: applicationDraftToken
+}, 'loadedDraftCallback');
+assert.equal(loadedApplicationDraft.status, 'saved');
+assert.equal(loadedApplicationDraft.data.works.length, 2);
+assert.equal(loadedApplicationDraft.files.works[1].name, 'work-2.png');
+assert.equal('base64' in loadedApplicationDraft.files.works[0], false, 'the draft metadata response should not include attachment contents');
+const loadedDraftFileBatch = getJsonp({
+  action: 'application-draft-files', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'works', indices: JSON.stringify([0, 1])
+}, 'loadedDraftFilesCallback');
+assert.deepEqual(loadedDraftFileBatch.files.map((file) => file.base64), ['iVBORw0KGgo=', 'iVBORw0KGgo=']);
+const applicationDraftSheet = sheets.get('مسودات الطلبات');
+const applicationDraftRow = applicationDraftSheet.rows.find((row) => row[0] === applicationDraftId);
+assert.ok(applicationDraftRow);
+const firstSavedFolderId = applicationDraftRow[7];
+const draftStoredFiles = driveFiles.filter((file) => file.folderId === firstSavedFolderId);
+assert.equal(draftStoredFiles.length, 5, 'the saved draft folder should contain metadata and four private attachments');
+assert.equal(draftStoredFiles.some((file) => sharedDriveFiles.has(file.id)), false, 'draft files must stay private in Drive');
+assert.ok(applicationDraftRow[5].getTime() - applicationDraftRow[3].getTime() >= 30 * 24 * 60 * 60 * 1000 - 1000);
+
+const updatedApplicationDraftData = {
+  ...applicationDraftData,
+  language: 'en',
+  profile: { ...applicationDraftData.profile, city: { ar: 'كراكوف', en: 'Krakow' } }
+};
+assert.equal(post({
+  action: 'application-draft-start', draftId: applicationDraftId, token: applicationDraftToken,
+  data: updatedApplicationDraftData
+}).ok, true, 'a saved draft should be updatable with the same private link');
+const previousApplicationDraftDuringUpdate = getJsonp({
+  action: 'application-draft-load', draftId: applicationDraftId, token: applicationDraftToken
+}, 'previousDraftDuringUpdateCallback');
+assert.equal(previousApplicationDraftDuringUpdate.status, 'saved');
+assert.equal(previousApplicationDraftDuringUpdate.data.profile.city.en, 'Warsaw', 'an interrupted update should preserve the last completed save');
+assert.equal(post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'profile', items: [{ index: 0, file: { ...draftPng, name: 'portrait.png' } }]
+}).ok, true);
+assert.equal(post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'works', items: [{ index: 0, file: draftPng }, { index: 1, file: { ...draftPng, name: 'work-2.png' } }]
+}).ok, true);
+assert.equal(post({
+  action: 'application-draft-append', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'certificates', items: [{ index: 0, file: draftPdf }]
+}).ok, true);
+assert.equal(post({ action: 'application-draft-complete', draftId: applicationDraftId, token: applicationDraftToken }).status, 'saved');
+const updatedApplicationDraft = getJsonp({
+  action: 'application-draft-load', draftId: applicationDraftId, token: applicationDraftToken
+}, 'updatedDraftCallback');
+assert.equal(updatedApplicationDraft.data.profile.city.en, 'Krakow');
+assert.equal(driveFolders.get(firstSavedFolderId).trashed, true, 'updating a draft should clean the replaced Drive folder');
+const currentApplicationDraftRow = applicationDraftSheet.rows.find((row) => row[0] === applicationDraftId);
+const currentSavedFolderId = currentApplicationDraftRow[7];
+assert.equal(post({ action: 'application-draft-delete', draftId: applicationDraftId, token: applicationDraftToken }).status, 'deleted');
+assert.equal(driveFolders.get(currentSavedFolderId).trashed, true, 'deleting a draft should remove its private Drive folder');
+assert.equal(getJsonp({
+  action: 'application-draft-status', draftId: applicationDraftId, token: applicationDraftToken
+}, 'deletedDraftCallback').error, 'application-draft-link-invalid');
+
+const expiredDraftId = `DRAFT-${'C'.repeat(32)}`;
+const expiredDraftToken = 'D'.repeat(64);
+assert.equal(post({
+  action: 'application-draft-start', draftId: expiredDraftId, token: expiredDraftToken, data: applicationDraftData
+}).ok, true);
+assert.equal(post({ action: 'application-draft-complete', draftId: expiredDraftId, token: expiredDraftToken }).status, 'saved');
+const expiredDraftRow = applicationDraftSheet.rows.find((row) => row[0] === expiredDraftId);
+const expiredFolderId = expiredDraftRow[7];
+expiredDraftRow[5] = new Date(Date.now() - 1000);
+assert.equal(getJsonp({
+  action: 'application-draft-status', draftId: expiredDraftId, token: expiredDraftToken
+}, 'expiredDraftCallback').error, 'application-draft-expired');
+assert.equal(expiredDraftRow[6], 'منتهي');
+assert.equal(driveFolders.get(expiredFolderId).trashed, true, 'expired drafts should be automatically removed from Drive');
+assert.equal(projectTriggers.length, 1, 'draft updates must not install duplicate cleanup triggers');
+console.log('OK Apps Script accepts portfolios beyond 500 works and certificates, protects and emails draft recovery links, restores staged drafts and files, enforces retention, and preserves existing approval, sign-in, and privacy behavior');

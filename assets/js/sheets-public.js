@@ -43,6 +43,7 @@ function publicRequest(params, { timeout = 15000 } = {}) {
   return new Promise((resolve, reject) => {
     const previous = window[callbackName];
     const script = document.createElement('script');
+    script.referrerPolicy = 'no-referrer';
     let timer = 0;
     const onWindowError = () => {
       cleanup();
@@ -84,13 +85,63 @@ export async function loadSubmissionCapabilities() {
     ...payload,
     maxItemsPerChunk,
     interviewProtocol: Number(payload.interviewProtocol) || 0,
-    releaseProtocol: Number(payload.releaseProtocol) || 0
+    releaseProtocol: Number(payload.releaseProtocol) || 0,
+    applicationDrafts: Number(payload.applicationDrafts) || 0
   };
 }
 
 export async function loadSubmissionStatus(requestId) {
   const payload = await publicRequest({ action: 'status', requestId });
   if (payload?.ok !== true || payload.requestId !== requestId) throw new Error('sheets-status-unavailable');
+  return payload;
+}
+
+let applicationDraftCapabilityPromise = null;
+
+async function requireApplicationDraftCapability() {
+  if (!applicationDraftCapabilityPromise) {
+    applicationDraftCapabilityPromise = loadSubmissionCapabilities().then((capabilities) => {
+      if (Number(capabilities.applicationDrafts) !== 1) throw new Error('sheets-drafts-outdated');
+      return capabilities;
+    }).catch((error) => {
+      applicationDraftCapabilityPromise = null;
+      throw error;
+    });
+  }
+  return applicationDraftCapabilityPromise;
+}
+
+export async function loadApplicationDraftStatus(draftId, token) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localArtistRequest('/api/application-drafts', { action: 'status', draftId, token });
+  }
+  await requireApplicationDraftCapability();
+  const payload = await publicRequest({ action: 'application-draft-status', draftId, token });
+  if (payload?.ok !== true) throw new Error(payload?.error || 'application-draft-link-invalid');
+  return payload;
+}
+
+export async function loadApplicationDraft(draftId, token) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localArtistRequest('/api/application-drafts', { action: 'load', draftId, token });
+  }
+  await requireApplicationDraftCapability();
+  const payload = await publicRequest({ action: 'application-draft-load', draftId, token }, { timeout: 45000 });
+  if (payload?.ok !== true) throw new Error(payload?.error || 'application-draft-link-invalid');
+  return payload;
+}
+
+export async function loadApplicationDraftFiles(draftId, token, kind, indices) {
+  if (!window.SHEETS_WEB_APP_URL) {
+    return localArtistRequest('/api/application-draft-files', {
+      draftId, token, kind, indices: JSON.stringify(indices)
+    });
+  }
+  await requireApplicationDraftCapability();
+  const payload = await publicRequest({
+    action: 'application-draft-files', draftId, token, kind, indices: JSON.stringify(indices)
+  }, { timeout: 90000 });
+  if (payload?.ok !== true) throw new Error(payload?.error || 'application-draft-file-unavailable');
   return payload;
 }
 

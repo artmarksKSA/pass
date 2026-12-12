@@ -122,6 +122,182 @@ export function createMockStore(seed = seedData) {
     return resolved;
   }
 
+  const applicationDrafts = new Map();
+
+  function applicationDraftCredentials(draftId, token) {
+    const id = String(draftId || '').trim();
+    const secret = String(token || '').trim();
+    if (!/^DRAFT-[A-F0-9]{32}$/.test(id) || !/^[A-Fa-f0-9]{64}$/.test(secret)) return null;
+    const draft = applicationDrafts.get(id);
+    if (!draft || draft.token !== secret) return null;
+    if (Date.parse(draft.expiresAt || '') <= Date.now()) {
+      applicationDrafts.delete(id);
+      return null;
+    }
+    return draft;
+  }
+
+  function startApplicationDraft({ draftId, token, data }) {
+    const id = String(draftId || '').trim();
+    const secret = String(token || '').trim();
+    if (!/^DRAFT-[A-F0-9]{32}$/.test(id) || !/^[A-Fa-f0-9]{64}$/.test(secret)) {
+      return { ok: false, error: 'application-draft-link-invalid' };
+    }
+    if (!data || !data.contact || !/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(String(data.contact.email || '').trim())) {
+      return { ok: false, error: 'application-draft-email-invalid' };
+    }
+    if (!Array.isArray(data.works) || !Array.isArray(data.certificates)
+      || !Array.isArray(data.interviews) || !Array.isArray(data.releases)
+      || data.interviews.length > MAX_OPTIONAL_ITEMS_PER_TYPE || data.releases.length > MAX_OPTIONAL_ITEMS_PER_TYPE) {
+      return { ok: false, error: 'application-draft-invalid' };
+    }
+    const existing = applicationDrafts.get(id);
+    if (existing && existing.token !== secret) return { ok: false, error: 'application-draft-link-invalid' };
+    if (existing && Date.parse(existing.expiresAt || '') <= Date.now()) {
+      applicationDrafts.delete(id);
+      return { ok: false, error: 'application-draft-expired' };
+    }
+    const saved = existing?.saved ? clone(existing.saved) : null;
+    const expiresAt = existing?.expiresAt || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    applicationDrafts.set(id, {
+      token: secret,
+      status: 'saving',
+      data: clone(data),
+      files: {
+        profile: null,
+        works: Array(data.works.length).fill(null),
+        certificates: Array(data.certificates.length).fill(null)
+      },
+      saved,
+      expiresAt,
+      emailSent: false
+    });
+    return { ok: true, draftId: id, status: 'saving' };
+  }
+
+  function appendApplicationDraftFiles({ draftId, token, kind, items }) {
+    const draft = applicationDraftCredentials(draftId, token);
+    if (!draft) return { ok: false, error: 'application-draft-link-invalid' };
+    if (draft.status !== 'saving') return { ok: false, error: 'application-draft-not-saving' };
+    if (!['profile', 'works', 'certificates'].includes(kind) || !Array.isArray(items) || !items.length || items.length > 4) {
+      return { ok: false, error: 'application-draft-batch-invalid' };
+    }
+    const seen = new Set();
+    for (const item of items) {
+      const index = Number(item?.index);
+      const max = kind === 'profile' ? 1 : draft.files[kind].length;
+      if (!Number.isSafeInteger(index) || index < 0 || index >= max || seen.has(index)) {
+        return { ok: false, error: 'application-draft-file-index-invalid' };
+      }
+      seen.add(index);
+      const existing = kind === 'profile' ? draft.files.profile : draft.files[kind][index];
+      if (existing) continue;
+      const upload = item.file;
+      const mime = String(upload?.type || '').split(';')[0].toLowerCase();
+      const base64 = String(upload?.base64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!upload || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 !== 0
+        || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mime)
+        || (kind !== 'certificates' && !mime.startsWith('image/'))) {
+        return { ok: false, error: 'application-draft-file-invalid' };
+      }
+      const size = Buffer.from(base64, 'base64').length;
+      if (!size || size > 5 * 1024 * 1024) return { ok: false, error: 'application-draft-file-invalid' };
+    }
+    items.forEach((item) => {
+      const index = Number(item.index);
+      if (kind === 'profile' ? draft.files.profile : draft.files[kind][index]) return;
+      const file = {
+        name: String(item.file.name || 'attachment').slice(0, 120),
+        type: String(item.file.type || '').split(';')[0].toLowerCase(),
+        size: Buffer.from(String(item.file.base64 || ''), 'base64').length,
+        base64: String(item.file.base64 || '')
+      };
+      if (kind === 'profile') draft.files.profile = file;
+      else draft.files[kind][index] = file;
+    });
+    return { ok: true, draftId, kind, saved: items.length };
+  }
+
+  function draftFileCount(files) {
+    return [files.profile, ...files.works, ...files.certificates].filter(Boolean).length;
+  }
+
+  function completeApplicationDraft({ draftId, token }) {
+    const draft = applicationDraftCredentials(draftId, token);
+    if (!draft) return { ok: false, error: 'application-draft-link-invalid' };
+    if (draft.status === 'saved') return getApplicationDraftStatus({ draftId, token });
+    if (draft.status !== 'saving') return { ok: false, error: 'application-draft-not-saving' };
+    const updatedAt = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const fileCount = draftFileCount(draft.files);
+    draft.status = 'saved';
+    draft.expiresAt = expiresAt;
+    draft.emailSent = false;
+    draft.saved = { data: clone(draft.data), files: clone(draft.files), updatedAt, expiresAt, fileCount };
+    return { ok: true, draftId, status: 'saved', updatedAt, expiresAt, fileCount, emailSent: false };
+  }
+
+  function getApplicationDraftStatus({ draftId, token }) {
+    const draft = applicationDraftCredentials(draftId, token);
+    if (!draft) return { ok: false, error: 'application-draft-link-invalid' };
+    const saved = draft.saved;
+    return {
+      ok: true,
+      draftId,
+      status: draft.status,
+      updatedAt: saved?.updatedAt || '',
+      expiresAt: saved?.expiresAt || draft.expiresAt,
+      fileCount: saved?.fileCount || 0,
+      emailSent: false
+    };
+  }
+
+  function getApplicationDraft({ draftId, token }) {
+    const draft = applicationDraftCredentials(draftId, token);
+    if (!draft) return { ok: false, error: 'application-draft-link-invalid' };
+    const saved = draft.saved;
+    if (!saved) return { ok: false, error: 'application-draft-not-ready' };
+    const publicRef = (file) => file ? { name: file.name, type: file.type, size: file.size } : null;
+    return {
+      ok: true,
+      draftId,
+      status: 'saved',
+      data: clone(saved.data),
+      files: {
+        profile: publicRef(saved.files.profile),
+        works: saved.files.works.map(publicRef),
+        certificates: saved.files.certificates.map(publicRef)
+      },
+      updatedAt: saved.updatedAt,
+      expiresAt: saved.expiresAt,
+      fileCount: saved.fileCount,
+      emailSent: false
+    };
+  }
+
+  function getApplicationDraftFiles({ draftId, token, kind, indices }) {
+    const draft = applicationDraftCredentials(draftId, token);
+    if (!draft) return { ok: false, error: 'application-draft-link-invalid' };
+    const saved = draft.saved;
+    if (!saved) return { ok: false, error: 'application-draft-not-ready' };
+    if (!['profile', 'works', 'certificates'].includes(kind) || !Array.isArray(indices) || !indices.length || indices.length > 2) {
+      return { ok: false, error: 'application-draft-file-index-invalid' };
+    }
+    const files = indices.map((rawIndex) => {
+      const index = Number(rawIndex);
+      const ref = kind === 'profile' ? (index === 0 ? saved.files.profile : null) : saved.files[kind][index];
+      return ref ? { index, ...clone(ref) } : { index, missing: true };
+    });
+    return { ok: true, draftId, files };
+  }
+
+  function deleteApplicationDraft({ draftId, token }) {
+    const draft = applicationDraftCredentials(draftId, token);
+    if (!draft) return { ok: false, error: 'application-draft-link-invalid' };
+    applicationDrafts.delete(String(draftId));
+    return { ok: true, draftId, status: 'deleted' };
+  }
+
   function getApplication(id) {
     const application = state.applications.find((entry) => entry.id === id);
     return application ? clone(application) : null;
@@ -645,6 +821,13 @@ export function createMockStore(seed = seedData) {
 
   return {
     getApplication,
+    getApplicationDraft,
+    getApplicationDraftFiles,
+    getApplicationDraftStatus,
+    startApplicationDraft,
+    appendApplicationDraftFiles,
+    completeApplicationDraft,
+    deleteApplicationDraft,
     getDashboard,
     addApplication,
     reviewApplication,

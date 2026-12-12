@@ -4,7 +4,7 @@
  * cleanly if an upload is interrupted.
  */
 
-import { loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ba';
+import { loadApplicationDraftStatus, loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209cc';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
@@ -167,6 +167,109 @@ async function uploadReleaseBatches(url, requestId, records, batchSize, onBatchU
     await postAction(url, { action: 'append', requestId, kind: 'releases', items, ...extra });
     onBatchUploaded?.(items.length, 'releases');
   }
+}
+
+export function createApplicationDraftId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const suffix = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `DRAFT-${suffix}`;
+}
+
+export function createApplicationDraftToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+async function draftFilePart(file) {
+  const prepared = await compressImage(file);
+  const mime = prepared.type || file.type || 'application/octet-stream';
+  const fallbackExtensions = new Map([
+    ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/webp', '.webp'], ['application/pdf', '.pdf']
+  ]);
+  const originalName = String(file.name || 'attachment').replace(/[\\/]/g, '-').replace(/[<>:"|?*]/g, '_');
+  const baseName = originalName.replace(/\.[A-Za-z0-9]{1,5}$/, '') || 'attachment';
+  return {
+    name: `${baseName}${fallbackExtensions.get(mime) || ''}`.slice(0, 120),
+    type: mime,
+    base64: await readAsBase64(prepared)
+  };
+}
+
+async function postApplicationDraftAction(url, payload) {
+  if (url) return submitToSheets(url, payload);
+  const response = await fetch('/api/application-drafts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.ok) throw new Error(result?.error || 'application-draft-service-unavailable');
+  return result;
+}
+
+async function uploadApplicationDraftFiles(url, draftId, token, kind, files, progress) {
+  for (let offset = 0; offset < files.length; offset += BATCH_SIZE) {
+    const items = await Promise.all(files.slice(offset, offset + BATCH_SIZE).map(async ({ index, file }) => ({
+      index,
+      file: await draftFilePart(file)
+    })));
+    await postApplicationDraftAction(url, {
+      action: 'application-draft-append', draftId, token, kind, items
+    });
+    progress(items.length);
+  }
+}
+
+export async function saveApplicationDraftInChunks(url, {
+  draftId,
+  token,
+  data,
+  profileImage,
+  workFiles = [],
+  certificateFiles = [],
+  onProgress
+}) {
+  if (!/^DRAFT-[A-F0-9]{32}$/.test(String(draftId || ''))
+    || !/^[A-F0-9]{64}$/i.test(String(token || ''))
+    || !data || !Array.isArray(data.works) || !Array.isArray(data.certificates)
+    || data.works.length !== workFiles.length || data.certificates.length !== certificateFiles.length) {
+    throw new Error('application-draft-invalid');
+  }
+  if (url) {
+    const capabilities = await loadSubmissionCapabilities();
+    if (Number(capabilities.applicationDrafts) !== 1) throw new Error('sheets-drafts-outdated');
+  }
+  const started = await postApplicationDraftAction(url, {
+    action: 'application-draft-start', draftId, token, data
+  });
+  if (started?.ok === false) throw new Error(started.error || 'application-draft-save-failed');
+
+  const workItems = workFiles.flatMap((file, index) => file ? [{ index, file }] : []);
+  const certificateItems = certificateFiles.flatMap((file, index) => file ? [{ index, file }] : []);
+  const total = (profileImage ? 1 : 0) + workItems.length + certificateItems.length;
+  let completed = 0;
+  const progress = (count) => {
+    completed += count;
+    onProgress?.({ completed, total });
+  };
+  if (profileImage) await uploadApplicationDraftFiles(url, draftId, token, 'profile', [{ index: 0, file: profileImage }], progress);
+  await uploadApplicationDraftFiles(url, draftId, token, 'works', workItems, progress);
+  await uploadApplicationDraftFiles(url, draftId, token, 'certificates', certificateItems, progress);
+
+  const finished = await postApplicationDraftAction(url, {
+    action: 'application-draft-complete', draftId, token
+  });
+  if (finished?.ok === false) throw new Error(finished.error || 'application-draft-save-failed');
+  const status = await loadApplicationDraftStatus(draftId, token);
+  if (status.status !== 'saved') throw new Error('application-draft-save-unverified');
+  return status;
+}
+
+export async function deleteApplicationDraft(url, { draftId, token }) {
+  if (!/^DRAFT-[A-F0-9]{32}$/.test(String(draftId || '')) || !/^[A-F0-9]{64}$/i.test(String(token || ''))) {
+    throw new Error('application-draft-invalid');
+  }
+  return postApplicationDraftAction(url, { action: 'application-draft-delete', draftId, token });
 }
 
 export function createArtistEditId() {

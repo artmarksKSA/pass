@@ -8,12 +8,14 @@
  *      (لأول نشر: New deployment ← Web app؛ وإذا تغيّر الرابط حدّث sheets-config.js)
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Authorize صلاحيات الشيت والبريد (MailApp) والترجمة (LanguageApp) عند الطلب؛ تأكد أن action=capabilities يعيد uploadProtocol: 3 وinterviewProtocol: 1 وreleaseProtocol: 1
+ *   4. Authorize صلاحيات Sheets وDrive والبريد (MailApp) والترجمة (LanguageApp) عند الحاجة؛ تحقق من uploadProtocol: 3 وinterviewProtocol: 1 وreleaseProtocol: 1.
  *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
- *      (بدونه ترفض لوحة الإدارة قراءة الطلبات). ARTIST_ACCESS_URL اختياري لتغيير رابط صفحة دخول الفنان.
+ *      (بدونه ترفض لوحة الإدارة قراءة الطلبات). ARTIST_ACCESS_URL وAPPLICATION_DRAFT_URL اختياريان.
+ *   6. المسودات معطّلة افتراضيًا. بعد نشر النسخة المعتمدة والتأكد من صلاحيات Sheets وDrive وMailApp، اضبط APPLICATION_DRAFTS_ENABLED=1 لتفعيلها؛ دون ذلك تبقى قراءاتها وكتابتها مرفوضة.
+ *      عند تفعيلها، action=capabilities يعيد applicationDrafts: 1.
  *
- * تُنشأ تلقائيًا عند الحاجة تبويبات الطلبات والأعمال والشهادات والمقابلات والإصدارات وتعديلات الفنانين، وأعمال وشهادات ومقابلات وإصدارات التعديل.
- * المرفقات تُحفظ في مجلد Drive باسم "بصمات فن — مرفقات الطلبات".
+ * تُنشأ تلقائيًا عند الحاجة تبويبات الطلبات والأعمال والشهادات والمقابلات والإصدارات وتعديلات الفنانين، وأعمال وشهادات ومقابلات وإصدارات التعديل، ومسودات الطلبات.
+ * المرفقات المنشورة تُحفظ في مجلد Drive باسم "بصمات فن — مرفقات الطلبات"؛ وعند تفعيل المسودات تُحفظ ملفاتها في مجلد خاص منفصل.
  */
 
 const TABS = {
@@ -26,7 +28,8 @@ const TABS = {
   editWorks: 'أعمال التعديل',
   editCertificates: 'شهادات التعديل',
   editInterviews: 'مقابلات التعديل',
-  editReleases: 'إصدارات التعديل'
+  editReleases: 'إصدارات التعديل',
+  drafts: 'مسودات الطلبات'
 };
 
 const HEADERS = {
@@ -74,6 +77,11 @@ const HEADERS = {
   editReleases: [
     'رقم التعديل', 'رقم الطلب', 'ترتيب الإصدار', 'النوع (عربي)', 'النوع (إنجليزي)',
     'العنوان (عربي)', 'العنوان (إنجليزي)', 'الوصف (عربي)', 'الوصف (إنجليزي)', 'الرابط'
+  ],
+  drafts: [
+    'معرف المسودة', 'البريد الإلكتروني', 'بصمة رمز الاستعادة', 'تاريخ الإنشاء', 'آخر تحديث',
+    'تاريخ الانتهاء', 'الحالة', 'مجلد المسودة', 'ملف البيانات', 'مجلد مرحلي',
+    'ملف البيانات المرحلي', 'عدد الملفات', 'آخر بريد مرسل', 'تاريخ آخر بريد'
   ]
 };
 
@@ -88,6 +96,16 @@ const MAX_TRANSLATION_TEXT_CHARS = 1200;
 const MAX_TRANSLATION_REQUEST_CHARS = 2500;
 const MAX_DAILY_TRANSLATIONS = 3000;
 const TRANSLATION_CACHE_SECONDS = 21600;
+const APPLICATION_DRAFT_FOLDER_NAME = 'بصمات فن — مسودات الطلبات';
+const APPLICATION_DRAFTS_ENABLED_PROPERTY = 'APPLICATION_DRAFTS_ENABLED';
+const APPLICATION_DRAFT_URL_PROPERTY = 'APPLICATION_DRAFT_URL';
+const DEFAULT_APPLICATION_DRAFT_URL = 'https://artmarksksa.github.io/pass/apply/';
+const APPLICATION_DRAFT_TTL_DAYS = 30;
+const APPLICATION_DRAFT_EMAIL_RATE_WINDOW_SECONDS = 21600;
+const APPLICATION_DRAFT_EMAIL_MAX_PER_ADDRESS = 5;
+const APPLICATION_DRAFT_EMAIL_MAX_PER_DAY = 60;
+const APPLICATION_DRAFT_METADATA_MAX_CHARS = 5000000;
+const APPLICATION_DRAFT_FILES_PER_DOWNLOAD = 2;
 const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -110,6 +128,10 @@ function adminKey_() {
   return String(stored || ADMIN_KEY_FALLBACK || '').trim();
 }
 
+function applicationDraftsEnabled_() {
+  return PropertiesService.getScriptProperties().getProperty(APPLICATION_DRAFTS_ENABLED_PROPERTY) === '1';
+}
+
 function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -124,6 +146,13 @@ function doGet(e) {
   if (params.action === 'artist-editor') return artistEditor_(params);
   if (params.action === 'artist-edit-status') return artistEditStatus_(params);
   if (params.action === 'review-artist-edit') return reviewArtistEdit_(params);
+  if (['application-draft-status', 'application-draft-load', 'application-draft-files'].includes(params.action)
+    && !applicationDraftsEnabled_()) {
+    return reply_(params, { ok: false, error: 'application-draft-service-unavailable' });
+  }
+  if (params.action === 'application-draft-status') return applicationDraftStatus_(params);
+  if (params.action === 'application-draft-load') return loadApplicationDraft_(params);
+  if (params.action === 'application-draft-files') return loadApplicationDraftFiles_(params);
   if (params.action === 'capabilities') return reply_(params, {
     ok: true,
     uploadProtocol: 3,
@@ -131,7 +160,8 @@ function doGet(e) {
     interviewProtocol: 1,
     releaseProtocol: 1,
     artistLogin: 1,
-    artistEditSessions: 1
+    artistEditSessions: 1,
+    applicationDrafts: applicationDraftsEnabled_() ? 1 : 0
   });
   if (params.action === 'status') return uploadStatus_(params);
   if (params.action === 'translate') return translateTexts_(params);
@@ -1581,6 +1611,13 @@ function doPost(e) {
     return json_({ ok: false, error: 'تعذر قراءة بيانات الطلب.' });
   }
   if (body.action === 'artist-login-request') return requestArtistLogin_(body);
+  if (String(body.action || '').startsWith('application-draft-') && !applicationDraftsEnabled_()) {
+    return json_({ ok: false, error: 'application-draft-service-unavailable' });
+  }
+  if (body.action === 'application-draft-start') return startApplicationDraft_(body);
+  if (body.action === 'application-draft-append') return appendApplicationDraftFiles_(body);
+  if (body.action === 'application-draft-complete') return completeApplicationDraft_(body);
+  if (body.action === 'application-draft-delete') return deleteApplicationDraft_(body);
   if (body.action === 'start') return startApplication_(body);
   if (body.action === 'append') return appendApplicationItems_(body);
   if (body.action === 'complete') return completeApplication_(body);
@@ -1588,6 +1625,591 @@ function doPost(e) {
   if (body.action === 'artist-edit-append') return appendArtistEditItems_(body);
   if (body.action === 'artist-edit-complete') return completeArtistEdit_(body);
   return submitLegacyApplication_(body);
+}
+
+function validApplicationDraftId_(value) {
+  return /^DRAFT-[A-F0-9]{32}$/.test(String(value || '').trim());
+}
+
+function validApplicationDraftToken_(value) {
+  return /^[A-Fa-f0-9]{64}$/.test(String(value || '').trim());
+}
+
+function cleanApplicationDraftEmail_(value) {
+  const email = cleanEditText_(value, 140).toLowerCase();
+  return /^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(email) ? email : '';
+}
+
+function cleanApplicationDraftData_(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const profile = value.profile && typeof value.profile === 'object' && !Array.isArray(value.profile) ? value.profile : {};
+  const contact = value.contact && typeof value.contact === 'object' && !Array.isArray(value.contact) ? value.contact : {};
+  const socialsAllowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
+  const socials = Array.isArray(profile.socials) ? profile.socials.slice(0, 10).flatMap((item) => {
+    if (!item || !socialsAllowed.has(String(item.platform || ''))) return [];
+    const url = cleanEditText_(item.url, 240);
+    return url ? [{ platform: String(item.platform), url }] : [];
+  }) : [];
+  const cleanItems = (items, fields) => {
+    if (!Array.isArray(items)) return null;
+    return items.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+      const cleaned = {};
+      fields.forEach(([name, maxLength, localized]) => {
+        cleaned[name] = localized ? cleanEditBilingual_(item[name], maxLength) : cleanEditText_(item[name], maxLength);
+      });
+      return cleaned;
+    });
+  };
+  const works = cleanItems(value.works, [['title', 100, true], ['year', 4, false], ['medium', 100, true], ['description', 300, true]]);
+  const certificates = cleanItems(value.certificates, [['title', 100, true], ['issuer', 100, true], ['year', 4, false]]);
+  const interviews = cleanItems(value.interviews, [['title', 180, true], ['url', 2048, false]]);
+  const releases = cleanItems(value.releases, [['type', 60, true], ['title', 120, true], ['description', 300, true], ['url', 2048, false]]);
+  if (!works || !certificates || !interviews || !releases
+    || interviews.length > MAX_OPTIONAL_ITEMS_PER_TYPE || releases.length > MAX_OPTIONAL_ITEMS_PER_TYPE
+    || works.some((item) => !item) || certificates.some((item) => !item)
+    || interviews.some((item) => !item) || releases.some((item) => !item)) return null;
+  const exhibitionCount = Number(profile.exhibitionCount);
+  return {
+    language: value.language === 'en' ? 'en' : 'ar',
+    profile: {
+      displayName: cleanEditBilingual_(profile.displayName, 90),
+      city: cleanEditBilingual_(profile.city, 70),
+      specialty: cleanEditBilingual_(profile.specialty, 100),
+      bio: cleanEditBilingual_(profile.bio, 900),
+      exhibitionCount: Number.isSafeInteger(exhibitionCount) && exhibitionCount >= 0 && exhibitionCount <= 9999 ? exhibitionCount : 0,
+      socials
+    },
+    contact: {
+      email: cleanApplicationDraftEmail_(contact.email),
+      phone: cleanEditText_(contact.phone, 30)
+    },
+    works,
+    certificates,
+    interviews,
+    releases
+  };
+}
+
+function applicationDraftFolder_() {
+  const existing = DriveApp.getFoldersByName(APPLICATION_DRAFT_FOLDER_NAME);
+  return existing.hasNext() ? existing.next() : DriveApp.createFolder(APPLICATION_DRAFT_FOLDER_NAME);
+}
+
+function createApplicationDraftStage_() {
+  const root = applicationDraftFolder_();
+  const folder = root.createFolder('draft-' + Utilities.getUuid());
+  const fileRefs = {
+    profile: null,
+    works: [],
+    certificates: []
+  };
+  return { folder, fileRefs };
+}
+
+function applicationDraftRow_(draftId) {
+  if (!validApplicationDraftId_(draftId)) return null;
+  const drafts = sheet_(TABS.drafts, HEADERS.drafts);
+  const found = drafts.getRange('A:A').createTextFinder(String(draftId).trim()).matchEntireCell(true).findNext();
+  return found ? { sheet: drafts, row: found.getRow() } : null;
+}
+
+function applicationDraftMetadata_(fileId) {
+  if (!fileId) throw new Error('application-draft-metadata-missing');
+  const raw = DriveApp.getFileById(String(fileId)).getBlob().getDataAsString('UTF-8');
+  const metadata = JSON.parse(raw);
+  if (!metadata || metadata.schemaVersion !== 1 || !metadata.data || !metadata.files) {
+    throw new Error('application-draft-metadata-invalid');
+  }
+  return metadata;
+}
+
+function applicationDraftExpiresAt_(date = new Date()) {
+  return new Date(date.getTime() + APPLICATION_DRAFT_TTL_DAYS * 24 * 60 * 60 * 1000);
+}
+
+function trashApplicationDraftFolder_(folderId) {
+  if (!folderId) return;
+  try { DriveApp.getFolderById(String(folderId)).setTrashed(true); } catch (error) { /* Best-effort cleanup. */ }
+}
+
+function expireApplicationDraftRow_(sheet, row) {
+  const folderId = sheet.getRange(row, 8).getDisplayValue();
+  const stageFolderId = sheet.getRange(row, 10).getDisplayValue();
+  const tokenHash = sheet.getRange(row, 3).getDisplayValue();
+  trashApplicationDraftFolder_(folderId);
+  if (stageFolderId !== folderId) trashApplicationDraftFolder_(stageFolderId);
+  sheet.getRange(row, 2, 1, 13).setValues([[
+    '', tokenHash, sheet.getRange(row, 4).getValue(), '', '', 'منتهي', '', '', '', '', 0, '', ''
+  ]]);
+}
+
+function cleanupExpiredApplicationDrafts_() {
+  const drafts = sheet_(TABS.drafts, HEADERS.drafts);
+  const lastRow = drafts.getLastRow();
+  if (lastRow < 2) return 0;
+  const now = Date.now();
+  let expired = 0;
+  for (let row = 2; row <= lastRow; row += 1) {
+    const status = drafts.getRange(row, 7).getDisplayValue();
+    if (!['محفوظ', 'جارٍ الحفظ'].includes(status)) continue;
+    const expiry = new Date(drafts.getRange(row, 6).getValue()).getTime();
+    if (!Number.isFinite(expiry) || expiry > now) continue;
+    expireApplicationDraftRow_(drafts, row);
+    expired += 1;
+  }
+  if (expired) SpreadsheetApp.flush();
+  return expired;
+}
+
+function cleanupExpiredApplicationDrafts() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return 0;
+  try { return cleanupExpiredApplicationDrafts_(); } finally { lock.releaseLock(); }
+}
+
+function ensureApplicationDraftCleanupTrigger_() {
+  const properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty('APPLICATION_DRAFT_CLEANUP_TRIGGER') === '1') return;
+  try {
+    const exists = ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === 'cleanupExpiredApplicationDrafts');
+    if (!exists) ScriptApp.newTrigger('cleanupExpiredApplicationDrafts').timeBased().everyDays(1).create();
+    properties.setProperty('APPLICATION_DRAFT_CLEANUP_TRIGGER', '1');
+  } catch (error) {
+    /* Expiry is still enforced on each draft request if triggers are unavailable. */
+  }
+}
+
+function authorizedApplicationDraft_(draftId, token) {
+  if (!validApplicationDraftId_(draftId) || !validApplicationDraftToken_(token)) {
+    return { ok: false, error: 'application-draft-link-invalid' };
+  }
+  const found = applicationDraftRow_(draftId);
+  if (!found) return { ok: false, error: 'application-draft-link-invalid' };
+  const { sheet, row } = found;
+  const status = sheet.getRange(row, 7).getDisplayValue();
+  const savedHash = sheet.getRange(row, 3).getDisplayValue();
+  if (!savedHash || savedHash !== editTokenHash_(token)) return { ok: false, error: 'application-draft-link-invalid' };
+  if (status === 'منتهي') return { ok: false, error: 'application-draft-expired' };
+  if (!['محفوظ', 'جارٍ الحفظ'].includes(status)) return { ok: false, error: 'application-draft-link-invalid' };
+  const expiresAt = new Date(sheet.getRange(row, 6).getValue()).getTime();
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    expireApplicationDraftRow_(sheet, row);
+    return { ok: false, error: 'application-draft-expired' };
+  }
+  return { ok: true, sheet, row, status };
+}
+
+function applicationDraftResumeUrl_() {
+  const configured = String(PropertiesService.getScriptProperties().getProperty(APPLICATION_DRAFT_URL_PROPERTY)
+    || DEFAULT_APPLICATION_DRAFT_URL).trim();
+  if (!configured.startsWith('https://') || /[\s?#]/.test(configured)) return DEFAULT_APPLICATION_DRAFT_URL;
+  return configured.replace(/\/+$/g, '') + '/';
+}
+
+function sendApplicationDraftEmail_(email, draftId, token, language) {
+  const link = applicationDraftResumeUrl_() + '#draftId=' + encodeURIComponent(draftId)
+    + '&token=' + encodeURIComponent(token);
+  if (language === 'en') {
+    const htmlLink = link.replace(/&/g, '&amp;');
+    MailApp.sendEmail({
+      to: email,
+      subject: 'Your Basamat Fann application draft',
+      body: [
+        'You asked to save your artist application and return later.',
+        'Open this private link to restore your details and uploaded files:',
+        link,
+        '',
+        'Your draft link expires 30 days after the latest save. The Drive folder is moved to Trash; final removal may depend on Google or Workspace account policy.',
+        'Anyone with this link can access it, so keep it private.',
+        'If you did not request this, you can ignore this email.'
+      ].join('\n'),
+      htmlBody: '<div style="font-family:Arial,sans-serif;line-height:1.8">'
+        + '<p>You asked to save your artist application and return later.</p>'
+        + '<p><a href="' + htmlLink + '">Restore your private application draft</a></p>'
+        + '<p>Your draft link expires 30 days after the latest save. The Drive folder is moved to Trash; final removal may depend on Google or Workspace account policy.</p>'
+        + '<p>Anyone with this link can access it, so keep it private.</p>'
+        + '<p>If you did not request this, you can ignore this email.</p></div>'
+    });
+    return;
+  }
+  const htmlLink = link.replace(/&/g, '&amp;');
+  MailApp.sendEmail({
+    to: email,
+    subject: 'رابط استعادة مسودة طلبك — بصمات فن',
+    body: [
+      'حفظتَ مسودة طلبك للعودة إليها لاحقًا.',
+      'استخدم الرابط الخاص التالي لاستعادة بياناتك وملفاتك:',
+      link,
+      '',
+      'تنتهي صلاحية رابط المسودة بعد 30 يومًا من آخر حفظ. يُنقل مجلد Drive إلى المهملات؛ وقد تعتمد الإزالة النهائية على سياسة Google أو مشرف Workspace.',
+      'كل من يملك هذا الرابط يستطيع فتح المسودة؛ احتفظ به سرًا.',
+      'إذا لم تطلب حفظ المسودة، فتجاهل هذه الرسالة.'
+    ].join('\n'),
+    htmlBody: '<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">'
+      + '<p>حفظتَ مسودة طلبك للعودة إليها لاحقًا.</p>'
+      + '<p><a href="' + htmlLink + '">استعد مسودة طلبك عبر الرابط الخاص</a></p>'
+      + '<p>تنتهي صلاحية رابط المسودة بعد 30 يومًا من آخر حفظ. يُنقل مجلد Drive إلى المهملات؛ وقد تعتمد الإزالة النهائية على سياسة Google أو مشرف Workspace.</p>'
+      + '<p>كل من يملك هذا الرابط يستطيع فتح المسودة؛ احتفظ به سرًا.</p>'
+      + '<p>إذا لم تطلب حفظ المسودة، فتجاهل هذه الرسالة.</p></div>'
+  });
+}
+
+function startApplicationDraft_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    cleanupExpiredApplicationDrafts_();
+    const draftId = String(body.draftId || '').trim().toUpperCase();
+    const token = String(body.token || '').trim();
+    if (!validApplicationDraftId_(draftId) || !validApplicationDraftToken_(token)) {
+      return json_({ ok: false, error: 'application-draft-link-invalid' });
+    }
+    const data = cleanApplicationDraftData_(body.data);
+    if (!data || !data.contact.email) return json_({ ok: false, error: 'application-draft-email-invalid' });
+    const metadataJson = JSON.stringify({
+      schemaVersion: 1,
+      draftId,
+      data,
+      files: { profile: null, works: Array(data.works.length).fill(null), certificates: Array(data.certificates.length).fill(null) }
+    });
+    if (metadataJson.length > APPLICATION_DRAFT_METADATA_MAX_CHARS) {
+      return json_({ ok: false, error: 'application-draft-too-large' });
+    }
+
+    const drafts = sheet_(TABS.drafts, HEADERS.drafts);
+    const found = applicationDraftRow_(draftId);
+    const now = new Date();
+    let row;
+    let contactEmail;
+    let createdAt;
+    let updatedAt;
+    let expiry;
+    if (found) {
+      const auth = authorizedApplicationDraft_(draftId, token);
+      if (!auth.ok) return json_(auth);
+      row = found.row;
+      contactEmail = found.sheet.getRange(row, 2).getDisplayValue() || data.contact.email;
+      createdAt = found.sheet.getRange(row, 4).getValue() || now;
+      updatedAt = found.sheet.getRange(row, 5).getValue() || now;
+      expiry = found.sheet.getRange(row, 6).getValue();
+      const previousStage = found.sheet.getRange(row, 10).getDisplayValue();
+      if (previousStage) trashApplicationDraftFolder_(previousStage);
+    } else {
+      row = drafts.getLastRow() + 1;
+      contactEmail = data.contact.email;
+      createdAt = now;
+      updatedAt = now;
+      expiry = applicationDraftExpiresAt_(now);
+    }
+
+    const folder = createApplicationDraftStage_().folder;
+    const metadataFile = folder.createFile(Utilities.newBlob(metadataJson, 'application/json', 'draft.json'));
+    const existingFolderId = found ? found.sheet.getRange(row, 8).getDisplayValue() : '';
+    const existingMetadataId = found ? found.sheet.getRange(row, 9).getDisplayValue() : '';
+    const lastEmail = found ? found.sheet.getRange(row, 13).getDisplayValue() : '';
+    const lastEmailAt = found ? found.sheet.getRange(row, 14).getValue() : '';
+    drafts.getRange(row, 1, 1, HEADERS.drafts.length).setValues([[
+      draftId,
+      contactEmail,
+      editTokenHash_(token),
+      createdAt,
+      updatedAt,
+      expiry,
+      'جارٍ الحفظ',
+      existingFolderId,
+      existingMetadataId,
+      folder.getId(),
+      metadataFile.getId(),
+      0,
+      lastEmail,
+      lastEmailAt
+    ]]);
+    SpreadsheetApp.flush();
+    ensureApplicationDraftCleanupTrigger_();
+    return json_({ ok: true, draftId, status: 'saving' });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function appendApplicationDraftFiles_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const draftId = String(body.draftId || '').trim().toUpperCase();
+    const token = String(body.token || '').trim();
+    const auth = authorizedApplicationDraft_(draftId, token);
+    if (!auth.ok) return json_(auth);
+    if (auth.status !== 'جارٍ الحفظ') return json_({ ok: false, error: 'application-draft-not-saving' });
+    const kind = String(body.kind || '');
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (!['profile', 'works', 'certificates'].includes(kind) || !items.length || items.length > MAX_ITEMS_PER_BATCH) {
+      return json_({ ok: false, error: 'application-draft-batch-invalid' });
+    }
+    const stageFolderId = auth.sheet.getRange(auth.row, 10).getDisplayValue();
+    const metadataFileId = auth.sheet.getRange(auth.row, 11).getDisplayValue();
+    if (!stageFolderId || !metadataFileId) return json_({ ok: false, error: 'application-draft-stage-missing' });
+    const metadata = applicationDraftMetadata_(metadataFileId);
+    const refs = kind === 'profile' ? null : metadata.files[kind];
+    const seen = new Set();
+    for (const item of items) {
+      const index = Number(item?.index);
+      const maxIndex = kind === 'profile' ? 1 : Array.isArray(refs) ? refs.length : -1;
+      if (!Number.isSafeInteger(index) || index < 0 || index >= maxIndex || seen.has(index)) {
+        return json_({ ok: false, error: 'application-draft-file-index-invalid' });
+      }
+      seen.add(index);
+      const existing = kind === 'profile' ? metadata.files.profile : refs[index];
+      if (existing) continue;
+      if (!item.file || typeof item.file !== 'object' || Array.isArray(item.file)) {
+        return json_({ ok: false, error: 'application-draft-file-missing' });
+      }
+    }
+
+    const folder = DriveApp.getFolderById(stageFolderId);
+    for (const item of items) {
+      const index = Number(item.index);
+      const existing = kind === 'profile' ? metadata.files.profile : metadata.files[kind][index];
+      if (existing) continue;
+      const inputFile = item.file;
+      const fileName = cleanApplicationDraftFilename_(inputFile.name, kind, index);
+      const imageOnly = kind !== 'certificates';
+      const savedFile = createValidatedUploadFile_(inputFile, fileName, folder, imageOnly);
+      const ref = {
+        id: savedFile.getId(),
+        name: fileName,
+        type: String(inputFile.type || '').split(';')[0].trim().toLowerCase(),
+        size: savedFile.getBlob().getBytes().length
+      };
+      if (kind === 'profile') metadata.files.profile = ref;
+      else metadata.files[kind][index] = ref;
+    }
+    const serialized = JSON.stringify(metadata);
+    if (serialized.length > APPLICATION_DRAFT_METADATA_MAX_CHARS) return json_({ ok: false, error: 'application-draft-too-large' });
+    DriveApp.getFileById(metadataFileId).setContent(serialized);
+    SpreadsheetApp.flush();
+    return json_({ ok: true, draftId, kind, saved: items.length });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function applicationDraftFileCount_(metadata) {
+  const list = [metadata.files?.profile, ...(metadata.files?.works || []), ...(metadata.files?.certificates || [])];
+  return list.reduce((count, file) => count + (file ? 1 : 0), 0);
+}
+
+function reserveApplicationDraftEmail_(email) {
+  const normalized = cleanApplicationDraftEmail_(email);
+  if (!normalized) return false;
+  const emailHash = editTokenHash_(normalized);
+  const cache = CacheService.getScriptCache();
+  const emailRateKey = 'application-draft-email-window:' + emailHash;
+  const emailCount = Number(cache.get(emailRateKey)) || 0;
+  const properties = PropertiesService.getScriptProperties();
+  const today = new Date().toISOString().slice(0, 10);
+  const savedDay = properties.getProperty('APPLICATION_DRAFT_EMAIL_DAY') || '';
+  const globalCount = savedDay === today
+    ? (Number(properties.getProperty('APPLICATION_DRAFT_EMAIL_DAY_COUNT')) || 0)
+    : 0;
+  if (emailCount >= APPLICATION_DRAFT_EMAIL_MAX_PER_ADDRESS || globalCount >= APPLICATION_DRAFT_EMAIL_MAX_PER_DAY) return false;
+  cache.put(emailRateKey, String(emailCount + 1), APPLICATION_DRAFT_EMAIL_RATE_WINDOW_SECONDS);
+  properties.setProperty('APPLICATION_DRAFT_EMAIL_DAY', today);
+  properties.setProperty('APPLICATION_DRAFT_EMAIL_DAY_COUNT', String(globalCount + 1));
+  return true;
+}
+
+function completeApplicationDraft_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const draftId = String(body.draftId || '').trim().toUpperCase();
+    const token = String(body.token || '').trim();
+    const auth = authorizedApplicationDraft_(draftId, token);
+    if (!auth.ok) return json_(auth);
+    if (auth.status === 'محفوظ') return reply_(body, applicationDraftStatusValue_(auth));
+    if (auth.status !== 'جارٍ الحفظ') return json_({ ok: false, error: 'application-draft-not-saving' });
+    const stageFolderId = auth.sheet.getRange(auth.row, 10).getDisplayValue();
+    const stageMetadataId = auth.sheet.getRange(auth.row, 11).getDisplayValue();
+    if (!stageFolderId || !stageMetadataId) return json_({ ok: false, error: 'application-draft-stage-missing' });
+    const metadata = applicationDraftMetadata_(stageMetadataId);
+    if (metadata.files.works.length !== metadata.data.works.length
+      || metadata.files.certificates.length !== metadata.data.certificates.length) {
+      return json_({ ok: false, error: 'application-draft-file-index-invalid' });
+    }
+    const now = new Date();
+    const expiry = applicationDraftExpiresAt_(now);
+    const oldFolderId = auth.sheet.getRange(auth.row, 8).getDisplayValue();
+    const email = cleanApplicationDraftEmail_(metadata.data.contact.email);
+    if (!email) return json_({ ok: false, error: 'application-draft-email-invalid' });
+    const lastEmailedEmail = auth.sheet.getRange(auth.row, 13).getDisplayValue();
+    const lastEmailedAt = auth.sheet.getRange(auth.row, 14).getValue();
+    auth.sheet.getRange(auth.row, 2).setValue(email);
+    auth.sheet.getRange(auth.row, 5).setValue(now);
+    auth.sheet.getRange(auth.row, 6).setValue(expiry);
+    auth.sheet.getRange(auth.row, 7).setValue('محفوظ');
+    auth.sheet.getRange(auth.row, 8).setValue(stageFolderId);
+    auth.sheet.getRange(auth.row, 9).setValue(stageMetadataId);
+    auth.sheet.getRange(auth.row, 10).setValue('');
+    auth.sheet.getRange(auth.row, 11).setValue('');
+    auth.sheet.getRange(auth.row, 12).setValue(applicationDraftFileCount_(metadata));
+    SpreadsheetApp.flush();
+    if (oldFolderId && oldFolderId !== stageFolderId) trashApplicationDraftFolder_(oldFolderId);
+
+    let savedEmail = lastEmailedEmail;
+    let savedEmailAt = lastEmailedAt;
+    if (email && email !== lastEmailedEmail && reserveApplicationDraftEmail_(email)) {
+      try {
+        sendApplicationDraftEmail_(email, draftId, token, metadata.data.language);
+        savedEmail = email;
+        savedEmailAt = now;
+        auth.sheet.getRange(auth.row, 13).setValue(savedEmail);
+        auth.sheet.getRange(auth.row, 14).setValue(savedEmailAt);
+        SpreadsheetApp.flush();
+      } catch (error) {
+        /* The secure link is also offered on screen for copying. */
+      }
+    }
+    return json_({
+      ok: true,
+      draftId,
+      status: 'saved',
+      updatedAt: now.toISOString(),
+      expiresAt: expiry.toISOString(),
+      fileCount: applicationDraftFileCount_(metadata),
+      emailSent: savedEmail === email
+    });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function applicationDraftStatusValue_(auth) {
+  const sheet = auth.sheet;
+  const email = sheet.getRange(auth.row, 2).getDisplayValue();
+  const lastEmailedEmail = sheet.getRange(auth.row, 13).getDisplayValue();
+  return {
+    ok: true,
+    draftId: sheet.getRange(auth.row, 1).getDisplayValue(),
+    status: auth.status === 'محفوظ' ? 'saved' : auth.status === 'جارٍ الحفظ' ? 'saving' : 'missing',
+    updatedAt: normalizeIsoTimestamp_(sheet.getRange(auth.row, 5).getValue()),
+    expiresAt: normalizeIsoTimestamp_(sheet.getRange(auth.row, 6).getValue()),
+    fileCount: Number(sheet.getRange(auth.row, 12).getValue()) || 0,
+    emailSent: Boolean(email && lastEmailedEmail === email)
+  };
+}
+
+function applicationDraftStatus_(params) {
+  cleanupExpiredApplicationDrafts();
+  const auth = authorizedApplicationDraft_(params.draftId, params.token);
+  if (!auth.ok) return reply_(params, auth);
+  return reply_(params, applicationDraftStatusValue_(auth));
+}
+
+function publicApplicationDraft_(auth) {
+  const metadataFileId = auth.sheet.getRange(auth.row, 9).getDisplayValue();
+  const metadata = applicationDraftMetadata_(metadataFileId);
+  const publicFile = (file) => file ? { name: file.name, type: file.type, size: file.size } : null;
+  return {
+    ok: true,
+    draftId: auth.sheet.getRange(auth.row, 1).getDisplayValue(),
+    status: 'saved',
+    data: metadata.data,
+    files: {
+      profile: publicFile(metadata.files.profile),
+      works: metadata.files.works.map(publicFile),
+      certificates: metadata.files.certificates.map(publicFile)
+    },
+    ...applicationDraftStatusValue_(auth)
+  };
+}
+
+function loadApplicationDraft_(params) {
+  cleanupExpiredApplicationDrafts();
+  const auth = authorizedApplicationDraft_(params.draftId, params.token);
+  if (!auth.ok) return reply_(params, auth);
+  const previousSaveAvailable = auth.status === 'جارٍ الحفظ'
+    && Boolean(auth.sheet.getRange(auth.row, 8).getDisplayValue())
+    && Boolean(auth.sheet.getRange(auth.row, 9).getDisplayValue());
+  if (auth.status !== 'محفوظ' && !previousSaveAvailable) {
+    return reply_(params, { ok: false, error: 'application-draft-not-ready' });
+  }
+  try { return reply_(params, publicApplicationDraft_(previousSaveAvailable ? { ...auth, status: 'محفوظ' } : auth)); }
+  catch (error) { return reply_(params, { ok: false, error: 'application-draft-unavailable' }); }
+}
+
+function loadApplicationDraftFiles_(params) {
+  cleanupExpiredApplicationDrafts();
+  const auth = authorizedApplicationDraft_(params.draftId, params.token);
+  if (!auth.ok) return reply_(params, auth);
+  const previousSaveAvailable = auth.status === 'جارٍ الحفظ'
+    && Boolean(auth.sheet.getRange(auth.row, 8).getDisplayValue())
+    && Boolean(auth.sheet.getRange(auth.row, 9).getDisplayValue());
+  if (auth.status !== 'محفوظ' && !previousSaveAvailable) {
+    return reply_(params, { ok: false, error: 'application-draft-not-ready' });
+  }
+  let indices;
+  try { indices = JSON.parse(String(params.indices || '[]')); } catch (error) { indices = null; }
+  const kind = String(params.kind || '');
+  if (!Array.isArray(indices) || !indices.length || indices.length > APPLICATION_DRAFT_FILES_PER_DOWNLOAD
+    || !indices.every((index) => Number.isSafeInteger(Number(index)) && Number(index) >= 0)
+    || !['profile', 'works', 'certificates'].includes(kind)) {
+    return reply_(params, { ok: false, error: 'application-draft-file-index-invalid' });
+  }
+  try {
+    const metadata = applicationDraftMetadata_(auth.sheet.getRange(auth.row, 9).getDisplayValue());
+    const files = indices.map((rawIndex) => {
+      const index = Number(rawIndex);
+      const ref = kind === 'profile' ? (index === 0 ? metadata.files.profile : null) : metadata.files[kind][index];
+      if (!ref) return { index, missing: true };
+      const blob = DriveApp.getFileById(ref.id).getBlob();
+      return {
+        index,
+        name: ref.name,
+        type: ref.type,
+        size: ref.size,
+        base64: Utilities.base64Encode(blob.getBytes())
+      };
+    });
+    return reply_(params, { ok: true, draftId: String(params.draftId), files });
+  } catch (error) {
+    return reply_(params, { ok: false, error: 'application-draft-file-unavailable' });
+  }
+}
+
+function deleteApplicationDraft_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const auth = authorizedApplicationDraft_(body.draftId, body.token);
+    if (!auth.ok) return json_(auth);
+    const folderId = auth.sheet.getRange(auth.row, 8).getDisplayValue();
+    const stageFolderId = auth.sheet.getRange(auth.row, 10).getDisplayValue();
+    trashApplicationDraftFolder_(folderId);
+    if (stageFolderId !== folderId) trashApplicationDraftFolder_(stageFolderId);
+    auth.sheet.getRange(auth.row, 2, 1, 13).setValues([[
+      '', '', auth.sheet.getRange(auth.row, 4).getValue(), '', '', 'محذوف', '', '', '', '', 0, '', ''
+    ]]);
+    SpreadsheetApp.flush();
+    return json_({ ok: true, draftId: String(body.draftId), status: 'deleted' });
+  } catch (error) {
+    return json_({ ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function cleanApplicationDraftFilename_(value, kind, index) {
+  const raw = cleanEditText_(value, 120).replaceAll('\\', '-').replaceAll('/', '-').replace(/[<>:\"|?*]/g, '_');
+  if (raw) return raw;
+  return 'draft-' + kind + '-' + (Number(index) + 1);
 }
 
 /* Backward-compatible receiver for older clients that still send one payload. */
@@ -1957,9 +2579,8 @@ function folder_() {
   return existing.hasNext() ? existing.next() : DriveApp.createFolder(FOLDER_NAME);
 }
 
-function saveFile_(file, baseName, folder, imagesOnly) {
-  if (!file) return '';
-  if (typeof file !== 'object' || Array.isArray(file)) throw new Error('بيانات الملف غير صالحة.');
+function createValidatedUploadFile_(file, fileName, folder, imagesOnly) {
+  if (!file || typeof file !== 'object' || Array.isArray(file)) throw new Error('بيانات الملف غير صالحة.');
   const type = String(file.type || '').split(';')[0].trim().toLowerCase();
   if (!ALLOWED_UPLOAD_TYPES.has(type) || (imagesOnly && !type.startsWith('image/'))) {
     throw new Error(imagesOnly ? 'يجب أن يكون الملف صورة مدعومة.' : 'صيغة الملف غير مدعومة.');
@@ -1976,9 +2597,16 @@ function saveFile_(file, baseName, folder, imagesOnly) {
     throw new Error('تعذر فك ترميز الملف.');
   }
   if (!bytes.length || bytes.length > MAX_FILE_BYTES) throw new Error('يجب ألا يتجاوز الملف 5 MB.');
+  const blob = Utilities.newBlob(bytes, type, String(fileName || 'attachment').slice(0, 120));
+  return folder.createFile(blob);
+}
+
+function saveFile_(file, baseName, folder, imagesOnly) {
+  if (!file) return '';
+  const type = String(file.type || '').split(';')[0].trim().toLowerCase();
   const fallbackExtensions = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/pdf': '.pdf' };
-  const blob = Utilities.newBlob(bytes, type, baseName + (extension_(file) || fallbackExtensions[type]));
-  return folder.createFile(blob).getUrl();
+  const name = String(baseName || 'attachment') + (extension_(file) || fallbackExtensions[type] || '');
+  return createValidatedUploadFile_(file, name, folder, imagesOnly).getUrl();
 }
 
 function extension_(file) {

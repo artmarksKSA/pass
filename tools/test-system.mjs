@@ -56,7 +56,8 @@ for (let index = 1; index <= 2; index += 1) {
 }
 
 const systemTestSeed = { applications: [], artists: [testArtistRecord('TEST-EXISTING-ARTIST', 'CARD-TEST-EXISTING')] };
-const app = createPortalServer({ store: createMockStore(systemTestSeed) });
+const systemTestStore = createMockStore(systemTestSeed);
+const app = createPortalServer({ store: systemTestStore });
 app.server.listen(0, '127.0.0.1');
 await once(app.server, 'listening');
 const address = app.server.address();
@@ -184,12 +185,12 @@ try {
   assert.match(profileHtml, /profile\.css\?v=20261209bi/);
   assert.match(profileHtml, /profile\.js\?v=20261209bb/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
-    assert.match(html, /static-api\.js\?v=20261209bc/, 'every page should load the empty-registry browser fallback');
+    assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
-  assert.match(profileHtml, /sheets-config\.js\?v=20261209al/);
+  assert.match(profileHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(profileScript, /sheets-public\.js\?v=20261209ba/, 'the public profile must load the updated Sheets mapper');
   assert.doesNotMatch(profileScript, /demo-profile|loadDemoProfile|AM-AP-0001|AM-ARTIST-2026-0001/, 'the public profile must not contain or fall back to sample data');
   assert.match(profileScript, /artist-validity\.js\?v=20261209ak/, 'the profile should load the shared ISO expiry date formatter');
@@ -210,8 +211,8 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209bf/);
-  assert.match(applyHtml, /apply\.js\?v=20261209bb/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cc/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cc/);
   assert.doesNotMatch(applyHtml + applyScript, /viewSample|AM-AP-0001|profile\/\?id=/, 'the application page must not link to a sample profile');
   assert.match(applyScript, /interviewsTitle: 'الحضور الإعلامي'/);
   assert.match(profileScript, /interviewsTitle: 'الحضور الإعلامي'/);
@@ -231,15 +232,15 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209ba/, 'the application must bypass stale cached submission code');
-  assert.match(applyScript, /sheets-public\.js\?v=20261209ba/, 'the application must load current Sheets capabilities');
-  assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ba/, 'submission code must use the current capability mapper');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209cc/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-public\.js\?v=20261209cc/, 'the application must load current Sheets capabilities');
+  assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209cc/, 'submission code must use the current capability mapper');
   assert.match(applyHtml, /href="\.\.\/artist-access\/"/);
   assert.match(applyScript, /artistAccess: 'Already approved\? Return to your profile'/);
   assert.match(accessHtml, /name="email" type="email"/);
   assert.match(accessHtml, /name="referrer" content="no-referrer"/);
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
-  assert.match(accessHtml, /sheets-config\.js\?v=20261209am/);
+  assert.match(accessHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(accessHtml, /access\.js\?v=20261209a/);
   assert.match(accessScript, /artist-login-request/);
   assert.match(accessScript, /artist-login-redeem/);
@@ -249,8 +250,8 @@ try {
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209bf/);
-  assert.match(applyHtml, /sheets-config\.js\?v=20261209al/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cc/);
+  assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209ay/);
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
@@ -271,7 +272,7 @@ try {
   assert.match(adminScript, /const pendingEditsForApp = state\.pendingEdits\.filter\(\(edit\) => edit\.requestId === app\.id\)/, 'an artist proposal must only render inside its own request details');
   assert.match(translationScript, /translateMissingBilingualFields/);
   assert.match(translationScript, /MAX_TRANSLATION_URL_LENGTH = 1800/);
-  assert.match(sheetsConfig, /AKfycby1TJq-MDm3oI1EXfI8FlWkjfMkCTX1pSfz-E3TPjDdk5tszi_KpXxZxWHthgR8y8Jg/);
+  assert.match(sheetsConfig, /AKfycbyeCdIbFiFR8H4-KQA8H4_OMw_SXZAMJRK1QtL-Gg5Us1gD6v22Km_Nilre3xtr4ZA/);
   assert.match(sheetsConfig, /SHEETS_TRANSLATION_URL = liveSheetsUrl/);
   assert.match(applyScript, /clearTranslationCacheForText/);
   assert.match(applyHtml, /name="displayNameAr"[^>]*required/);
@@ -347,6 +348,22 @@ try {
   assert.match(applyScript, /Artworks and certificates have no fixed item-count cap/);
   assert.match(applyScript, /up to 5 MB per file/);
   assert.match(applyHtml, /name="exhibitionCount" type="number" min="0"/, 'the application form should collect an independent exhibition count');
+  assert.match(applyHtml, /id="application-draft-tools"/, 'the application form should expose draft actions');
+  assert.match(applyHtml, /id="save-draft-button"/);
+  assert.match(applyHtml, /id="copy-draft-link-button"/);
+  assert.match(applyHtml, /id="delete-draft-button"/);
+  assert.match(applyScript, /saveDraftButton\.addEventListener/);
+  assert.match(applyScript, /copyDraftLinkButton\.addEventListener/);
+  assert.match(applyScript, /deleteDraftButton\.addEventListener/);
+  assert.match(applyScript, /else \{\s+void initializeApplicationDraftService\(\);\s+void initializeApplicationDraft\(\);/, 'new application forms should check the draft service and restore a draft from a recovery link');
+  assert.match(applyScript, /cleanUrl\.hash = ''/, 'the recovery token must be removed from the address bar before the request');
+  assert.match(applyScript, /name="consent"|querySelector\('input\[name="consent"\]'\)\.checked = false/);
+  assert.match(sheetsSubmit, /application-draft-append/);
+  assert.match(sheetsPublic, /application-draft-load/);
+  assert.match(appsScript, /APPLICATION_DRAFT_TTL_DAYS = 30/);
+  assert.match(applyScript, /The draft service is approved but not yet deployed or enabled/);
+  assert.match(appsScript, /APPLICATION_DRAFTS_ENABLED_PROPERTY = 'APPLICATION_DRAFTS_ENABLED'/);
+  assert.match(appsScript, /applicationDrafts: applicationDraftsEnabled_\(\) \? 1 : 0/);
   assert.match(applyScript, /exhibitionCount: Number\(form\.elements\.namedItem\('exhibitionCount'\)\.value\)/, 'the exhibition count should be included in the application payload');
   assert.ok(profileScript.indexOf('class="profile-stats"') < profileScript.indexOf('class="profile-thanks"'), 'the profile summary should appear before the thank-you note');
   assert.match(profileScript, /const certificatesCount = certificates\.length;/, 'the certificate counter should match the certificates displayed on the page');
@@ -479,6 +496,95 @@ try {
   assert.equal((await fetch(`${base}/api/public-profile?id=AM-ARTIST-2026-0001`)).status, 404, 'the retired sample artist ID must not resolve');
   assert.equal((await fetch(`${base}/api/public-profile?id=AM-AP-0001`)).status, 404, 'the retired sample card is not present in the empty registry');
   assert.equal((await fetch(`${base}/api/public-profile?id=unknown`)).status, 404);
+
+  const draftId = `DRAFT-${'A'.repeat(32)}`;
+  const draftToken = 'B'.repeat(64);
+  const draftData = {
+    language: 'ar',
+    profile: {
+      displayName: { ar: 'فنانة المسودة', en: 'Draft Artist' },
+      city: { ar: 'وارسو', en: 'Warsaw' }, specialty: { ar: 'رسم', en: 'Drawing' },
+      bio: { ar: 'مسودة للاختبار', en: 'A draft for testing' }, exhibitionCount: 3, socials: []
+    },
+    contact: { email: 'draft@example.invalid', phone: '' },
+    works: Array.from({ length: 6 }, (_, index) => ({ title: { ar: `عمل ${index + 1}`, en: `Work ${index + 1}` } })),
+    certificates: Array.from({ length: 5 }, (_, index) => ({ title: { ar: `شهادة ${index + 1}`, en: `Certificate ${index + 1}` } })),
+    interviews: [], releases: []
+  };
+  async function postDraftAction(action, extra = {}) {
+    const response = await fetch(`${base}/api/application-drafts`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ action, draftId, token: draftToken, ...extra })
+    });
+    return { response, body: await response.json() };
+  }
+  async function getDraftAction(path, params = {}) {
+    const url = new URL(path, base);
+    Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+    const response = await fetch(url);
+    return { response, body: await response.json() };
+  }
+  const invalidDraft = await postDraftAction('application-draft-start', {
+    data: { ...draftData, contact: { email: 'not-an-email', phone: '' } }
+  });
+  assert.equal(invalidDraft.response.status, 400);
+  assert.equal(invalidDraft.body.error, 'application-draft-email-invalid');
+  const draftStart = await postDraftAction('application-draft-start', { data: draftData });
+  assert.equal(draftStart.response.status, 200);
+  assert.equal(draftStart.body.status, 'saving');
+  const draftBeforeSave = await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'load' });
+  assert.equal(draftBeforeSave.response.status, 403, 'a draft without a completed save must not be restored');
+  const draftStatusBeforeSave = await getDraftAction('/api/application-drafts', { draftId, token: 'C'.repeat(64), action: 'status' });
+  assert.equal(draftStatusBeforeSave.response.status, 403, 'draft recovery requires the private token');
+  const pngDraftFile = (index) => ({ name: `work-${index + 1}.png`, type: 'image/png', base64: 'iVBORw0KGgo=' });
+  const pdfDraftFile = (index) => ({ name: `certificate-${index + 1}.pdf`, type: 'application/pdf', base64: 'JVBERi0xLjQ=' });
+  const appendDraftFiles = async (kind, entries) => {
+    for (let offset = 0; offset < entries.length; offset += 4) {
+      const result = await postDraftAction('application-draft-append', {
+        kind, items: entries.slice(offset, offset + 4)
+      });
+      assert.equal(result.response.status, 200, `${kind} draft files should upload in chunks: ${JSON.stringify(result.body)}`);
+    }
+  };
+  await appendDraftFiles('profile', [{ index: 0, file: { name: 'portrait.png', type: 'image/png', base64: 'iVBORw0KGgo=' } }]);
+  await appendDraftFiles('works', draftData.works.map((_, index) => ({ index, file: pngDraftFile(index) })));
+  await appendDraftFiles('certificates', draftData.certificates.map((_, index) => ({ index, file: pdfDraftFile(index) })));
+  const draftComplete = await postDraftAction('application-draft-complete');
+  assert.equal(draftComplete.body.ok, true, JSON.stringify(draftComplete.body));
+  assert.equal(draftComplete.body.status, 'saved');
+  const draftStatus = await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'status' });
+  assert.equal(draftStatus.body.status, 'saved');
+  assert.equal(draftStatus.body.fileCount, 12, 'the draft should count the profile, six artworks, and five certificates');
+  assert.equal(draftStatus.body.emailSent, false, 'the in-memory preview does not pretend to send recovery email');
+  const savedDraft = await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'load' });
+  assert.equal(savedDraft.body.data.works.length, 6, 'drafts should support a long artwork list');
+  assert.equal(savedDraft.body.data.certificates.length, 5, 'drafts should support a long certificate list');
+  assert.equal(savedDraft.body.files.works[5].name, 'work-6.png');
+  const restoredDraftFiles = await getDraftAction('/api/application-draft-files', {
+    draftId, token: draftToken, kind: 'works', indices: JSON.stringify([0, 5])
+  });
+  assert.deepEqual(restoredDraftFiles.body.files.map((file) => file.index), [0, 5]);
+  assert.equal(restoredDraftFiles.body.files[1].base64, 'iVBORw0KGgo=');
+  const updatedDraftData = {
+    ...draftData,
+    language: 'en',
+    profile: { ...draftData.profile, city: { ar: 'كراكوف', en: 'Krakow' } }
+  };
+  const updateStart = await postDraftAction('application-draft-start', { data: updatedDraftData });
+  assert.equal(updateStart.body.status, 'saving');
+  const priorDraftDuringUpdate = await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'load' });
+  assert.equal(priorDraftDuringUpdate.body.status, 'saved');
+  assert.equal(priorDraftDuringUpdate.body.data.profile.city.en, 'Warsaw', 'an interrupted update must leave the last completed save restorable');
+  await appendDraftFiles('profile', [{ index: 0, file: { name: 'portrait.png', type: 'image/png', base64: 'iVBORw0KGgo=' } }]);
+  await appendDraftFiles('works', draftData.works.map((_, index) => ({ index, file: pngDraftFile(index) })));
+  await appendDraftFiles('certificates', draftData.certificates.map((_, index) => ({ index, file: pdfDraftFile(index) })));
+  assert.equal((await postDraftAction('application-draft-complete')).body.status, 'saved');
+  const updatedDraft = await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'load' });
+  assert.equal(updatedDraft.body.data.profile.city.en, 'Krakow');
+  assert.equal(updatedDraft.body.fileCount, 12);
+  const deleteDraft = await postDraftAction('application-draft-delete');
+  assert.equal(deleteDraft.body.status, 'deleted');
+  assert.equal((await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'status' })).response.status, 403);
 
   const invalidRelease = await fetch(`${base}/api/applications`, {
     method: 'POST', body: applicationForm({ releaseItems: [{

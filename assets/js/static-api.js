@@ -747,6 +747,9 @@
       const result = artistEditStatus(current, url.searchParams.get('requestId') || '', url.searchParams.get('token') || '', url.searchParams.get('changeId') || '');
       return jsonResponse(result.ok ? 200 : 403, result);
     }
+    if (path === '/api/application-drafts' || path === '/api/application-draft-files') {
+      return jsonResponse(503, { ok: false, error: 'application-draft-service-unavailable' });
+    }
     if (path === '/api/public-profile') {
       const artist = publicProfile(current, url.searchParams.get('id') || '');
       return artist

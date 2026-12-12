@@ -425,6 +425,26 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         );
         return json(response, result.ok ? 200 : 403, result);
       }
+      if (request.method === 'GET' && pathname === '/api/application-drafts') {
+        const params = {
+          draftId: url.searchParams.get('draftId') || '',
+          token: url.searchParams.get('token') || ''
+        };
+        const action = url.searchParams.get('action') || 'load';
+        const result = action === 'status' ? store.getApplicationDraftStatus(params) : store.getApplicationDraft(params);
+        return json(response, result.ok ? 200 : 403, result);
+      }
+      if (request.method === 'GET' && pathname === '/api/application-draft-files') {
+        let indices;
+        try { indices = JSON.parse(url.searchParams.get('indices') || '[]'); } catch { indices = null; }
+        const result = store.getApplicationDraftFiles({
+          draftId: url.searchParams.get('draftId') || '',
+          token: url.searchParams.get('token') || '',
+          kind: url.searchParams.get('kind') || '',
+          indices
+        });
+        return json(response, result.ok ? 200 : 403, result);
+      }
       if (request.method === 'GET' && pathname === '/api/public-profile') {
         const id = url.searchParams.get('id') || '';
         const artist = store.getPublicProfile(id);
@@ -451,6 +471,16 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         const application = store.addApplication(applicationData);
         for (const file of applicationData.buffers) files.set(file.id, { ...file, buffer: file.buffer });
         return json(response, 201, { ok: true, applicationId: application.id });
+      }
+      if (request.method === 'POST' && pathname === '/api/application-drafts') {
+        const body = await readJson(request, 32 * 1024 * 1024);
+        let result;
+        if (body.action === 'application-draft-start') result = store.startApplicationDraft(body);
+        else if (body.action === 'application-draft-append') result = store.appendApplicationDraftFiles(body);
+        else if (body.action === 'application-draft-complete') result = store.completeApplicationDraft(body);
+        else if (body.action === 'application-draft-delete') result = store.deleteApplicationDraft(body);
+        else throw new HttpError(400, 'إجراء المسودة غير معروف.');
+        return json(response, result.ok ? 200 : 400, result);
       }
       if (request.method === 'POST' && pathname === '/api/admin/artist-edit-link') {
         const body = await readJson(request);

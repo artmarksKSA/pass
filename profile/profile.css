@@ -362,13 +362,13 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   z-index: 0;
   inset-block-start: calc(0px - var(--tab-lip-height));
   width: var(--tab-width);
-  height: var(--tab-lip-height);
+  height: calc(var(--tab-lip-height) + 1px);
+  border-radius: clamp(10px, 1.4vw, 18px) clamp(10px, 1.4vw, 18px) 0 0;
   background-image: var(--tab-fill);
   background-size: 512px 512px, 100% 100%;
   background-position: 0 50%, center;
   background-repeat: repeat, no-repeat;
   background-blend-mode: soft-light, normal;
-  clip-path: polygon(0 100%, 6% 0, 94% 0, 100% 100%);
   content: "";
   pointer-events: none;
 }

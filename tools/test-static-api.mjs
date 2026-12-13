@@ -68,7 +68,10 @@ const autoCardRequest = {
     socials: [], portfolioUrl: '', image: null
   },
   contact: { email: 'new-artist@example.invalid', phone: '' },
-  works: [], certificates: [], interviews: [], releases: [], reviewNote: '', artistId: null, cardNumber: ''
+  works: [], certificates: [], interviews: [
+    { id: 'AUTO-INTERVIEW-01', title: { ar: 'لقاء أول', en: 'First Interview' }, url: 'https://example.org/interviews/first', public: false },
+    { id: 'AUTO-INTERVIEW-02', title: { ar: 'لقاء ثانٍ', en: 'Second Interview' }, url: 'https://example.org/interviews/second', public: false }
+  ], releases: [], reviewNote: '', artistId: null, cardNumber: ''
 };
 const testArtist = {
   id: artistId,
@@ -148,7 +151,16 @@ assert.equal(Object.hasOwn(migratedStoredState.artistEditTokens, retiredApplicat
 const autoCardApproval = await patch(`/api/admin/applications/${encodeURIComponent(autoCardRequestId)}`, { action: 'approve' }).then((response) => response.json());
 assert.equal(autoCardApproval.ok, true);
 assert.equal(autoCardApproval.artist.cardNumber, 'AM-AP-0002', 'the static API should increment from the remaining artist records');
+assert.equal(autoCardApproval.artist.interviews.every((interview) => interview.public), true, 'the static API should publish interviews by default when approving a card');
 assert.equal((await get('/api/public-profile?id=AM-AP-0002')).status, 200, 'the generated static card ID should resolve to its profile');
+const autoProfileWithAllInterviews = await get('/api/public-profile?id=AM-AP-0002').then((response) => response.json());
+assert.equal(autoProfileWithAllInterviews.artist.interviews.length, 2);
+const staticInterviewUpdate = await patch(`/api/admin/applications/${encodeURIComponent(autoCardRequestId)}`, {
+  action: 'publish_interviews', publishInterviewIds: ['AUTO-INTERVIEW-02']
+}).then((response) => response.json());
+assert.equal(staticInterviewUpdate.ok, true, 'the static fallback should save publication changes after approval');
+const autoProfileAfterInterviewUpdate = await get('/api/public-profile?id=AM-AP-0002').then((response) => response.json());
+assert.deepEqual(autoProfileAfterInterviewUpdate.artist.interviews.map((interview) => interview.id), ['AUTO-INTERVIEW-02']);
 const generated = await post('/api/admin/artist-edit-link', { requestId: artistId });
 const link = await generated.json();
 assert.equal(generated.status, 200, JSON.stringify(link));

@@ -173,3 +173,16 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
   .form-submit-row .button { width: 100%; min-width: 0; }
   .site-footer { margin-block-start: 26px; }
 }
+
+/* Softly fibrous, raised paper for the main application sheets. */
+.artist-edit-banner,
+.form-section,
+.success-panel {
+  background-color: var(--surface);
+  background-image: var(--paper-grain), var(--paper-collage), linear-gradient(112deg, rgba(255, 255, 255, .28), transparent 62%);
+  background-size: 1024px 1024px, cover, 100% 100%;
+  background-position: 0 0, center, center;
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-blend-mode: soft-light, luminosity, normal;
+  box-shadow: 0 12px 28px rgba(20, 20, 15, .045), inset 0 1px rgba(255, 255, 255, .7);
+}

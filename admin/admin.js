@@ -1,6 +1,6 @@
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209aj';
+import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ak';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -93,6 +93,24 @@ function hydrateThumbnails(container) {
       fallback.textContent = image.dataset.thumbFallback || 'ملف';
       image.replaceWith(fallback);
     }, { once: true });
+  });
+}
+
+function syncPublicationStatuses(container = detailMount) {
+  container.querySelectorAll('[data-publish-file]').forEach((input) => {
+    const status = input.closest('.publish-toggle')?.querySelector('[data-publish-status]');
+    if (!status) return;
+    const savedPublic = input.dataset.savedPublic === 'true';
+    const publicationMode = input.dataset.publicationMode || 'saved';
+    if (publicationMode === 'approval') {
+      status.textContent = `بعد اعتماد الطلب: ${input.checked ? 'نعم — تُنشر' : 'لا — تبقى خاصة'}`;
+    } else if (publicationMode === 'edit') {
+      status.textContent = `بعد اعتماد التعديل: ${input.checked ? 'نعم — تُنشر' : 'لا — تبقى خاصة'}`;
+    } else if (input.checked === savedPublic) {
+      status.textContent = `حالة النشر: ${savedPublic ? 'نعم — منشورة للعامة' : 'لا — خاصة'}`;
+    } else {
+      status.textContent = `بعد الحفظ: ${input.checked ? 'نعم — ستُنشر للعامة' : 'لا — ستبقى خاصة'}`;
+    }
   });
 }
 
@@ -263,7 +281,7 @@ function safeInterviewUrl(value) {
   }
 }
 
-function renderReviewItem(item, kind, index, { publishable = true } = {}) {
+function renderReviewItem(item, kind, index, { publishable = true, defaultPublic = false, publicationMode = 'saved' } = {}) {
   const fileUrl = safeFileUrl(item.file || item.image);
   const interviewUrl = kind === 'interview' ? safeInterviewUrl(item.url) : '';
   const releaseUrl = kind === 'release' ? safeInterviewUrl(item.url) : '';
@@ -279,13 +297,14 @@ function renderReviewItem(item, kind, index, { publishable = true } = {}) {
       : kind === 'release'
         ? [pick(item.type), pick(item.description)].filter(Boolean).join(' · ')
         : interviewUrl;
-  const checked = item.public === true;
+  const savedPublic = item.public === true;
+  const checked = savedPublic || (defaultPublic && !savedPublic);
   const checkboxId = `publish-${kind}-${index}`;
   const targetUrl = interviewUrl || releaseUrl || fileUrl;
   const linkLabel = kind === 'interview' ? 'فتح المقابلة' : kind === 'release' ? 'فتح الإصدار' : 'فتح الملف';
   const link = targetUrl ? `<a class="review-file-link" href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer">${linkLabel}</a>` : '';
   const toggle = publishable
-    ? `<label class="publish-toggle" for="${checkboxId}"><input id="${checkboxId}" type="checkbox" data-publish-file ${checked ? 'checked' : ''} /><span>إظهار في الملف العام</span></label>`
+    ? `<label class="publish-toggle" for="${checkboxId}"><input id="${checkboxId}" type="checkbox" data-publish-file data-saved-public="${savedPublic}" data-default-public="${defaultPublic}" data-publication-mode="${publicationMode}" ${checked ? 'checked' : ''} /><span>إظهار في الملف العام</span><small class="publish-status" data-publish-status></small></label>`
     : '';
   const contentKey = kind === 'work' ? 'work' : kind === 'interview' ? 'interview' : kind === 'release' ? 'release' : 'certificate';
   return `<article class="review-item" data-review-item data-item-kind="${kind}" data-item-id="${escapeHtml(item.id)}">${thumbnail}<div class="review-copy"><strong>${escapeHtml(pick(item.title) || contentLabel(contentKey))}</strong><span>${escapeHtml(detail)}</span>${toggle}</div>${link}</article>`;
@@ -309,7 +328,7 @@ function renderArtistEditReview(edit, app) {
     ? editCertificates.map((item, index) => renderReviewItem(item, 'certificate', `edit-${index}`, { publishable: false })).join('')
     : '<p class="empty-review">لا توجد شهادات جديدة ضمن هذا التعديل.</p>';
   const interviewMarkup = editInterviews.length
-    ? editInterviews.map((item, index) => renderReviewItem(item, 'interview', `edit-${index}`, { publishable: true })).join('')
+    ? editInterviews.map((item, index) => renderReviewItem(item, 'interview', `edit-${index}`, { publishable: true, publicationMode: 'edit' })).join('')
     : '<p class="empty-review">لا توجد مقابلات جديدة ضمن هذا التعديل.</p>';
   const releaseMarkup = editReleases.length
     ? editReleases.map((item, index) => renderReviewItem(item, 'release', `edit-${index}`, { publishable: false })).join('')
@@ -371,9 +390,9 @@ function renderDetail(app) {
   detailMount.innerHTML = `<article class="detail-content" data-current-application="${escapeHtml(app.id)}">
     <header class="detail-top"><div><span class="eyebrow">تفاصيل الطلب</span><h2>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</h2><span class="detail-id" dir="ltr">${escapeHtml(app.id)}</span></div>${statusPill(app.status)}</header>
     <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('عدد المعارض', String(publishedExhibitionCount))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
-    <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
-    <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.source !== 'sheet' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
-    <section class="detail-section"><h3>المقابلات (${interviewItems.length})</h3><div class="review-items">${interviewItems.length ? interviewItems.map((item, index) => renderReviewItem(item, 'interview', index, { publishable: app.status !== 'approved' })).join('') : '<p class="empty-review">لا توجد مقابلات مرفقة.</p>'}</div></section>
+    <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.status !== 'approved' && app.source !== 'sheet', publicationMode: 'approval' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
+    <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.status !== 'approved' && app.source !== 'sheet', publicationMode: 'approval' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
+    <section class="detail-section" data-application-interviews><h3>المقابلات (${interviewItems.length})</h3><div class="review-items">${interviewItems.length ? interviewItems.map((item, index) => renderReviewItem(item, 'interview', index, { publishable: true, defaultPublic: app.status !== 'approved', publicationMode: app.status === 'approved' ? 'saved' : 'approval' })).join('') : '<p class="empty-review">لا توجد مقابلات مرفقة.</p>'}</div>${app.status === 'approved' && interviewItems.length ? '<div class="interview-publication-actions"><button class="button button-secondary" type="button" data-save-interviews>حفظ حالة نشر المقابلات</button></div>' : ''}</section>
     <section class="detail-section"><h3>إصدارات الفنان (${releaseItems.length})</h3><div class="review-items">${releaseItems.length ? releaseItems.map((item, index) => renderReviewItem(item, 'release', index, { publishable: false })).join('') : '<p class="empty-review">لا توجد إصدارات مرفقة.</p>'}</div>${releaseItems.length ? `<p class="edit-private-note">${app.status === 'approved' ? 'الإصدارات ظاهرة في الملف العام.' : 'ستظهر جميع الإصدارات في الملف العام عند اعتماد الطلب.'}</p>` : ''}</section>
     ${issued ? renderIssuedCard(issued) : ''}
     ${pendingEdit ? renderArtistEditReview(pendingEdit, app) : ''}
@@ -382,6 +401,7 @@ function renderDetail(app) {
     ${issued ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
   </article>`;
   hydrateThumbnails(detailMount);
+  syncPublicationStatuses(detailMount);
   detailMount.querySelectorAll('[data-qr-for]').forEach((mount) => makeQr(mount, profileUrl, `رمز QR لملف ${pick(app.profile?.displayName) || ''}`));
 }
 
@@ -432,6 +452,7 @@ function setContentLanguage(lang) {
   renderArtistEditsNotice();
   renderList();
   restoreDetailFormState(saved);
+  syncPublicationStatuses(detailMount);
   renderCards();
   void translateAdminContent(lang, requestId);
 }
@@ -447,6 +468,7 @@ async function translateAdminContent(lang, requestId) {
   renderArtistEditsNotice();
   renderList();
   restoreDetailFormState(saved);
+  syncPublicationStatuses(detailMount);
   renderCards();
   announce(result.failedCount ? contentLabel('translationUnavailable') : contentLabel('translationReview'));
 }
@@ -663,6 +685,37 @@ async function saveReviewNote() {
   }
 }
 
+async function saveInterviewPublication() {
+  const id = state.selectedId;
+  const app = state.applications.find((entry) => entry.id === id);
+  const section = detailMount.querySelector('[data-application-interviews]');
+  if (!app || app.status !== 'approved' || !section) return;
+  const items = [...section.querySelectorAll('[data-review-item]')];
+  const publishInterviewIds = items.filter((item) => item.querySelector('[data-publish-file]')?.checked)
+    .map((item) => item.dataset.itemId);
+  const publishInterviewSelection = items.map((item) => item.querySelector('[data-publish-file]')?.checked ? '1' : '0').join('');
+  const button = section.querySelector('[data-save-interviews]');
+  if (button) button.disabled = true;
+  try {
+    if (app.source === 'sheet') {
+      const result = await writeSheet({
+        key: storedKey(), requestId: id, publishInterviewIds, publishInterviewSelection,
+        saveInterviewPublication: true
+      });
+      if (!result?.ok) throw new Error(gateMessage(result?.error));
+    } else {
+      await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, {
+        action: 'publish_interviews', publishInterviewIds
+      });
+    }
+    await loadDashboard();
+    announce('تم حفظ حالة نشر المقابلات.');
+  } catch (error) {
+    announce(error instanceof Error ? error.message : 'تعذر حفظ حالة نشر المقابلات.', true);
+    if (button) button.disabled = false;
+  }
+}
+
 async function toggleArtist(button) {
   const id = button.dataset.toggleArtist;
   const active = button.dataset.nextActive === 'true';
@@ -815,6 +868,10 @@ signOutButton?.addEventListener('click', signOut);
 searchInput.addEventListener('input', () => { state.query = searchInput.value; renderList(); });
 filterInput.addEventListener('change', () => { state.filter = filterInput.value; renderList(); });
 
+document.addEventListener('change', (event) => {
+  if (event.target.closest?.('[data-publish-file]')) syncPublicationStatuses(detailMount);
+});
+
 document.addEventListener('click', (event) => {
   const openEdit = event.target.closest('[data-open-artist-edit]');
   if (openEdit) {
@@ -850,6 +907,11 @@ document.addEventListener('click', (event) => {
   const saveNote = event.target.closest('[data-save-note]');
   if (saveNote) {
     saveReviewNote();
+    return;
+  }
+  const saveInterviews = event.target.closest('[data-save-interviews]');
+  if (saveInterviews) {
+    saveInterviewPublication();
     return;
   }
   const toggle = event.target.closest('[data-toggle-artist]');

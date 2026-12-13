@@ -92,13 +92,13 @@ export function readSheet({ key }) {
   return sheetRequest({ action: 'list', key });
 }
 
-export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false }) {
+export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false, saveInterviewPublication = false }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/applications/${encodeURIComponent(requestId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        action: saveNote ? 'save_note' : status,
+        action: saveNote ? 'save_note' : saveInterviewPublication ? 'publish_interviews' : status,
         reviewNote: note,
         cardNumber,
         publishWorkIds,
@@ -106,6 +106,9 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
         publishInterviewIds
       })
     });
+  }
+  if (saveInterviewPublication) {
+    return sheetRequest({ action: 'publish-interviews', key, requestId, publishInterviewSelection });
   }
   return sheetRequest({
     action: 'update',

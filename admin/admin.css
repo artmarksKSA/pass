@@ -107,8 +107,10 @@
 .review-copy strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .review-copy span { display: block; color: var(--muted); font-size: 12px; }
 .review-file-link { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding-inline: 12px; border-radius: 3px; color: var(--terracotta-deep); background: var(--paper); font-size: 12px; font-weight: 700; }
-.publish-toggle { display: flex; align-items: center; gap: 8px; margin-block-start: 5px; color: var(--ink-soft); font-size: 13px; cursor: pointer; }
+.publish-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 5px; color: var(--ink-soft); font-size: 13px; cursor: pointer; }
 .publish-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
+.publish-status { flex: 1 0 100%; margin-inline-start: 26px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.interview-publication-actions { display: flex; justify-content: flex-start; margin-block-start: 12px; }
 .review-form { display: grid; gap: 14px; padding: 18px; border-radius: var(--r-md); background: var(--surface-soft); }
 .review-form h3 { margin: 0; font-family: var(--font-display); font-size: 22px; }
 .card-number-field { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
@@ -236,4 +238,20 @@
   .artist-card-actions .button { font-size: 11px; }
   .issued-card-id { grid-template-columns: auto 1fr; }
   .site-footer { margin-block-start: 28px; }
+}
+
+/* Quiet paper grain and shallow press shadows on the primary admin surfaces. */
+.gate-card,
+.application-list-panel,
+.detail-panel,
+.cards-view,
+.artist-edits-notice,
+.artist-edit-review,
+.artist-card {
+  background-image: var(--paper-grain), var(--paper-collage), linear-gradient(112deg, rgba(255, 255, 255, .24), transparent 62%);
+  background-size: 1024px 1024px, cover, 100% 100%;
+  background-position: 0 0, center, center;
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-blend-mode: soft-light, luminosity, normal;
+  box-shadow: 0 12px 30px rgba(20, 20, 15, .04), inset 0 1px rgba(255, 255, 255, .68);
 }

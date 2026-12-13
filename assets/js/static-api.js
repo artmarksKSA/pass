@@ -360,6 +360,23 @@
     const application = current.applications.find((entry) => entry.id === id);
     if (!application) return null;
     const action = String(body.action || '');
+    if (action === 'publish_interviews') {
+      const publishInterviewIds = body.publishInterviewIds;
+      if (application.status !== 'approved' || !Array.isArray(publishInterviewIds)
+        || publishInterviewIds.some((itemId) => typeof itemId !== 'string')
+        || new Set(publishInterviewIds).size !== publishInterviewIds.length) return null;
+      const known = new Set((application.interviews || []).map((interview) => interview.id));
+      if (publishInterviewIds.some((itemId) => !known.has(itemId))) return null;
+      const artist = current.artists.find((entry) => entry.id === application.artistId);
+      if (!artist) return null;
+      const selected = new Set(publishInterviewIds);
+      (application.interviews || []).forEach((interview) => { interview.public = selected.has(interview.id); });
+      artist.interviews = (artist.interviews || []).map((interview) => ({
+        ...interview, public: selected.has(interview.id)
+      }));
+      save(current);
+      return { application: clone(application), artist: clone(artist) };
+    }
     application.reviewNote = String(body.reviewNote || '').slice(0, 600);
     if (action === 'save_note') return { application: clone(application), artist: null };
     if (['in_review', 'needs_info', 'rejected'].includes(action)) {
@@ -407,7 +424,10 @@
     };
     const selectedWorks = new Set(Array.isArray(body.publishWorkIds) ? body.publishWorkIds : []);
     const selectedCertificates = new Set(Array.isArray(body.publishCertificateIds) ? body.publishCertificateIds : []);
-    const selectedInterviews = new Set(Array.isArray(body.publishInterviewIds) ? body.publishInterviewIds : []);
+    const defaultInterviewIds = (application.interviews || []).map((interview) => interview.id);
+    const selectedInterviews = new Set(Object.prototype.hasOwnProperty.call(body, 'publishInterviewIds')
+      ? (Array.isArray(body.publishInterviewIds) ? body.publishInterviewIds : [])
+      : defaultInterviewIds);
     application.works.forEach((work) => { work.public = selectedWorks.has(work.id); });
     application.certificates.forEach((certificate) => { certificate.public = selectedCertificates.has(certificate.id); });
     (application.interviews || []).forEach((interview) => { interview.public = selectedInterviews.has(interview.id); });

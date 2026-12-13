@@ -139,8 +139,9 @@ try {
     console.log(`OK ${route}`);
   }
   const homeHtml = await fetch(`${base}/`).then((response) => response.text());
-  const cardArtResponse = await fetch(`${base}/assets/brand/artist-card-art.jpg`);
+  const cardArtResponse = await fetch(`${base}/assets/brand/artist-card-art.png`);
   const paperTextureResponse = await fetch(`${base}/assets/paper-texture.png`);
+  const paperCollageResponse = await fetch(`${base}/assets/paper-collage-texture.jpg`);
   const archiveTabMaskResponse = await fetch(`${base}/assets/archive-folder-tab-mask.svg`);
   const archiveTabMaskSvg = await archiveTabMaskResponse.text();
   const profileHtml = await fetch(`${base}/profile/`).then((response) => response.text());
@@ -175,15 +176,22 @@ try {
   const baseStyles = await fetch(`${base}/styles.css`).then((response) => response.text());
   const adminStyles = await fetch(`${base}/admin/admin.css`).then((response) => response.text());
   const applyStyles = await fetch(`${base}/apply/apply.css`).then((response) => response.text());
-  assert.equal(cardArtResponse.status, 200, 'the supplied card artwork should be served');
-  assert.match(cardArtResponse.headers.get('content-type') || '', /^image\/jpeg/, 'the card artwork should retain its JPEG format');
-  assert.ok((await cardArtResponse.arrayBuffer()).byteLength > 1000, 'the served card artwork should not be empty');
+  assert.equal(cardArtResponse.status, 200, 'the supplied passport-card mockup should be served');
+  assert.match(cardArtResponse.headers.get('content-type') || '', /^image\/png/, 'the homepage mockup should retain its supplied PNG format');
+  const cardArtBytes = Buffer.from(await cardArtResponse.arrayBuffer());
+  assert.ok(cardArtBytes.byteLength > 1000000, 'the served card mockup should retain its full-resolution artwork');
+  assert.equal(cardArtBytes.readUInt32BE(16), 1536, 'the card mockup should retain its supplied width');
+  assert.equal(cardArtBytes.readUInt32BE(20), 1024, 'the card mockup should retain its supplied height');
   assert.equal(paperTextureResponse.status, 200, 'the supplied paper texture should be available to the profile');
   assert.match(paperTextureResponse.headers.get('content-type') || '', /^image\/png/, 'the paper texture should be served as a PNG');
   const paperTextureBytes = Buffer.from(await paperTextureResponse.arrayBuffer());
   assert.ok(paperTextureBytes.byteLength > 300000, 'the high-resolution natural paper texture should contain realistic surface detail');
   assert.equal(paperTextureBytes.readUInt32BE(16), 1024, 'the paper texture should retain its high-resolution width');
   assert.equal(paperTextureBytes.readUInt32BE(20), 1024, 'the paper texture should retain its high-resolution height');
+  assert.equal(paperCollageResponse.status, 200, 'the torn-paper collage artwork should be available to artist covers and the homepage frame');
+  assert.match(paperCollageResponse.headers.get('content-type') || '', /^image\/jpeg/, 'the collage accent should use an optimized JPEG format');
+  const paperCollageBytes = Buffer.from(await paperCollageResponse.arrayBuffer());
+  assert.ok(paperCollageBytes.byteLength > 250000 && paperCollageBytes.byteLength < 600000, 'the photorealistic collage should retain fine fiber detail without a heavy download');
   assert.equal(archiveTabMaskResponse.status, 200, 'the rounded folder-tab mask should be available to the profile');
   assert.match(archiveTabMaskResponse.headers.get('content-type') || '', /^image\/svg\+xml/, 'the folder-tab mask should be served as SVG');
   assert.match(archiveTabMaskSvg, /preserveAspectRatio="none"/, 'the curved folder-tab mask should scale to responsive tab sizes');
@@ -221,8 +229,12 @@ try {
   assert.ok(profileScript.indexOf('aria-labelledby="certificates-heading"') < profileScript.indexOf('profile-interviews" aria-labelledby'), 'media appearances should follow certificates');
   assert.ok(profileScript.indexOf('profile-interviews" aria-labelledby') < profileScript.indexOf('profile-releases" aria-labelledby'), 'artist releases should follow interviews');
   assert.doesNotMatch(profileScript, /kind: 'socials'/, 'social links should not be a folder tab');
-  assert.ok(profileScript.includes('interviews: interviewsCount ? `<section class="profile-section profile-interviews"'), 'empty media-appearance sections should stay hidden');
-  assert.ok(profileScript.includes('releases: releasesCount ? `<section class="profile-section profile-releases"'), 'empty release sections should stay hidden');
+  const profileSectionContent = profileScript.slice(profileScript.indexOf('const sectionContent = {'), profileScript.indexOf('const profileSections = ['));
+  assert.doesNotMatch(profileSectionContent, /empty-message|emptyInterviews|emptyReleases/, 'empty categories should not render empty states');
+  const profileSectionDefinitions = profileScript.slice(profileScript.indexOf('const profileSections = ['), profileScript.indexOf('if (!profileSections.some'));
+  assert.match(profileSectionDefinitions, /kind: 'works'[\s\S]*kind: 'certificates'[\s\S]*kind: 'interviews'[\s\S]*kind: 'releases'/, 'all four profile categories should be candidates for tabs');
+  assert.match(profileSectionDefinitions, /\.filter\(\(section\) => section\.count > 0\)/, 'only categories with published content should remain in the tab list');
+  assert.match(profileScript, /const profileArchive = activeProfileSection \?/, 'the archive itself should be omitted when every category is empty');
   assert.ok(profileHtml.includes('class="profile-footer-socials"') && profileHtml.includes('data-profile-social-links'), 'the footer should always reserve a social-links row');
   assert.ok(profileScript.includes("document.querySelector('[data-profile-social-links]')"), 'artist social links should be mounted inside the permanent footer');
   assert.ok(profileScript.includes('socialMount.innerHTML = socialLinks || `<span class="profile-footer-social-empty">'), 'the footer row should remain visible even when an artist has no social URLs');
@@ -231,19 +243,24 @@ try {
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.profile-footer-socials \{ grid-area: socials; flex-direction: column; gap: 8px; padding-block-end: 12px; \}[\s\S]*?\.profile-footer-social-links \{ width: 100%; justify-content: center; \}[\s\S]*?\.profile-footer-social-links \.social-links \{ justify-content: center; gap: 6px; \}/, 'the existing mobile social layout should remain stacked and centered');
   assert.doesNotMatch(profileStyles, /\.profile-tab\[data-profile-tab="socials"\]/, 'social links should not use a folder-tab design');
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
-  assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage should retain the supplied brand artwork');
+  assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.png" alt="بطاقتا جواز فني من بصمات فن بتصميم عاجي ونقش بارز"/, 'the homepage should show the attached art-passport card mockup');
+  assert.match(baseStyles, /--paper-grain: url\("assets\/paper-texture\.png\?v=20261209bw"\);/, 'the high-resolution paper grain should be shared across the site');
+  assert.match(baseStyles, /--paper-collage: url\("assets\/paper-collage-texture\.jpg\?v=20261209b"\);/, 'the supplied torn-paper reference should provide monochrome relief while keeping brand colors intact');
+  assert.match(baseStyles, /body \{[^}]*background-image: var\(--paper-grain\), radial-gradient/, 'the site interface should sit on a softly textured paper ground');
   assert.doesNotMatch(homeHtml, /نموذج أولي|mode-badge/, 'the homepage should not show the prototype badge');
   assert.doesNotMatch(homeHtml, /AM-AP-0001|AM-ARTIST-2026-0001|REQ-DEMO-001|profile\/\?id=|ملف تجريبي|جرّب مسح البطاقة/, 'the homepage must not expose sample profile links or identifiers');
   assert.doesNotMatch(homeHtml, /home-preview|data-preview-qr/, 'the homepage should not contain a demo-card preview or QR mount');
-  assert.match(baseStyles, /\.home-brand-art \{[^}]*aspect-ratio: 752 \/ 416;/, 'the brand artwork should preserve its supplied landscape ratio');
+  assert.match(baseStyles, /\.home-brand-art \{[^}]*padding: clamp\(12px, 2vw, 22px\);[^}]*background-image: var\(--paper-grain\), linear-gradient/, 'the homepage should present the supplied artwork on a textured paper mount');
+  assert.match(baseStyles, /\.home-brand-art::before \{[^}]*background: var\(--paper-collage\) center \/ cover no-repeat;[^}]*opacity: \.24;[^}]*mix-blend-mode: multiply;/, 'the homepage mount should borrow the torn-paper depth without importing different colors');
+  assert.match(baseStyles, /\.home-brand-art-image \{[^}]*height: auto;[^}]*aspect-ratio: 3 \/ 2;/, 'the supplied card mockup should keep its 3:2 image ratio without being cropped by the frame');
   assert.doesNotMatch(baseStyles, /home-preview-serial/, 'the homepage styles must not retain the sample card number');
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209ci/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bf/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cl/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bh/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
-    assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
+    assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
@@ -269,7 +286,7 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cc/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cf/);
   assert.match(applyHtml, /apply\.js\?v=20261209ce/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
@@ -303,6 +320,7 @@ try {
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
   assert.match(accessHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(accessHtml, /access\.js\?v=20261209a/);
+  assert.match(accessHtml, /access\.css\?v=20261209d/);
   assert.match(accessScript, /artist-login-request/);
   assert.match(accessScript, /artist-login-redeem/);
   assert.match(accessScript, /Number\(capabilities\.artistLogin\) !== 1/);
@@ -310,10 +328,11 @@ try {
   assert.match(accessScript, /history\.replaceState/);
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
+  assert.match(accessStyles, /\.access-card \{[^}]*background-image: var\(--paper-grain\), var\(--paper-collage\)[^}]*background-blend-mode: soft-light, luminosity, normal;/, 'the artist access form should use torn-paper relief while retaining its existing colors');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cc/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cf/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209az/);
+  assert.match(adminHtml, /admin\.js\?v=20261209ba/);
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /form\.querySelector\('\.contact-section'\)\?\.setAttribute\('hidden', ''\)/, 'artist edit mode should not show irrelevant contact inputs');
@@ -322,9 +341,11 @@ try {
   assert.match(applyScript, /بعد الموافقة ستظهر صفحة ملفك/);
   assert.match(applyHtml, /data-i18n="translationNotice"/);
   assert.match(applyStyles, /\.translation-disclosure/);
+  assert.match(applyStyles, /\.artist-edit-banner,[\s\S]*?\.success-panel \{[\s\S]*?background-image: var\(--paper-grain\), var\(--paper-collage\), linear-gradient[\s\S]*?background-blend-mode: soft-light, luminosity, normal;/, 'application sheets should use torn-paper relief while retaining the existing palette');
   assert.match(profileScript, /translateProfileContent/);
-  assert.match(adminHtml, /admin\.css\?v=20261209af/);
+  assert.match(adminHtml, /admin\.css\?v=20261209aj/);
   assert.match(adminStyles, /\.artist-card-actions \.button \{ min-height: 44px;/);
+  assert.match(adminStyles, /\.gate-card,[\s\S]*?\.artist-card \{[\s\S]*?background-image: var\(--paper-grain\), var\(--paper-collage\), linear-gradient[\s\S]*?background-blend-mode: soft-light, luminosity, normal;/, 'admin panels should use torn-paper relief while retaining the existing palette');
   assert.match(adminScript, /setArtistAccountActive/);
   assert.match(adminScript, /data-toggle-artist=/);
   assert.match(adminScript, /تعطيل الحساب/);
@@ -336,7 +357,13 @@ try {
   assert.match(adminScript, /تبقى المقابلات خاصة حتى الاعتماد/, 'artist edits should require explicit interview-publication choices');
   assert.match(adminScript, /ستظهر جميع الإصدارات الجديدة في الملف العام عند اعتماد التعديل/, 'all artist-edit releases should be described as public after approval');
   assert.match(adminScript, /إصدارات الفنان \(\$\{releaseItems\.length\}\)/, 'the admin should show submitted releases for review');
-  assert.match(adminScript, /renderReviewItem\(item, 'interview', index, \{ publishable: app\.status !== 'approved' \}\)/, 'approved interviews should no longer show inert publication checkboxes');
+  assert.match(adminScript, /defaultPublic: app\.status !== 'approved'/, 'interviews should be selected for publication by default while a card is awaiting approval');
+  assert.match(adminScript, /data-save-interviews/, 'approved interview publication choices should have a dedicated save action');
+  assert.match(adminScript, /async function saveInterviewPublication\(\)/, 'the admin should persist interview-publication changes after approval');
+  assert.match(adminScript, /data-publish-status/, 'the admin should show the saved or pending publication state for each interview');
+  assert.match(sheetsAdminScript, /action: 'publish-interviews'/, 'the Sheets adapter should support post-approval interview publication updates');
+  assert.match(appsScript, /function updateInterviewPublication_\(params\)/, 'Apps Script should authorize post-approval publication updates');
+  assert.match(appsScript, /params\.action === 'publish-interviews'/, 'Apps Script should expose the publication-update action');
   assert.match(adminScript, /const pendingEditsForApp = state\.pendingEdits\.filter\(\(edit\) => edit\.requestId === app\.id\)/, 'an artist proposal must only render inside its own request details');
   assert.match(translationScript, /translateMissingBilingualFields/);
   assert.match(translationScript, /MAX_TRANSLATION_URL_LENGTH = 1800/);
@@ -368,6 +395,9 @@ try {
   assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the archive ribbons should use the updated high-resolution paper texture over the existing color gradient');
   assert.match(profileStyles, /\.artist-hero \{[\s\S]*background-image: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the artist portrait cover should share the same high-resolution natural paper finish');
   assert.match(profileStyles, /background-blend-mode: soft-light, normal;/, 'the paper grain should blend gently without replacing the folder colors');
+  assert.match(profileStyles, /\.artist-profile-page \{[\s\S]*?background-image: var\(--paper-grain\), radial-gradient/, 'artist profile pages should share the fine paper grain beneath their content');
+  assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*?background-image: var\(--paper-grain\), var\(--paper-collage\), linear-gradient[\s\S]*?background-blend-mode: soft-light, luminosity, normal;/, 'the artist archive sheet should use torn-paper relief without changing the profile palette');
+  assert.match(profileStyles, /\.artist-hero::before \{[^}]*background: var\(--paper-collage\) center \/ cover no-repeat;[^}]*opacity: \.2;[^}]*filter: grayscale\(1\);[^}]*mix-blend-mode: multiply;/, 'the artist cover should add monochrome paper relief without introducing another color palette');
   assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');
   assert.doesNotMatch(profileStyles, /--tab-fill: repeating-linear-gradient/, 'the folder ribbons should not use the rejected diagonal-line texture');
   assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: calc\(var\(--tab-inline-start\) \+ var\(--tab-offset, 0px\)\); \}/, 'folder lips and labels should offset from their language-aware starting edge');
@@ -548,6 +578,10 @@ try {
       'رقم الطلب': 'REQ-TEST-001', 'ترتيب المقابلة': '1', 'معرف المقابلة': 'REQ-TEST-001-INTERVIEW-001',
       'العنوان (عربي)': 'حوار فني', 'العنوان (إنجليزي)': 'Artist Interview',
       'الرابط': 'https://example.org/interview', 'النشر للعامة': 'نعم'
+    }, {
+      'رقم الطلب': 'REQ-TEST-001', 'ترتيب المقابلة': '2', 'معرف المقابلة': 'REQ-TEST-001-INTERVIEW-002',
+      'العنوان (عربي)': 'لقاء خاص', 'العنوان (إنجليزي)': 'Private Interview',
+      'الرابط': 'https://example.org/private-interview', 'النشر للعامة': 'لا'
     }],
     releases: [{
       'رقم الطلب': 'REQ-TEST-001', 'ترتيب الإصدار': '1', 'معرف الإصدار': 'REQ-TEST-001-RELEASE-001',
@@ -568,7 +602,10 @@ try {
   assert.deepEqual(approvedSheetRequest.interviews, [{
     id: 'REQ-TEST-001-INTERVIEW-001', title: { ar: 'حوار فني', en: 'Artist Interview' },
     url: 'https://example.org/interview', public: true
-  }], 'the admin mapper should preserve ordered interview IDs and their saved publication state');
+  }, {
+    id: 'REQ-TEST-001-INTERVIEW-002', title: { ar: 'لقاء خاص', en: 'Private Interview' },
+    url: 'https://example.org/private-interview', public: false
+  }], 'the admin mapper should preserve ordered interview IDs and each saved publication state');
   assert.deepEqual(approvedSheetRequest.releases, [{
     id: 'REQ-TEST-001-RELEASE-001', type: { ar: 'برنامج فني', en: 'Art program' },
     title: { ar: 'مختبر الألوان', en: 'Color Lab' }, description: { ar: 'برنامج اختبار', en: 'Test program' },
@@ -768,6 +805,12 @@ try {
   });
   assert.equal(duplicateCard.status, 409, 'an issued card number cannot be reused');
 
+  const prematureInterviewPublication = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'publish_interviews', publishInterviewIds: [request.interviews[0].id] })
+  });
+  assert.equal(prematureInterviewPublication.status, 409, 'interview publication cannot be changed before card approval');
+
   const approved = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -815,6 +858,27 @@ try {
   assert.equal((await fetch(`${base}/api/public/media/${certificateFileId}`)).status, 404, 'unpublished certificate must remain private');
   assert.equal((await fetch(`${base}/api/admin/media/${unpublishedWorkFileId}`)).status, 200, 'admin can still review an unchecked work');
   assert.equal((await fetch(`${base}/api/admin/media/${certificateFileId}`)).status, 200, 'admin can still review the certificate');
+
+  const defaultInterviewApproval = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'approve', cardNumber: 'CARD-TEST-01',
+      publishWorkIds: [request.works[0].id], publishCertificateIds: []
+    })
+  }).then((response) => response.json());
+  assert.equal(defaultInterviewApproval.ok, true);
+  assert.equal(defaultInterviewApproval.artist.interviews.every((interview) => interview.public), true, 'omitting an interview choice publishes all interviews by default on approval');
+  const allInterviewProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(allInterviewProfile.artist.interviews.length, 2, 'all submitted interviews should appear after default approval');
+  const savedInterviewSelection = await fetch(`${base}/api/admin/applications/${encodeURIComponent(request.id)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'publish_interviews', publishInterviewIds: [request.interviews[1].id] })
+  }).then((response) => response.json());
+  assert.equal(savedInterviewSelection.ok, true, 'admins can change publication after card approval');
+  assert.equal(savedInterviewSelection.artist.interviews.find((interview) => interview.id === request.interviews[0].id).public, false);
+  const updatedInterviewProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
+  assert.equal(updatedInterviewProfile.artist.interviews.length, 1, 'the saved post-approval choice must hide unchecked interviews from the public profile');
+  assert.equal(updatedInterviewProfile.artist.interviews[0].title.en, 'Press Interview 2');
 
   const editLink = await fetch(`${base}/api/admin/artist-edit-link`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

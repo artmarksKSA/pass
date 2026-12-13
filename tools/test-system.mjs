@@ -253,7 +253,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209cn/);
+  assert.match(profileHtml, /profile\.css\?v=20261209co/);
   assert.match(profileHtml, /profile\.js\?v=20261209bi/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -391,7 +391,10 @@ try {
   assert.match(profileStyles, /\.profile-tab\[aria-expanded="true"\]/, 'the active folder should be visually distinct');
   assert.match(profileStyles, /\.profile-archive \{ width: 100vw;[\s\S]*margin-inline: calc\(50% - 50vw\);/, 'the archive ribbons should run edge-to-edge like the reference');
   assert.match(profileStyles, /\.profile-archive-heading \{[^}]*margin: 0 auto 18px;/, 'the archive heading should leave breathing room before the folder rows');
-  assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 48px;[\s\S]*\.profile-folder \{[^}]*padding-block-start: var\(--tab-lip-height\);/, 'each folder should reserve room for its raised lip without overlapping the preceding panel');
+  assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 48px;/, 'the archive should preserve a clear raised folder lip');
+  assert.match(profileStyles, /\.profile-folder:first-child \{[^}]*padding-block-start: var\(--tab-lip-height\);/, 'only the first folder should reserve space above the archive');
+  assert.doesNotMatch(profileStyles, /\.profile-folder \{[^}]*padding-block-start:/, 'later folder tabs should tuck against the preceding section instead of adding a gap');
+  assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*padding-block-end: max\(var\(--tab-lip-height\), clamp\(20px, 3\.8vw, 44px\)\);/, 'the next folder lip should overlap only the panel padding, not its content');
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(18\.75%, 240px\);/, 'desktop folder lips should fit five side-by-side positions without overflowing the archive');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 98px;/, 'each archive folder should keep balanced vertical spacing while the tabs stagger horizontally');
   assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the archive ribbons should use the updated high-resolution paper texture over the existing color gradient');

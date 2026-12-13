@@ -357,10 +357,8 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   flex-direction: column;
   min-width: 0;
 }
-.profile-folder {
-  min-width: 0;
-  padding-block-start: var(--tab-lip-height);
-}
+.profile-folder { min-width: 0; }
+.profile-folder:first-child { padding-block-start: var(--tab-lip-height); }
 .profile-tab {
   position: relative;
   isolation: isolate;
@@ -479,6 +477,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   min-width: 0;
   margin-inline: auto;
   padding: clamp(20px, 3.8vw, 44px);
+  padding-block-end: max(var(--tab-lip-height), clamp(20px, 3.8vw, 44px));
   border: 1px solid var(--line);
   border-radius: 2px;
   background-color: var(--surface);
@@ -526,7 +525,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-tab-label { font-size: clamp(16px, 2.4vw, 19px); }
   .profile-tab-index { inset-inline-start: 18px; }
   .profile-tab-count { inset-inline-end: 18px; }
-  .profile-tab-panel { width: calc(100% - 36px); padding: 22px; }
+  .profile-tab-panel { width: calc(100% - 36px); padding: 22px; padding-block-end: max(var(--tab-lip-height), 22px); }
   .profile-tab-panel .profile-section-heading h2 { font-size: 28px; }
 }
 @media (max-width: 560px) {
@@ -543,7 +542,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-tab-label { font-size: clamp(15px, 4.1vw, 17px); }
   .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 18px; }
   .profile-tab-count { inset-block-end: 9px; inset-inline-end: 12px; font-size: 20px; }
-  .profile-tab-panel { padding: 16px; border-radius: 2px; }
+  .profile-tab-panel { padding: 16px; padding-block-end: max(var(--tab-lip-height), 16px); border-radius: 2px; }
   .profile-tab-panel .profile-section-heading h2 { font-size: 27px; }
   .profile-tab-panel .profile-more-button { width: 100%; justify-content: space-between; }
 }

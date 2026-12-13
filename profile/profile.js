@@ -603,20 +603,22 @@ function renderProfile(artist) {
     { kind: 'releases', title: t('releasesTab'), count: releasesCount, content: sectionContent.releases }
   ].filter((section) => section.count > 0);
   if (!profileSections.some((section) => section.kind === activeSection)) activeSection = profileSections[0]?.kind || '';
-  const profileTabs = profileSections.map((section, index) => {
+  const profileFolders = profileSections.map((section, index) => {
     const selected = section.kind === activeSection;
     const count = formatCount(section.count);
-    return `<button class="profile-tab${selected ? ' is-active' : ''}" type="button" id="profile-tab-${section.kind}" role="tab" aria-selected="${selected}" aria-controls="profile-tab-content" aria-label="${escapeHtml(`${section.title} (${count})`)}" tabindex="${selected ? '0' : '-1'}" data-profile-tab="${section.kind}"><span class="profile-tab-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><span class="profile-tab-label">${escapeHtml(section.title)}</span><span class="profile-tab-count" aria-hidden="true">${escapeHtml(count)}</span></button>`;
+    const panelId = `profile-panel-${section.kind}`;
+    return `<div class="profile-folder${selected ? ' is-open' : ''}">
+      <button class="profile-tab${selected ? ' is-active' : ''}" type="button" id="profile-tab-${section.kind}" aria-expanded="${selected}" aria-controls="${panelId}" aria-label="${escapeHtml(`${section.title} (${count})`)}" data-profile-tab="${section.kind}"><span class="profile-tab-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><span class="profile-tab-label">${escapeHtml(section.title)}</span><span class="profile-tab-count" aria-hidden="true">${escapeHtml(count)}</span></button>
+      <div class="profile-tab-panel" id="${panelId}" role="region" aria-labelledby="profile-tab-${section.kind}" tabindex="0"${selected ? '' : ' hidden'}>${selected ? section.content : ''}</div>
+    </div>`;
   }).join('');
-  const activeProfileSection = profileSections.find((section) => section.kind === activeSection) || profileSections[0];
-  const profileArchive = activeProfileSection ? `<section class="profile-archive" aria-labelledby="profile-sections-heading">
+  const profileArchive = profileSections.length ? `<section class="profile-archive" aria-labelledby="profile-sections-heading">
           <div class="profile-archive-heading">
             <div><span class="section-kicker">${escapeHtml(t('profileArchiveKicker'))}</span><h2 id="profile-sections-heading">${escapeHtml(t('profileSections'))}</h2></div>
             <p class="profile-archive-hint">${escapeHtml(t('profileSectionsHint'))}</p>
           </div>
           <div class="profile-archive-layout">
-            <div class="profile-tabs" role="tablist" aria-labelledby="profile-sections-heading" aria-orientation="horizontal">${profileTabs}</div>
-            <div class="profile-tab-panel" id="profile-tab-content" role="tabpanel" aria-labelledby="profile-tab-${activeProfileSection.kind}" tabindex="0">${activeProfileSection.content}</div>
+            <div class="profile-tabs" role="group" aria-labelledby="profile-sections-heading">${profileFolders}</div>
           </div>
         </section>` : '';
   document.title = `${displayName} | ${t('profileTitle')}`;
@@ -758,9 +760,8 @@ mount.addEventListener('keydown', (event) => {
   const currentIndex = tabs.indexOf(currentTab);
   if (currentIndex < 0) return;
   let nextIndex = null;
-  const isRtl = getComputedStyle(currentTab).direction === 'rtl';
-  if (event.key === 'ArrowRight') nextIndex = (currentIndex + (isRtl ? -1 : 1) + tabs.length) % tabs.length;
-  else if (event.key === 'ArrowLeft') nextIndex = (currentIndex + (isRtl ? 1 : -1) + tabs.length) % tabs.length;
+  if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % tabs.length;
+  else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
   else if (event.key === 'Home') nextIndex = 0;
   else if (event.key === 'End') nextIndex = tabs.length - 1;
   if (nextIndex === null) return;

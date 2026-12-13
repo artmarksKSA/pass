@@ -42,7 +42,6 @@ const strings = {
     certificatesTab: 'الشهادات',
     interviewsTab: 'الحضور الإعلامي',
     releasesTab: 'الإصدارات',
-    socialsTab: 'روابط الفنان',
     skip: 'انتقل إلى مساحة الفنان',
     languageLabel: 'اللغة',
     loading: 'يتم تجهيز مساحة الفنان…',
@@ -120,7 +119,7 @@ const strings = {
     emptyCertificates: 'لا توجد شهادات منشورة.',
     artistWebsite: 'موقع الفنان',
     socialFallback: 'رابط الفنان',
-    socialLinksLabel: 'روابط الفنان',
+    socialLinksLabel: 'روابط التواصل الاجتماعي',
     socialInstagram: 'إنستغرام',
     socialX: 'إكس',
     socialFacebook: 'فيسبوك',
@@ -131,7 +130,8 @@ const strings = {
     socialSnapchat: 'سناب شات',
     socialWebsite: 'موقع الفنان',
     socialStore: 'المتجر الإلكتروني',
-    socialsKicker: 'تواصل',
+    socialsKicker: 'مواقع التواصل',
+    socialsEmpty: 'لا توجد روابط تواصل مضافة.',
     viewCertificate: 'عرض الشهادة',
     copySuccess: 'نُسخ رابط الملف.',
     copyFail: 'تعذر مشاركة الرابط؛ انسخه من شريط العنوان.',
@@ -155,7 +155,6 @@ const strings = {
     certificatesTab: 'Certificates',
     interviewsTab: 'Media',
     releasesTab: 'Releases',
-    socialsTab: 'Artist links',
     skip: 'Skip to the artist profile',
     languageLabel: 'Language',
     loading: 'Preparing the artist profile…',
@@ -231,7 +230,7 @@ const strings = {
     emptyCertificates: 'No published certificates.',
     artistWebsite: 'Artist website',
     socialFallback: 'Artist link',
-    socialLinksLabel: 'Artist links',
+    socialLinksLabel: 'Social media links',
     socialInstagram: 'Instagram',
     socialX: 'X',
     socialFacebook: 'Facebook',
@@ -242,7 +241,8 @@ const strings = {
     socialSnapchat: 'Snapchat',
     socialWebsite: 'Artist website',
     socialStore: 'Online store',
-    socialsKicker: 'Connect',
+    socialsKicker: 'Social links',
+    socialsEmpty: 'No social links added.',
     viewCertificate: 'View certificate',
     copySuccess: 'Profile link copied.',
     copyFail: 'Could not share the link; copy it from the address bar.',
@@ -595,19 +595,19 @@ function renderProfile(artist) {
     ? artist.socials.filter((item) => item && typeof item.url === 'string' && /^https:\/\//i.test(item.url))
     : [];
   const socialLinks = renderSocials(socials);
+  const socialMount = document.querySelector('[data-profile-social-links]');
+  if (socialMount) socialMount.innerHTML = socialLinks || `<span class="profile-footer-social-empty">${escapeHtml(t('socialsEmpty'))}</span>`;
   const sectionContent = {
     works: `<section class="profile-section" aria-labelledby="works-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('worksKicker'))}</span><h2 id="works-heading">${escapeHtml(t('worksTitle'))}</h2></div><span class="section-total">${escapeHtml(t('worksCount', works.length))}</span></div><div class="public-work-list">${works.length ? worksShown.map((work, index) => renderWork(work, index)).join('') : `<p class="empty-message">${escapeHtml(t('emptyWorks'))}</p>`}</div>${renderMoreButton('works', works.length, WORKS_PER_PAGE)}</section>`,
     certificates: `<section class="profile-section" aria-labelledby="certificates-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('certificatesKicker'))}</span><h2 id="certificates-heading">${escapeHtml(t('certificatesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('certificatesCount', certificates.length))}</span></div><div class="certificate-table" role="table">${certificates.length ? `<div class="certificate-row certificate-head" role="row"><span role="columnheader">${escapeHtml(t('certificateCol'))}</span><span role="columnheader">${escapeHtml(t('issuerCol'))}</span><span role="columnheader">${escapeHtml(t('yearCol'))}</span><span role="columnheader"></span></div>${certificatesShown.map(renderCertificate).join('')}` : `<p class="empty-message">${escapeHtml(t('emptyCertificates'))}</p>`}</div>${renderMoreButton('certificates', certificates.length, CERTIFICATES_PER_PAGE)}</section>`,
     interviews: interviewsCount ? `<section class="profile-section profile-interviews" aria-labelledby="interviews-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h2 id="interviews-heading">${escapeHtml(t('interviewsTitle'))}</h2></div><span class="section-total">${escapeHtml(t('interviewsCount', interviewsCount))}</span></div><div class="public-interview-list">${interviewsShown.map(renderInterview).join('')}</div>${renderMoreButton('interviews', interviewsCount, INTERVIEWS_PER_PAGE)}</section>` : '',
-    releases: releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderMoreButton('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : '',
-    socials: socialLinks ? `<section class="profile-socials" aria-labelledby="socials-heading"><div class="profile-section-heading"><h2 id="socials-heading">${escapeHtml(t('socialsKicker'))}</h2></div>${socialLinks}</section>` : ''
+    releases: releasesCount ? `<section class="profile-section profile-releases" aria-labelledby="releases-heading"><div class="profile-section-heading"><div><span class="section-kicker">${escapeHtml(t('releasesKicker'))}</span><h2 id="releases-heading">${escapeHtml(t('releasesTitle'))}</h2></div><span class="section-total">${escapeHtml(t('releasesCount', releasesCount))}</span></div><div class="public-release-list">${releasesShown.map(renderRelease).join('')}</div>${renderMoreButton('releases', releasesCount, RELEASES_PER_PAGE)}</section>` : ''
   };
   const profileSections = [
     { kind: 'works', title: t('worksTab'), count: works.length, content: sectionContent.works },
     { kind: 'certificates', title: t('certificatesTab'), count: certificates.length, content: sectionContent.certificates },
     ...(interviewsCount ? [{ kind: 'interviews', title: t('interviewsTab'), count: interviewsCount, content: sectionContent.interviews }] : []),
-    ...(releasesCount ? [{ kind: 'releases', title: t('releasesTab'), count: releasesCount, content: sectionContent.releases }] : []),
-    ...(socialLinks ? [{ kind: 'socials', title: t('socialsTab'), count: socials.length, content: sectionContent.socials }] : [])
+    ...(releasesCount ? [{ kind: 'releases', title: t('releasesTab'), count: releasesCount, content: sectionContent.releases }] : [])
   ];
   if (!profileSections.some((section) => section.kind === activeSection)) activeSection = profileSections[0]?.kind || 'works';
   const profileTabs = profileSections.map((section, index) => {

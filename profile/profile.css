@@ -160,9 +160,22 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .public-release .certificate-link { flex: none; }
 .empty-message { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13px; }
 
-/* Social links at the end of the page */
-.profile-socials .profile-section-heading h2 { margin: 0; }
-.profile-socials .social-links { margin-block-start: 4px; }
+/* Artist social links live in the permanent profile footer, whether populated or not. */
+.profile-footer-socials {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-block-end: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-footer-socials-title { margin: 0; color: var(--ink); font-size: clamp(16px, 1.7vw, 20px); font-weight: 700; }
+.profile-footer-social-links { display: flex; flex: 1; justify-content: flex-end; min-width: 0; }
+.profile-footer-social-links .social-links { justify-content: flex-end; gap: 8px; margin: 0; }
+.profile-footer-social-links .social-link { width: 40px; height: 40px; }
+.profile-footer-social-empty { color: var(--muted); font-size: 11px; font-weight: 600; }
 .social-links { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 16px; }
 .social-link {
   display: grid;
@@ -193,7 +206,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-thanks h2 { order: -1; margin: 0; color: var(--petrol); font-family: var(--font-display); font-size: clamp(36px, 4.8vw, 68px); font-weight: 800; line-height: 1; }
 
 /* Footer: barcode, brand, year */
-.profile-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 40px); width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding: 18px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.profile-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px clamp(16px, 3vw, 40px); width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding: 18px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .profile-footer-mark { display: grid; gap: 4px; width: 132px; justify-items: stretch; justify-self: start; }
 .profile-footer-barcode { display: block; width: 132px; height: 42px; color: var(--ink); }
 .profile-footer-card { color: var(--ink-soft); font-size: 8.5px; font-weight: 700; letter-spacing: .14em; text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
@@ -263,11 +276,14 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-thanks h2 { font-size: 15px; }
   .profile-footer {
     grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
-    grid-template-areas: "platform brand gallery" "mark mark mark" "legal legal legal";
+    grid-template-areas: "socials socials socials" "platform brand gallery" "mark mark mark" "legal legal legal";
     column-gap: 4px;
     row-gap: 12px;
     padding: 16px 0 22px;
   }
+  .profile-footer-socials { grid-area: socials; flex-direction: column; gap: 8px; padding-block-end: 12px; }
+  .profile-footer-social-links { width: 100%; justify-content: center; }
+  .profile-footer-social-links .social-links { justify-content: center; gap: 6px; }
   .profile-footer-mark { grid-area: mark; justify-self: center; }
   .profile-footer-brand { grid-area: brand; justify-self: center; }
   .profile-footer-brand img { width: 72px; }
@@ -383,12 +399,10 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-tab[data-profile-tab="certificates"] { --tab-start: #879383; --tab-end: #A3AD9B; --tab-ink: #202820; --tab-accent: #3E4C35; }
 .profile-tab[data-profile-tab="interviews"] { --tab-start: #A3AD9B; --tab-end: #B7BCA5; --tab-ink: #202820; --tab-accent: #3E4C35; }
 .profile-tab[data-profile-tab="releases"] { --tab-start: #B7BCA5; --tab-end: var(--profile-stone); --tab-ink: #202820; --tab-accent: #3E4C35; }
-.profile-tab[data-profile-tab="socials"] { --tab-start: var(--profile-stone); --tab-end: var(--profile-cream); --tab-ink: #202820; --tab-accent: #3E4C35; }
 .profile-tab:nth-child(1) { --tab-offset: 0px; }
 .profile-tab:nth-child(2) { --tab-offset: var(--tab-width); }
 .profile-tab:nth-child(3) { --tab-offset: calc(var(--tab-width) + var(--tab-width)); }
 .profile-tab:nth-child(4) { --tab-offset: calc(var(--tab-width) + var(--tab-width) + var(--tab-width)); }
-.profile-tab:nth-child(5) { --tab-offset: calc(var(--tab-width) + var(--tab-width) + var(--tab-width) + var(--tab-width)); }
 .profile-tab {
   --tab-fill: url("../assets/paper-texture.png?v=20261209bw"), linear-gradient(108deg, var(--tab-start), var(--tab-end));
 }
@@ -460,12 +474,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   box-shadow: 0 14px 34px rgba(32, 40, 32, .06);
 }
 .profile-tab-panel:focus-visible { outline: 3px solid var(--profile-forest); outline-offset: 3px; }
-.profile-tab-panel > .profile-section,
-.profile-tab-panel > .profile-socials { padding: 0; border: 0; }
+.profile-tab-panel > .profile-section { padding: 0; border: 0; }
 .profile-tab-panel .profile-section-heading h2 { color: var(--profile-forest); }
 .profile-tab-panel .section-kicker { color: var(--profile-olive); }
-.profile-tab-panel > .profile-socials .profile-section-heading { margin-block-end: 20px; }
-.profile-tab-panel > .profile-socials .profile-section-heading h2 { color: var(--profile-forest); }
 .profile-tab-panel .certificate-row,
 .profile-tab-panel .public-interview,
 .profile-tab-panel .public-release { border-color: rgba(62, 76, 53, .2); }
@@ -476,8 +487,6 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-tab-panel .profile-more-button:hover { border-color: var(--profile-forest); color: var(--profile-forest); }
 .profile-tab-panel .profile-more-button:focus-visible { outline-color: var(--profile-forest); }
 .profile-tab-panel .profile-more-button { border-radius: 6px; }
-.profile-tab-panel .social-link { border-color: rgba(62, 76, 53, .24); background: rgba(183, 188, 165, .2); }
-.profile-tab-panel .social-link:hover { border-color: var(--profile-forest); color: var(--profile-forest); }
 .profile-stats { margin-block-start: clamp(28px, 4vw, 52px); }
 .profile-stat-count { color: var(--profile-forest); }
 .profile-thanks h2 { color: var(--profile-forest); }
@@ -496,7 +505,6 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-tab:nth-child(2) { --tab-offset: 15.5%; }
   .profile-tab:nth-child(3) { --tab-offset: 31%; }
   .profile-tab:nth-child(4) { --tab-offset: 46.5%; }
-  .profile-tab:nth-child(5) { --tab-offset: 62%; }
   .profile-tab { min-height: 92px; padding-inline: 24px; }
   .profile-tab-label { font-size: clamp(16px, 2.4vw, 19px); }
   .profile-tab-index { inset-inline-start: 18px; }
@@ -514,7 +522,6 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .profile-tab:nth-child(2) { --tab-offset: 11.25%; }
   .profile-tab:nth-child(3) { --tab-offset: 22.5%; }
   .profile-tab:nth-child(4) { --tab-offset: 33.75%; }
-  .profile-tab:nth-child(5) { --tab-offset: 45%; }
   .profile-tab { min-height: 78px; padding-inline: 14px; }
   .profile-tab-label { font-size: clamp(15px, 4.1vw, 17px); }
   .profile-tab-index { inset-block-end: 10px; inset-inline-start: 12px; font-size: 18px; }

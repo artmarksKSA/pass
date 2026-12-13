@@ -151,6 +151,18 @@ try {
   const accessScript = await fetch(`${base}/artist-access/access.js`).then((response) => response.text());
   const accessStyles = await fetch(`${base}/artist-access/access.css`).then((response) => response.text());
   const adminHtml = await fetch(`${base}/admin/`).then((response) => response.text());
+  const adminManifestResponse = await fetch(`${base}/admin/manifest.webmanifest`);
+  const adminManifest = await adminManifestResponse.json();
+  const adminServiceWorkerResponse = await fetch(`${base}/admin/sw.js`);
+  const adminServiceWorker = await adminServiceWorkerResponse.text();
+  const adminPwaScriptResponse = await fetch(`${base}/admin/pwa.js`);
+  const adminPwaScript = await adminPwaScriptResponse.text();
+  const adminIconResponses = await Promise.all([
+    ['/admin/icons/admin-192.png', 192],
+    ['/admin/icons/admin-512.png', 512],
+    ['/admin/icons/admin-maskable-512.png', 512],
+    ['/admin/icons/apple-touch-icon.png', 180]
+  ].map(async ([path, size]) => ({ path, size, response: await fetch(`${base}${path}`) })));
   const sheetsConfig = await fetch(`${base}/assets/js/sheets-config.js`).then((response) => response.text());
   const sheetsAdminScript = await fetch(`${base}/assets/js/sheets-admin.js`).then((response) => response.text());
   const applyScript = await fetch(`${base}/apply/apply.js`).then((response) => response.text());
@@ -178,6 +190,29 @@ try {
   assert.match(archiveTabMaskSvg, /<path fill="#fff" d="M0 100 C.*H80 C.*Z" \/>/, 'the folder-tab mask should have curved shoulders, a narrow top, and softly rounded corners');
   assert.match(artistIcon, /<title id="artist-icon-title">Artist with palette and brush<\/title>/, 'the bundled artist icon should have an accessible title');
   assert.match(artistIcon, /Font Awesome Free 6\.7\.2.*CC BY 4\.0/, 'the artist icon should retain its Font Awesome attribution and license');
+  assert.equal(adminManifestResponse.status, 200, 'the admin install manifest should be served');
+  assert.match(adminManifestResponse.headers.get('content-type') || '', /^application\/manifest\+json/, 'the PWA manifest should use the installable manifest MIME type');
+  assert.equal(adminManifest.display, 'standalone', 'the installed admin panel should open as an app');
+  assert.equal(adminManifest.scope, './', 'the admin PWA should stay scoped to the admin panel');
+  assert.equal(adminManifest.start_url, './', 'the installed app should launch the admin gate');
+  assert.ok(adminManifest.icons.some((icon) => icon.sizes === '192x192'), 'Android should receive its 192px app icon');
+  assert.ok(adminManifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'maskable'), 'Android should receive a maskable app icon');
+  assert.match(adminHtml, /rel="manifest" href="\.\/manifest\.webmanifest"/, 'the admin page should link its PWA manifest');
+  assert.match(adminHtml, /apple-mobile-web-app-capable/, 'iPhone home-screen installation should be enabled');
+  assert.match(adminHtml, /طريقة تثبيت لوحة الإدارة على الجوال[\s\S]*Android:[\s\S]*iPhone:/, 'the admin gate should explain installation on Android and iPhone');
+  assert.match(adminHtml, /ليست كلمة مرور Google/, 'the admin gate should clarify that its key is not the Google account password');
+  assert.match(adminPwaScript, /navigator\.serviceWorker\.register/, 'the admin page should register its installability service worker');
+  assert.match(adminPwaScript, /beforeinstallprompt/, 'Android users should be offered the native install prompt');
+  assert.match(adminServiceWorker, /request\.mode !== 'navigate'/, 'the admin service worker should only handle online page navigation');
+  assert.doesNotMatch(adminServiceWorker, /caches\./, 'the admin PWA must not cache Sheets data or private admin responses');
+  for (const { path, size, response } of adminIconResponses) {
+    assert.equal(response.status, 200, `${path} should be served`);
+    assert.match(response.headers.get('content-type') || '', /^image\/png/, `${path} should be a PNG`);
+    const iconBytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(iconBytes.toString('hex', 0, 4), '89504e47', `${path} should have a valid PNG signature`);
+    assert.equal(iconBytes.readUInt32BE(16), size, `${path} should have the advertised width`);
+    assert.equal(iconBytes.readUInt32BE(20), size, `${path} should have the advertised height`);
+  }
   assert.match(homeHtml, /<h1>أصدر<br \/><em>جوازك الفني<\/em><\/h1>/, 'the homepage headline should say “Issue your art passport”');
   assert.doesNotMatch(homeHtml, /href=["']admin\//, 'the public homepage should not expose an admin navigation link');
   assert.ok(applyHtml.indexOf('id="interviews-title"') < applyHtml.indexOf('id="releases-title"'), 'releases should follow interviews in the artist form');

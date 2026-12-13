@@ -31,6 +31,12 @@
 .gate-error:empty { display: none; }
 .gate-hint { max-width: 40ch; margin: 20px 0 0; padding-block-start: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.8; }
 .gate-hint code { color: var(--ink-soft); font-size: 12px; }
+.install-admin-app { width: 100%; margin-block-start: 16px; }
+.install-admin-app[hidden] { display: none; }
+.pwa-install-guide { width: 100%; margin-block-start: 16px; padding: 12px 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-soft); background: var(--paper); text-align: start; }
+.pwa-install-guide summary { color: var(--petrol-deep); font-size: 13px; font-weight: 800; cursor: pointer; }
+.pwa-install-guide p { margin: 10px 0 0; font-size: 12.5px; line-height: 1.8; }
+.pwa-install-guide .pwa-online-note { color: var(--muted); font-size: 11.5px; }
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-block-end: 30px; border-block: 1px solid var(--line); }
 .stat-card { background: transparent; }
 .stat-card + .stat-card { border-inline-start: 1px solid var(--line); }

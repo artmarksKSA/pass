@@ -324,19 +324,6 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   background-blend-mode: soft-light, normal;
   box-shadow: 0 18px 42px rgba(32, 40, 32, .08), 0 2px 8px rgba(32, 40, 32, .04), inset 0 1px rgba(255, 255, 255, .74), inset 0 0 0 1px rgba(255, 255, 255, .2);
 }
-.artist-hero::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background: var(--paper-collage) center / cover no-repeat;
-  opacity: .2;
-  filter: grayscale(1);
-  mix-blend-mode: multiply;
-  content: "";
-  pointer-events: none;
-}
-.artist-hero > .artist-portrait,
-.artist-hero > .artist-hero-copy { position: relative; z-index: 1; }
 .artist-portrait { border: 5px solid var(--surface); border-radius: 8px; background: var(--surface-soft); box-shadow: 0 14px 30px rgba(32, 40, 32, .12); }
 .artist-hero-copy { padding-block: 4px; }
 .profile-name { color: var(--profile-ink); }
@@ -492,11 +479,11 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border: 1px solid var(--line);
   border-radius: 2px;
   background-color: var(--surface);
-  background-image: var(--paper-grain), var(--paper-collage), linear-gradient(116deg, rgba(255, 255, 255, .28), transparent 62%, rgba(183, 188, 165, .08));
-  background-size: 1024px 1024px, cover, 100% 100%;
-  background-position: 0 0, center, center;
-  background-repeat: repeat, no-repeat, no-repeat;
-  background-blend-mode: soft-light, luminosity, normal;
+  background-image: var(--paper-grain), linear-gradient(116deg, rgba(255, 255, 255, .28), transparent 62%, rgba(183, 188, 165, .08));
+  background-size: 1024px 1024px, 100% 100%;
+  background-position: 0 0, center;
+  background-repeat: repeat, no-repeat;
+  background-blend-mode: soft-light, normal;
   box-shadow: 0 14px 34px rgba(32, 40, 32, .07), inset 0 1px rgba(255, 255, 255, .72);
 }
 .profile-tab-panel:focus-visible { outline: 3px solid var(--profile-forest); outline-offset: 3px; }

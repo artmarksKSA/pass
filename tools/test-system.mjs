@@ -220,7 +220,14 @@ try {
   assert.doesNotMatch(profileScript, /profile-source-note|privacyTitle|privacyText/, 'privacy information belongs on the application form, not the scanned profile');
   assert.ok(profileScript.indexOf('aria-labelledby="certificates-heading"') < profileScript.indexOf('profile-interviews" aria-labelledby'), 'media appearances should follow certificates');
   assert.ok(profileScript.indexOf('profile-interviews" aria-labelledby') < profileScript.indexOf('profile-releases" aria-labelledby'), 'artist releases should follow interviews');
-  assert.ok(profileScript.indexOf('profile-releases" aria-labelledby') < profileScript.indexOf('class="profile-socials"'), 'artist releases should appear before public contact links');
+  assert.doesNotMatch(profileScript, /kind: 'socials'/, 'social links should not be a folder tab');
+  assert.ok(profileScript.includes('interviews: interviewsCount ? `<section class="profile-section profile-interviews"'), 'empty media-appearance sections should stay hidden');
+  assert.ok(profileScript.includes('releases: releasesCount ? `<section class="profile-section profile-releases"'), 'empty release sections should stay hidden');
+  assert.ok(profileHtml.includes('class="profile-footer-socials"') && profileHtml.includes('data-profile-social-links'), 'the footer should always reserve a social-links row');
+  assert.ok(profileScript.includes("document.querySelector('[data-profile-social-links]')"), 'artist social links should be mounted inside the permanent footer');
+  assert.ok(profileScript.includes('socialMount.innerHTML = socialLinks || `<span class="profile-footer-social-empty">'), 'the footer row should remain visible even when an artist has no social URLs');
+  assert.match(profileStyles, /\.profile-footer-socials \{[\s\S]*grid-column: 1 \/ -1;/, 'social links should span a row inside the page footer');
+  assert.doesNotMatch(profileStyles, /\.profile-tab\[data-profile-tab="socials"\]/, 'social links should not use a folder-tab design');
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage should retain the supplied brand artwork');
   assert.doesNotMatch(homeHtml, /نموذج أولي|mode-badge/, 'the homepage should not show the prototype badge');
@@ -231,8 +238,8 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209cg/);
-  assert.match(profileHtml, /profile\.js\?v=20261209be/);
+  assert.match(profileHtml, /profile\.css\?v=20261209ch/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bf/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
@@ -373,16 +380,15 @@ try {
     [1, '0px'],
     [2, 'var(--tab-width)'],
     [3, 'calc(var(--tab-width) + var(--tab-width))'],
-    [4, 'calc(var(--tab-width) + var(--tab-width) + var(--tab-width))'],
-    [5, 'calc(var(--tab-width) + var(--tab-width) + var(--tab-width) + var(--tab-width))']
+    [4, 'calc(var(--tab-width) + var(--tab-width) + var(--tab-width))']
   ];
   for (const [index, offset] of desktopTabOffsets) {
     const rule = profileStyles.match(new RegExp(`\\.profile-tab:nth-child\\(${index}\\) \\{([^}]*)\\}`))?.[1] || '';
     assert.ok(rule.includes(`--tab-offset: ${offset};`), `desktop tab ${index} should advance by one folder-lip width`);
   }
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(18\.75%, 240px\);[\s\S]*--tab-inline-start: max\(32px, calc\(\(100% - 1200px\) \/ 2\)\);/, 'desktop folder tabs should align to the heading and fill its width in right-to-left order');
-  assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-width: min\(34%, 210px\); --tab-inline-start: 18px;[\s\S]*nth-child\(2\) \{ --tab-offset: 15\.5%; \}[\s\S]*nth-child\(3\) \{ --tab-offset: 31%; \}[\s\S]*nth-child\(4\) \{ --tab-offset: 46\.5%; \}[\s\S]*nth-child\(5\) \{ --tab-offset: 62%; \}/, 'tablet folder tabs should stagger progressively from inline-start toward inline-end');
-  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*nth-child\(2\) \{ --tab-offset: 11\.25%; \}[\s\S]*nth-child\(3\) \{ --tab-offset: 22\.5%; \}[\s\S]*nth-child\(4\) \{ --tab-offset: 33\.75%; \}[\s\S]*nth-child\(5\) \{ --tab-offset: 45%; \}/, 'phone folder tabs should progress in a clear right-to-left order without leaving the screen');
+  assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-width: min\(34%, 210px\); --tab-inline-start: 18px;[\s\S]*nth-child\(2\) \{ --tab-offset: 15\.5%; \}[\s\S]*nth-child\(3\) \{ --tab-offset: 31%; \}[\s\S]*nth-child\(4\) \{ --tab-offset: 46\.5%; \}/, 'tablet folder tabs should stagger progressively from inline-start toward inline-end');
+  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*nth-child\(2\) \{ --tab-offset: 11\.25%; \}[\s\S]*nth-child\(3\) \{ --tab-offset: 22\.5%; \}[\s\S]*nth-child\(4\) \{ --tab-offset: 33\.75%; \}/, 'phone folder tabs should progress in a clear right-to-left order without leaving the screen');
   assert.match(profileStyles, /\.profile-archive-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);/, 'the selected archive content should follow the full-width folder bands');
   assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-lip-height: 46px;[\s\S]*--tab-width: min\(34%, 210px\);[\s\S]*\.profile-tab \{ min-height: 92px; padding-inline: 24px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(16px, 2\.4vw, 19px\); \}/, 'tablet folder rows should preserve a balanced rhythm around their right-aligned tabs');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-lip-height: 40px;[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*min-height: 78px;/, 'mobile folder lips should keep a balanced rhythm while aligned to the right');
@@ -433,7 +439,7 @@ try {
   assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');
   assert.doesNotMatch(profileScript, /aboutKicker|عن الفنان|About the artist/, 'the scanned profile should begin with the artist name, not an about label');
   assert.match(profileStyles, /\.profile-thanks h2 \{ order: -1; width: 100%; font-size: 16px; line-height: 1\.4; text-align: center; \}/, 'on mobile, the closing thanks should be small and centered');
-  assert.match(profileStyles, /grid-template-areas: "platform brand gallery" "mark mark mark" "legal legal legal"/, 'the mobile footer should center the brand between the two QR codes');
+  assert.match(profileStyles, /grid-template-areas: "socials socials socials" "platform brand gallery" "mark mark mark" "legal legal legal"/, 'the mobile footer should keep the social links above the QR codes and center the brand between them');
   assert.ok(profileScript.indexOf('profile-bio') < profileScript.indexOf('profile-specialty'), 'the bio should come before the specialty on the scanned page');
   assert.match(applyScript, /artist: '<img class="upload-artist-icon" src="\.\.\/assets\/icons\/artist-at-work\.svg\?v=20261209ay"/, 'the application form should load the downloaded artist icon in its photo upload control');
   assert.match(applyScript, /const isAdMode = editParams\.get\('mode'\) === 'ad'/, 'the dedicated share link should activate ad-only mode');

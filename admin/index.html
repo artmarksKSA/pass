@@ -4,17 +4,25 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0E4A45" />
-    <meta name="description" content="لوحة معاينة لمراجعة طلبات الفنانين وإدارة روابط البطاقات." />
+    <meta name="application-name" content="إدارة بصمات" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="إدارة بصمات" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="description" content="لوحة إدارة طلبات الفنانين والبطاقات الصادرة." />
     <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css?v=20261209bd" />
-    <link rel="stylesheet" href="../admin/admin.css?v=20261209ae" />
+    <link rel="stylesheet" href="../admin/admin.css?v=20261209af" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>إدارة الفنانين والبطاقات | بصمات فن</title>
     <script src="../assets/js/qrcode-generator.js"></script>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
     <script type="module" src="../admin/admin.js?v=20261209az"></script>
+    <script type="module" src="../admin/pwa.js?v=20261209a"></script>
     <script src="../assets/js/static-api.js?v=20261209cc"></script>
   </head>
   <body>
@@ -35,7 +43,14 @@
           <button class="button button-primary" type="submit">فتح اللوحة</button>
           <p id="gate-error" class="gate-error" role="alert"></p>
         </form>
-        <p class="gate-hint">المفتاح مضبوط في إعدادات مشروع Apps Script ← Script Properties باسم <code dir="ltr">ADMIN_KEY</code>.</p>
+        <p class="gate-hint">أدخل قيمة <code dir="ltr">ADMIN_KEY</code> من إعدادات Script Properties في مشروع Apps Script. ليست كلمة مرور Google، ولا يلزم فتح بريد الشيت على الهاتف.</p>
+        <button id="install-admin-app" class="button button-secondary install-admin-app" type="button" hidden>تثبيت تطبيق الإدارة</button>
+        <details class="pwa-install-guide">
+          <summary>طريقة تثبيت لوحة الإدارة على الجوال</summary>
+          <p><strong>Android:</strong> افتح الصفحة في Chrome ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» من القائمة.</p>
+          <p><strong>iPhone:</strong> افتح الصفحة في Safari، اضغط «مشاركة»، ثم «إضافة إلى الشاشة الرئيسية».</p>
+          <p class="pwa-online-note">يلزم اتصال بالإنترنت لقراءة الشيت. استخدم المفتاح على جهاز موثوق، ولا تحفظه على جهاز مشترك.</p>
+        </details>
       </div>
     </section>
     <main id="dashboard-main" class="admin-main" tabindex="-1" hidden>

@@ -347,9 +347,22 @@ export function createMockStore(seed = seedData) {
     return clone(application);
   }
 
-  function reviewApplication(id, { action, reviewNote = '', cardNumber = '', publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [] }) {
+  function reviewApplication(id, { action, reviewNote = '', cardNumber = '', publishWorkIds = [], publishCertificateIds = [], publishInterviewIds } = {}) {
     const application = state.applications.find((entry) => entry.id === id);
     if (!application) return null;
+    if (action === 'publish_interviews') {
+      if (application.status !== 'approved' || !Array.isArray(publishInterviewIds)) return null;
+      const selected = new Set(publishInterviewIds);
+      const known = new Set((application.interviews || []).map((interview) => interview.id));
+      if (selected.size !== publishInterviewIds.length || publishInterviewIds.some((interviewId) => !known.has(interviewId))) return null;
+      const artist = state.artists.find((entry) => entry.id === application.artistId);
+      if (!artist) return null;
+      (application.interviews || []).forEach((interview) => { interview.public = selected.has(interview.id); });
+      artist.interviews = (artist.interviews || []).map((interview) => ({
+        ...interview, public: selected.has(interview.id)
+      }));
+      return { application: clone(application), artist: clone(artist) };
+    }
     application.reviewNote = String(reviewNote).slice(0, 600);
 
     if (action === 'save_note') return { application: clone(application), artist: null };
@@ -400,7 +413,9 @@ export function createMockStore(seed = seedData) {
     const selectedCertificates = new Set(Array.isArray(publishCertificateIds) ? publishCertificateIds : []);
     application.works.forEach((work) => { work.public = selectedWorks.has(work.id); });
     application.certificates.forEach((certificate) => { certificate.public = selectedCertificates.has(certificate.id); });
-    const selectedInterviews = new Set(Array.isArray(publishInterviewIds) ? publishInterviewIds : []);
+    const selectedInterviews = new Set(Array.isArray(publishInterviewIds)
+      ? publishInterviewIds
+      : (application.interviews || []).map((interview) => interview.id));
     (application.interviews || []).forEach((interview) => { interview.public = selectedInterviews.has(interview.id); });
     (application.releases || []).forEach((release) => { release.public = true; });
     artist.works = clone(application.works);

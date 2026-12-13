@@ -581,6 +581,25 @@ assert.equal(publicArtist.interviews[0].title.en, 'Interview 2');
 assert.equal(publicArtist.releases.length, 2);
 assert.equal(publicArtist.releases[0].title.en, 'Release 1');
 assert.equal(publicArtist.releases[1].url, '', 'release URLs may be empty');
+const defaultInterviewApproval = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', cardNumber: 'BM-2026-0001', publishInterviews: 'true'
+}, 'defaultInterviewApprovalCallback');
+assert.equal(defaultInterviewApproval.ok, true);
+const allPublicInterviews = getJsonp({ action: 'profiles' }, 'allPublicInterviewsCallback').artists
+  .find((artist) => artist.id === requestId);
+assert.equal(allPublicInterviews.interviews.length, 2, 'approval without an explicit interview selection should publish all interviews by default');
+const savedInterviewPublication = getJsonp({
+  action: 'publish-interviews', key: 'test-admin-key', requestId, publishInterviewSelection: '01'
+}, 'savedInterviewPublicationCallback');
+assert.equal(savedInterviewPublication.ok, true, 'an admin can change interview publication after approval');
+const updatedInterviewPublication = getJsonp({ action: 'profiles' }, 'updatedInterviewPublicationCallback').artists
+  .find((artist) => artist.id === requestId);
+assert.equal(updatedInterviewPublication.interviews.length, 1, 'saved post-approval publication choices should filter the public profile');
+assert.equal(updatedInterviewPublication.interviews[0].title.en, 'Interview 2');
+const prematureInterviewPublication = getJsonp({
+  action: 'publish-interviews', key: 'test-admin-key', requestId: pendingId, publishInterviewSelection: ''
+}, 'prematureInterviewPublicationCallback');
+assert.equal(prematureInterviewPublication.ok, false, 'post-approval publication changes must reject unapproved requests');
 const requestEditorLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId }, 'requestEditorLinkCallback');
 const requestEditor = getJsonp({ action: 'artist-editor', requestId, token: requestEditorLink.token }, 'requestEditorCallback');
 assert.equal(requestEditor.counts.interviews, 2, 'the artist editor counts published and private links toward the cap');

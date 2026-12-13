@@ -141,6 +141,7 @@ function doGet(e) {
   const params = (e && e.parameter) || {};
   if (params.action === 'list') return listRequests_(params);
   if (params.action === 'update') return updateRequest_(params);
+  if (params.action === 'publish-interviews') return updateInterviewPublication_(params);
   if (params.action === 'profiles') return publicProfiles_(params);
   if (params.action === 'artist-edit-link') return createArtistEditLink_(params);
   if (params.action === 'artist-account-status') return setArtistAccountActive_(params);
@@ -342,6 +343,31 @@ function listRequests_(params) {
     });
   } catch (error) {
     return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
+  }
+}
+
+function updateInterviewPublication_(params) {
+  const expected = adminKey_();
+  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
+  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
+  const requestId = String(params.requestId || '').trim();
+  if (!requestId) return reply_(params, { ok: false, error: 'رقم الطلب مفقود.' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return reply_(params, { ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requestRow = findRequestRowNumber_(requestId);
+    if (!requestRow || sheet_(TABS.requests, HEADERS.requests).getRange(requestRow, 3).getDisplayValue() !== 'معتمد') {
+      return reply_(params, { ok: false, error: 'لا يمكن تغيير نشر المقابلات قبل اعتماد البطاقة.' });
+    }
+    const selection = selectedInterviewIdsForRequest_(requestId, params);
+    if (!selection.ok) return reply_(params, { ok: false, error: selection.error });
+    setInterviewPublication_(requestId, selection.ids);
+    SpreadsheetApp.flush();
+    return reply_(params, { ok: true, requestId, publishInterviewIds: selection.ids });
+  } catch (error) {
+    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -738,11 +764,12 @@ function selectedInterviewIdsForRequest_(requestId, params) {
     return { ok: true, ids: rows.filter((_row, index) => selection.charAt(index) === '1')
       .map((row) => String(row['معرف المقابلة'] || '')) };
   }
+  if (!Object.prototype.hasOwnProperty.call(params, 'publishInterviewIds')) {
+    return { ok: true, ids: rows.map((row) => String(row['معرف المقابلة'] || '')).filter(Boolean) };
+  }
   let selectedIds = [];
-  if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewIds')) {
-    try { selectedIds = JSON.parse(String(params.publishInterviewIds || '[]')); } catch (error) {
-      return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
-    }
+  try { selectedIds = JSON.parse(String(params.publishInterviewIds || '[]')); } catch (error) {
+    return { ok: false, error: 'قائمة المقابلات المراد نشرها غير صالحة.' };
   }
   if (!Array.isArray(selectedIds) || !selectedIds.every((id) => typeof id === 'string')
     || new Set(selectedIds).size !== selectedIds.length) {

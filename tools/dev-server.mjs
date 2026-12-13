@@ -520,20 +520,32 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         const body = await readJson(request);
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'بيانات المراجعة غير صالحة.');
         const action = safeText(body.action, 'قرار المراجعة', 24);
-        if (!['save_note', 'in_review', 'needs_info', 'rejected', 'approve'].includes(action)) throw new HttpError(400, 'قرار المراجعة غير صالح.');
+        if (!['save_note', 'in_review', 'needs_info', 'rejected', 'approve', 'publish_interviews'].includes(action)) throw new HttpError(400, 'قرار المراجعة غير صالح.');
         const application = store.getApplication(id);
         if (!application) return json(response, 404, { ok: false, error: 'الطلب غير موجود.' });
         const publishWorkIds = Array.isArray(body.publishWorkIds) ? body.publishWorkIds : [];
         const publishCertificateIds = Array.isArray(body.publishCertificateIds) ? body.publishCertificateIds : [];
-        const publishInterviewIds = Array.isArray(body.publishInterviewIds) ? body.publishInterviewIds : [];
-        if (publishInterviewIds.length > maxOptionalItemsPerType) throw new HttpError(400, 'يمكن نشر 500 مقابلة كحد أقصى.');
+        const hasInterviewSelection = Object.prototype.hasOwnProperty.call(body, 'publishInterviewIds');
+        const publishInterviewIds = hasInterviewSelection
+          ? body.publishInterviewIds
+          : action === 'approve' ? (application.interviews || []).map((interview) => interview.id) : [];
+        if (!Array.isArray(publishInterviewIds) || publishInterviewIds.length > maxOptionalItemsPerType
+          || new Set(publishInterviewIds).size !== publishInterviewIds.length) {
+          throw new HttpError(400, 'قائمة المقابلات المراد نشرها غير صالحة.');
+        }
         if (![...publishWorkIds, ...publishCertificateIds, ...publishInterviewIds].every((itemId) => typeof itemId === 'string')) throw new HttpError(400, 'قائمة العناصر المراد نشرها غير صالحة.');
+        if (action === 'publish_interviews' && application.status !== 'approved') {
+          throw new HttpError(409, 'لا يمكن تغيير نشر المقابلات قبل اعتماد البطاقة.');
+        }
+        if (['approve', 'publish_interviews'].includes(action)
+          && publishInterviewIds.some((itemId) => !application.interviews?.some((interview) => interview.id === itemId))) {
+          throw new HttpError(400, 'إحدى المقابلات المحددة لا تتبع هذا الطلب.');
+        }
         let requestedCardNumber = '';
         if (action === 'approve') {
           if (!publishWorkIds.some((itemId) => application.works.some((work) => work.id === itemId))) throw new HttpError(400, 'اختر عملًا فنيًا واحدًا على الأقل لنشره في الملف.');
           if (publishWorkIds.some((itemId) => !application.works.some((work) => work.id === itemId))) throw new HttpError(400, 'أحد الأعمال المحددة لا يتبع هذا الطلب.');
           if (publishCertificateIds.some((itemId) => !application.certificates.some((certificate) => certificate.id === itemId))) throw new HttpError(400, 'إحدى الشهادات المحددة لا تتبع هذا الطلب.');
-          if (publishInterviewIds.some((itemId) => !application.interviews?.some((interview) => interview.id === itemId))) throw new HttpError(400, 'إحدى المقابلات المحددة لا تتبع هذا الطلب.');
           requestedCardNumber = safeText(body.cardNumber || '', 'رقم البطاقة', 40, { required: false });
           const duplicateCard = requestedCardNumber && store.getDashboard().artists.some((artist) => artist.id !== application.artistId && artist.cardNumber.toLowerCase() === requestedCardNumber.toLowerCase());
           if (duplicateCard) throw new HttpError(409, 'رقم البطاقة مستخدم لفنان آخر.');

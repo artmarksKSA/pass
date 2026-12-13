@@ -314,7 +314,7 @@ try {
   assert.match(applyHtml, /data-i18n="translationNotice"/);
   assert.match(applyStyles, /\.translation-disclosure/);
   assert.match(profileScript, /translateProfileContent/);
-  assert.match(adminHtml, /admin\.css\?v=20261209ae/);
+  assert.match(adminHtml, /admin\.css\?v=20261209af/);
   assert.match(adminStyles, /\.artist-card-actions \.button \{ min-height: 44px;/);
   assert.match(adminScript, /setArtistAccountActive/);
   assert.match(adminScript, /data-toggle-artist=/);

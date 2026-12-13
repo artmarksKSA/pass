@@ -227,6 +227,8 @@ try {
   assert.ok(profileScript.includes("document.querySelector('[data-profile-social-links]')"), 'artist social links should be mounted inside the permanent footer');
   assert.ok(profileScript.includes('socialMount.innerHTML = socialLinks || `<span class="profile-footer-social-empty">'), 'the footer row should remain visible even when an artist has no social URLs');
   assert.match(profileStyles, /\.profile-footer-socials \{[\s\S]*grid-column: 1 \/ -1;/, 'social links should span a row inside the page footer');
+  assert.match(profileStyles, /@media \(min-width: 761px\) \{[\s\S]*?\.profile-footer-socials \{[^}]*justify-content: flex-start;[^}]*\}[\s\S]*?\.profile-footer-social-links \{[^}]*flex: 0 1 auto;[^}]*\}[\s\S]*?\.profile-footer-social-links \.social-links \{[^}]*justify-content: flex-start;/, 'desktop social title and icons should stay together at the right in RTL');
+  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.profile-footer-socials \{ grid-area: socials; flex-direction: column; gap: 8px; padding-block-end: 12px; \}[\s\S]*?\.profile-footer-social-links \{ width: 100%; justify-content: center; \}[\s\S]*?\.profile-footer-social-links \.social-links \{ justify-content: center; gap: 6px; \}/, 'the existing mobile social layout should remain stacked and centered');
   assert.doesNotMatch(profileStyles, /\.profile-tab\[data-profile-tab="socials"\]/, 'social links should not use a folder-tab design');
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.jpg"/, 'the homepage should retain the supplied brand artwork');
@@ -238,7 +240,7 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209ch/);
+  assert.match(profileHtml, /profile\.css\?v=20261209ci/);
   assert.match(profileHtml, /profile\.js\?v=20261209bf/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cc/, 'every page should load the browser fallback version that refuses to simulate remote drafts');

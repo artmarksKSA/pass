@@ -229,7 +229,7 @@ try {
   const profileSectionDefinitions = profileScript.slice(profileScript.indexOf('const profileSections = ['), profileScript.indexOf('if (!profileSections.some'));
   assert.match(profileSectionDefinitions, /kind: 'works'[\s\S]*kind: 'certificates'[\s\S]*kind: 'interviews'[\s\S]*kind: 'releases'/, 'all four profile categories should be candidates for tabs');
   assert.match(profileSectionDefinitions, /\.filter\(\(section\) => section\.count > 0\)/, 'only categories with published content should remain in the tab list');
-  assert.match(profileScript, /const profileArchive = activeProfileSection \?/, 'the archive itself should be omitted when every category is empty');
+  assert.match(profileScript, /const profileArchive = profileSections\.length \?/, 'the archive itself should be omitted when every category is empty');
   assert.ok(profileHtml.includes('class="profile-footer-socials"') && profileHtml.includes('data-profile-social-links'), 'the footer should always reserve a social-links row');
   assert.ok(profileScript.includes("document.querySelector('[data-profile-social-links]')"), 'artist social links should be mounted inside the permanent footer');
   assert.ok(profileScript.includes('socialMount.innerHTML = socialLinks || `<span class="profile-footer-social-empty">'), 'the footer row should remain visible even when an artist has no social URLs');
@@ -246,13 +246,15 @@ try {
   assert.doesNotMatch(homeHtml, /AM-AP-0001|AM-ARTIST-2026-0001|REQ-DEMO-001|profile\/\?id=|ملف تجريبي|جرّب مسح البطاقة/, 'the homepage must not expose sample profile links or identifiers');
   assert.doesNotMatch(homeHtml, /home-preview|data-preview-qr/, 'the homepage should not contain a demo-card preview or QR mount');
   assert.match(baseStyles, /\.home-brand-art \{[^}]*aspect-ratio: 3 \/ 2;/, 'the homepage artwork should keep its original 3:2 presentation');
+  const homepageCardStyles = baseStyles.slice(baseStyles.indexOf('.home-brand-visual {'), baseStyles.indexOf('/* Index of paths */'));
+  assert.doesNotMatch(homepageCardStyles, /(?:border(?:-[\w-]+)?|box-shadow|background(?:-[\w-]+)?|outline)\s*:/i, 'the homepage card image should remain unframed');
   assert.doesNotMatch(baseStyles, /\.home-brand-art::before/, 'the homepage artwork should not have a torn-paper overlay');
   assert.doesNotMatch(baseStyles, /home-preview-serial/, 'the homepage styles must not retain the sample card number');
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209cm/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bh/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cn/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bi/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
@@ -371,26 +373,32 @@ try {
   assert.doesNotMatch(profileScript, /تقديم فنان|طلب انضمام فنان/, 'the scanned profile is focused on the artist');
   assert.doesNotMatch(profileScript, /اعتماد وخصوصية|هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/, 'the scanned profile must not show the application privacy note');
   assert.match(profileScript, /artist-portrait/, 'the scanned profile should open with the artist photo or logo');
-  assert.match(profileScript, /role="tablist" aria-labelledby="profile-sections-heading" aria-orientation="horizontal"/, 'the artist archive should expose its horizontal tab strip accessibly');
-  assert.match(profileScript, /role="tab" aria-selected=/, 'each portfolio folder should expose its selected state');
-  assert.match(profileScript, /aria-controls="profile-tab-content"/, 'each tab should point to the active content panel');
-  assert.match(profileScript, /role="tabpanel" aria-labelledby=/, 'the selected portfolio folder should label its content panel');
+  assert.match(profileScript, /const profileSections = \[[\s\S]*?\]\.filter\(\(section\) => section\.count > 0\)/, 'empty artist categories should not create tabs');
+  assert.match(profileScript, /class="profile-tabs" role="group" aria-labelledby="profile-sections-heading"/, 'the vertically ordered artist folders should have an accessible group label');
+  assert.doesNotMatch(profileScript, /role="tablist"|role="tabpanel"|profile-tab-content/, 'the archive should no longer use a detached horizontal tab panel');
+  const profileFolderRenderer = profileScript.slice(profileScript.indexOf('const profileFolders ='), profileScript.indexOf('const profileArchive ='));
+  assert.match(profileFolderRenderer, /return `<div class="profile-folder/, 'each nonempty section should render as its own folder row');
+  const folderPanelIndex = profileFolderRenderer.indexOf('<div class="profile-tab-panel"');
+  assert.ok(profileFolderRenderer.indexOf('<button class="profile-tab') < folderPanelIndex, 'each folder panel should follow its own button before the next folder is rendered');
+  assert.ok(profileFolderRenderer.indexOf('</div>`') > folderPanelIndex, 'each panel should close inside its own folder wrapper');
+  assert.match(profileFolderRenderer, /aria-expanded="\$\{selected\}" aria-controls="\$\{panelId\}"/, 'each folder button should expose and control its open state');
+  assert.match(profileFolderRenderer, /id="\$\{panelId\}" role="region" aria-labelledby="profile-tab-\$\{section\.kind\}"/, 'each in-place content panel should be labelled by its folder button');
+  assert.match(profileFolderRenderer, /\$\{selected \? section\.content : ''\}/, 'only the open folder should render its content');
   assert.match(profileScript, /data-profile-tab="\$\{section\.kind\}"/, 'tab activation should be bound to the selected collection');
-  assert.match(profileScript, /const isRtl = getComputedStyle\(currentTab\)\.direction === 'rtl'/, 'horizontal tab navigation should respect RTL and LTR direction');
-  assert.match(profileScript, /event\.key === 'ArrowRight'[\s\S]*?event\.key === 'ArrowLeft'/, 'the horizontal tabs should use left/right arrow navigation');
-  assert.match(profileScript, /activeSection = tabs\[nextIndex\]\.dataset\.profileTab/, 'the tabs should support arrow and Home/End keyboard navigation');
+  assert.match(profileScript, /event\.key === 'ArrowDown'[\s\S]*?event\.key === 'ArrowUp'/, 'the vertical folders should use up and down arrow navigation');
+  assert.match(profileScript, /activeSection = tabs\[nextIndex\]\.dataset\.profileTab/, 'the folders should support arrow and Home/End keyboard navigation');
   for (const color of ['#202820', '#3E4C35', '#6D7965', '#B7BCA5', '#D0D5BE', '#F3EBD8']) assert.ok(profileStyles.includes(color), `the artist profile should use the brush-reference palette color ${color}`);
-  assert.match(profileStyles, /\.profile-tab\[aria-selected="true"\]/, 'the active folder should be visually distinct');
+  assert.match(profileStyles, /\.profile-tab\[aria-expanded="true"\]/, 'the active folder should be visually distinct');
   assert.match(profileStyles, /\.profile-archive \{ width: 100vw;[\s\S]*margin-inline: calc\(50% - 50vw\);/, 'the archive ribbons should run edge-to-edge like the reference');
   assert.match(profileStyles, /\.profile-archive-heading \{[^}]*margin: 0 auto 18px;/, 'the archive heading should leave breathing room before the folder rows');
-  assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 48px;[\s\S]*padding-block-start: var\(--tab-lip-height\);/, 'the raised folder lips should be slightly taller while preserving the full-width ribbons');
+  assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-lip-height: 48px;[\s\S]*\.profile-folder \{[^}]*padding-block-start: var\(--tab-lip-height\);/, 'each folder should reserve room for its raised lip without overlapping the preceding panel');
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(18\.75%, 240px\);/, 'desktop folder lips should fit five side-by-side positions without overflowing the archive');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 98px;/, 'each archive folder should keep balanced vertical spacing while the tabs stagger horizontally');
   assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the archive ribbons should use the updated high-resolution paper texture over the existing color gradient');
   assert.match(profileStyles, /\.artist-hero \{[\s\S]*background-image: url\("\.\.\/assets\/paper-texture\.png\?v=20261209bw"\), linear-gradient/, 'the artist portrait cover should share the same high-resolution natural paper finish');
-  assert.match(profileStyles, /background-blend-mode: soft-light, normal;/, 'the paper grain should blend gently without replacing the folder colors');
+  assert.match(profileStyles, /background-blend-mode: overlay, normal;/, 'the paper grain should read clearly while retaining the existing folder colors');
   assert.match(profileStyles, /\.artist-profile-page \{[\s\S]*?background-image: var\(--paper-grain\), radial-gradient/, 'artist profile pages should share the fine paper grain beneath their content');
-  assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: soft-light, normal;[\s\S]*?box-shadow:[^}]*inset 0 1px/, 'the archive sheet should have only a rough paper grain with a shallow embossed edge');
+  assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: overlay, normal;[\s\S]*?box-shadow:[^}]*inset 0 1px/, 'the archive sheet should have a distinct fibrous grain and a shallow embossed edge');
   assert.match(profileStyles, /\.artist-hero \{[\s\S]*?box-shadow:[^}]*inset 0 1px[^}]*inset 0 0 0 1px/, 'the artist cover should use a pressed-paper highlight rather than torn layers');
   assert.doesNotMatch(profileStyles, /\.artist-hero::before/, 'the artist cover should not overlay any torn or segmented paper');
   assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');
@@ -410,7 +418,7 @@ try {
     [4, 'calc(var(--tab-width) + var(--tab-width) + var(--tab-width))']
   ];
   for (const [index, offset] of desktopTabOffsets) {
-    const rule = profileStyles.match(new RegExp(`\\.profile-tab:nth-child\\(${index}\\) \\{([^}]*)\\}`))?.[1] || '';
+    const rule = profileStyles.match(new RegExp(`\\.profile-folder:nth-child\\(${index}\\) \\{([^}]*)\\}`))?.[1] || '';
     assert.ok(rule.includes(`--tab-offset: ${offset};`), `desktop tab ${index} should advance by one folder-lip width`);
   }
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(18\.75%, 240px\);[\s\S]*--tab-inline-start: max\(32px, calc\(\(100% - 1200px\) \/ 2\)\);/, 'desktop folder tabs should align to the heading and fill its width in right-to-left order');

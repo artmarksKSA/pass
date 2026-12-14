@@ -22,11 +22,10 @@
   --gold: var(--profile-sage);
   --danger: var(--profile-forest);
   background-color: var(--paper);
-  background-image: var(--paper-grain), radial-gradient(ellipse at 78% 0%, rgba(159, 195, 178, .28), transparent 38rem);
-  background-size: 1200px 1200px, cover;
-  background-position: 0 0, center top;
-  background-repeat: repeat, no-repeat;
-  background-blend-mode: normal, normal;
+  background-image: radial-gradient(ellipse at 78% 0%, rgba(159, 195, 178, .28), transparent 38rem);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
   color: var(--ink);
 }
 .profile-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; width: min(1200px, calc(100% - 64px)); margin-inline: auto; padding-block: 14px 12px; }
@@ -307,7 +306,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .social-link, .public-work img, .profile-home-link, .profile-page-button { transition: none; }
 }
 
-/* The portrait cover and archive ribbons share the same woven textile finish. */
+/* A quiet color wash keeps the portrait cover distinct from the page. */
 .artist-hero {
   position: relative;
   isolation: isolate;
@@ -317,11 +316,10 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border: 1px solid var(--line);
   border-radius: 12px;
   background-color: var(--surface);
-  background-image: url("../assets/woven-texture.webp?v=20261209bx"), linear-gradient(112deg, rgba(79, 143, 117, .16), transparent 56%);
-  background-size: 1200px 1200px, 100% 100%;
-  background-position: 0 50%, center;
-  background-repeat: repeat, no-repeat;
-  background-blend-mode: normal, normal;
+  background-image: linear-gradient(112deg, rgba(79, 143, 117, .16), transparent 56%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
   box-shadow: 0 18px 42px rgba(2, 46, 36, .08), 0 2px 8px rgba(2, 46, 36, .04), inset 0 1px rgba(255, 255, 255, .74), inset 0 0 0 1px rgba(255, 255, 255, .2);
 }
 .artist-portrait { border: 5px solid var(--surface); border-radius: 8px; background: var(--surface-soft); box-shadow: 0 14px 30px rgba(2, 46, 36, .12); }
@@ -374,10 +372,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border-block-end: 1px solid rgba(2, 46, 36, .17);
   color: var(--tab-ink, var(--profile-ink));
   background-image: var(--tab-fill);
-  background-size: 1200px 1200px, 100% 100%;
-  background-position: 0 50%, center;
-  background-repeat: repeat, no-repeat;
-  background-blend-mode: normal, normal;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
   cursor: pointer;
   text-align: start;
   transition: filter .18s ease, box-shadow .18s ease;
@@ -389,10 +386,9 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   width: var(--tab-width);
   height: calc(var(--tab-lip-height) + 1px);
   background-image: var(--tab-fill);
-  background-size: 1200px 1200px, 100% 100%;
-  background-position: 0 50%, center;
-  background-repeat: repeat, no-repeat;
-  background-blend-mode: normal, normal;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
   -webkit-mask-image: url("../assets/archive-folder-tab-mask.svg");
   -webkit-mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -413,7 +409,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-folder:nth-child(3) { --tab-offset: calc(var(--tab-width) + var(--tab-width)); }
 .profile-folder:nth-child(4) { --tab-offset: calc(var(--tab-width) + var(--tab-width) + var(--tab-width)); }
 .profile-tab {
-  --tab-fill: url("../assets/woven-texture.webp?v=20261209bx"), linear-gradient(108deg, var(--tab-start), var(--tab-end));
+  --tab-fill: linear-gradient(108deg, var(--tab-start), var(--tab-end));
 }
 .profile-tab:hover[aria-expanded="false"] { filter: brightness(1.035); }
 .profile-tab[aria-expanded="true"] { box-shadow: inset 0 -3px 0 rgba(2, 46, 36, .28); }
@@ -481,11 +477,10 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border: 1px solid var(--line);
   border-radius: 2px;
   background-color: var(--surface);
-  background-image: var(--paper-grain), linear-gradient(116deg, rgba(255, 255, 255, .28), transparent 62%, rgba(159, 195, 178, .1));
-  background-size: 1200px 1200px, 100% 100%;
-  background-position: 0 0, center;
-  background-repeat: repeat, no-repeat;
-  background-blend-mode: normal, normal;
+  background-image: linear-gradient(116deg, rgba(255, 255, 255, .28), transparent 62%, rgba(159, 195, 178, .1));
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
   box-shadow: 0 14px 34px rgba(2, 46, 36, .07), inset 0 1px rgba(255, 255, 255, .72);
 }
 .profile-tab-panel[hidden] { display: none; }

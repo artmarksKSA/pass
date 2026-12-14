@@ -82,8 +82,7 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .repeat-add:disabled { color: var(--muted); border-color: var(--line); cursor: not-allowed; background: transparent; }
 .repeat-card { position: relative; display: grid; gap: 16px; padding: 18px; border-radius: var(--r-sm); background: var(--surface-soft); }
 .repeat-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.repeat-card-heading strong { display: inline-flex; align-items: center; min-height: 38px; padding: 5px 12px; border: 1px solid var(--line); border-inline-start: 3px solid var(--petrol); border-radius: var(--r-sm); color: var(--petrol-deep); background: var(--surface); font-size: 17px; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.work-card-form .repeat-card-heading strong, .certificate-card-form .repeat-card-heading strong { border-inline-start: 1px solid var(--line); }
+.repeat-card-heading strong { display: inline-flex; align-items: center; min-height: 38px; padding: 5px 12px; border: 1px solid var(--line); border-inline-start: 0; border-radius: var(--r-sm); color: var(--petrol-deep); background: var(--surface); font-size: 17px; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .remove-item { min-height: 38px; padding: 0 13px; border: 0; border-radius: var(--r-sm); color: var(--danger); background: #F3E2DC; cursor: pointer; font-size: 13.5px; font-weight: 700; }
 .repeat-card .field-grid { gap: 14px 12px; }
 .upload-box { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 78px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper); cursor: pointer; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease; }
@@ -174,7 +173,7 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
   .site-footer { margin-block-start: 26px; }
 }
 
-/* Softly fibrous, raised paper for the main application sheets. */
+/* Woven textile texture with restrained relief across application surfaces. */
 .artist-edit-banner,
 .form-section,
 .success-panel {
@@ -183,6 +182,6 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
   background-size: 1024px 1024px, 100% 100%;
   background-position: 0 0, center;
   background-repeat: repeat, no-repeat;
-  background-blend-mode: soft-light, normal;
+  background-blend-mode: normal, normal;
   box-shadow: 0 12px 28px rgba(2, 46, 36, .045), inset 0 1px rgba(255, 255, 255, .7);
 }

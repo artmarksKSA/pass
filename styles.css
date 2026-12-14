@@ -50,24 +50,24 @@
 
 :root {
   color-scheme: light;
-  --paper: #F2EDE2;
+  --paper: #E7F1EC;
   --paper-grain: url("assets/paper-texture.png?v=20261209bw");
-  --paper-deep: #E6DECC;
-  --surface: #FAF6ED;
-  --surface-soft: #EFE8D8;
-  --ink: #14140F;
-  --ink-soft: #3C3A32;
-  --muted: #6C6759;
-  --line: #D6CBB6;
-  --petrol: #0E4A45;
-  --petrol-deep: #08302C;
+  --paper-deep: #9FC3B2;
+  --surface: #F9FCFA;
+  --surface-soft: #DCEAE3;
+  --ink: #022E24;
+  --ink-soft: #1F4D3A;
+  --muted: #1F4D3A;
+  --line: rgba(79, 143, 117, .36);
+  --petrol: #1F4D3A;
+  --petrol-deep: #022E24;
   --green: var(--petrol);
   --green-deep: var(--petrol-deep);
-  --terracotta: var(--petrol);
-  --terracotta-deep: var(--petrol-deep);
-  --gold: #B99458;
+  --terracotta: #4F8F75;
+  --terracotta-deep: var(--petrol);
+  --gold: #9FC3B2;
   --danger: #8E2F2B;
-  --success: #2C6248;
+  --success: #1F4D3A;
   --shadow: none;
   --shadow-soft: none;
   --r-sm: 3px;

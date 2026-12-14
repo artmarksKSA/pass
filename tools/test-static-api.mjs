@@ -87,7 +87,7 @@ const testArtist = {
     exhibitionCount: 1,
     socials: [{ platform: 'website', url: 'https://example.org/test-artist' }],
     portfolioUrl: '',
-    image: { id: 'test-artist-image', name: 'artist.svg', type: 'image/svg+xml', size: 0, url: '/assets/icons/artist-at-work.svg?v=20261209bb' }
+    image: { id: 'test-artist-image', name: 'artist.svg', type: 'image/svg+xml', size: 0, url: '/assets/icons/artist-at-work.svg?v=20261209bc' }
   },
   works: [{
     id: 'TEST-WORK-01', title: { ar: 'عمل اختبار', en: 'Test Work' }, year: '2025',
@@ -137,7 +137,7 @@ assert.deepEqual(initialDashboard.artists.map((artist) => artist.id), [artistId]
 assert.deepEqual(initialDashboard.applications.map((application) => application.id), [autoCardRequestId], 'legacy cleanup must remove its linked request');
 assert.equal(initialDashboard.pendingEdits.length, 0, 'artist edit records tied to the retired profile must be cleared');
 assert.equal(initialDashboard.artists[0].cardNumber, 'AM-AP-0001', 'unrelated existing artist records must remain available');
-assert.equal(initialDashboard.artists[0].profile.image.url.includes('/assets/icons/artist-at-work.svg?v=20261209bb'), true);
+assert.equal(initialDashboard.artists[0].profile.image.url.includes('/assets/icons/artist-at-work.svg?v=20261209bc'), true);
 assert.equal((await get(`/api/public-profile?id=${encodeURIComponent(retiredArtistId)}`)).status, 404, 'the retired artist ID must no longer resolve');
 const publicByCardNumber = await get('/api/public-profile?id=AM-AP-0001').then((response) => response.json());
 assert.equal(publicByCardNumber.artist.id, artistId, 'an unrelated artist may continue using an existing card number');

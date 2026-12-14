@@ -48,9 +48,9 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .field b { color: var(--danger); font-size: 17px; }
 .field input, .field select, .field textarea { width: 100%; min-height: 54px; padding: 12px 15px; border: 1px solid var(--line); border-radius: var(--r-sm); outline: none; color: var(--ink); background: var(--paper); font-size: 16px; font-weight: 400; transition: border-color .16s ease, background .16s ease; }
 .field textarea { min-height: 140px; resize: vertical; line-height: 1.8; }
-.field input::placeholder, .field textarea::placeholder { color: #95897A; opacity: 1; }
-.field input:hover, .field select:hover, .field textarea:hover { border-color: #C2B49C; }
-.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--petrol); background: var(--surface); box-shadow: 0 0 0 3px rgba(14, 74, 69, .1); }
+.field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: .78; }
+.field input:hover, .field select:hover, .field textarea:hover { border-color: var(--petrol); }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--petrol); background: var(--surface); box-shadow: 0 0 0 3px rgba(2, 46, 36, .1); }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(142, 47, 43, .1); }
 .field small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .field-wide { grid-column: 1 / -1; }
@@ -73,7 +73,7 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .draft-delete-button:hover { background: #EBD3CA; }
 .draft-link-field { display: grid; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
 .draft-link-field input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-soft); background: var(--paper); font-size: 12px; }
-.draft-link-field input:focus { outline: 3px solid rgba(14, 74, 69, .14); border-color: var(--petrol); }
+.draft-link-field input:focus { outline: 3px solid rgba(2, 46, 36, .14); border-color: var(--petrol); }
 .application-draft-tools #draft-link-field[hidden] { display: none !important; }
 
 .repeat-list { display: grid; gap: 12px; }
@@ -87,14 +87,14 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .remove-item { min-height: 38px; padding: 0 13px; border: 0; border-radius: var(--r-sm); color: var(--danger); background: #F3E2DC; cursor: pointer; font-size: 13.5px; font-weight: 700; }
 .repeat-card .field-grid { gap: 14px 12px; }
 .upload-box { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 78px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper); cursor: pointer; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease; }
-.upload-box:hover { border-color: #B9AA92; background: var(--surface); }
-.upload-box.is-dragging { border-color: var(--petrol); border-style: dashed; background: rgba(14, 74, 69, .05); }
-.upload-box:focus-within { border-color: var(--petrol); box-shadow: 0 0 0 3px rgba(14, 74, 69, .1); }
+.upload-box:hover { border-color: var(--petrol); background: var(--surface); }
+.upload-box.is-dragging { border-color: var(--petrol); border-style: dashed; background: rgba(79, 143, 117, .12); }
+.upload-box:focus-within { border-color: var(--petrol); box-shadow: 0 0 0 3px rgba(2, 46, 36, .1); }
 .upload-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .upload-input:focus-visible { opacity: 1; outline: 3px solid var(--petrol); outline-offset: 3px; color: transparent; background: transparent; }
 .upload-input::file-selector-button { visibility: hidden; }
 .upload-icon { display: grid; place-items: center; width: 42px; height: 42px; overflow: hidden; flex: none; border-radius: var(--r-sm); color: var(--petrol); background: var(--paper-deep); transition: background .16s ease, color .16s ease; }
-.upload-box:hover .upload-icon { color: var(--petrol-deep); background: #EDE4D3; }
+.upload-box:hover .upload-icon { color: var(--petrol-deep); background: var(--paper-deep); }
 .upload-icon svg { display: block; }
 .upload-artist-icon { display: block; width: 30px; height: 30px; object-fit: contain; }
 .upload-thumb { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -184,5 +184,5 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
   background-position: 0 0, center;
   background-repeat: repeat, no-repeat;
   background-blend-mode: soft-light, normal;
-  box-shadow: 0 12px 28px rgba(20, 20, 15, .045), inset 0 1px rgba(255, 255, 255, .7);
+  box-shadow: 0 12px 28px rgba(2, 46, 36, .045), inset 0 1px rgba(255, 255, 255, .7);
 }

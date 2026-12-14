@@ -5,7 +5,7 @@ import { mountBarcode } from '../assets/js/barcode.js';
 import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ba';
 
 const siteBaseUrl = new URL('../', import.meta.url);
-const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bb', siteBaseUrl).href;
+const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bc', siteBaseUrl).href;
 const profileParams = new URLSearchParams(location.search);
 const isAdMode = profileParams.get('mode') === 'ad';
 if (isAdMode) document.body.classList.add('profile-ad-mode');

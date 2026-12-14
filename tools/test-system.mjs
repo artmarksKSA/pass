@@ -130,7 +130,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/assets/icons/artist-at-work.svg?v=20261209bb']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209bd', '/assets/brand/qr-gallery.svg?v=20261209bd']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -172,6 +172,8 @@ try {
   const adminScript = await fetch(`${base}/admin/admin.js`).then((response) => response.text());
   const appsScript = await readFile(new URL('./apps-script/Code.gs', import.meta.url), 'utf8');
   const artistIcon = await readFile(new URL('../assets/icons/artist-at-work.svg', import.meta.url), 'utf8');
+  const platformQr = await readFile(new URL('../assets/brand/qr-platform.svg', import.meta.url), 'utf8');
+  const galleryQr = await readFile(new URL('../assets/brand/qr-gallery.svg', import.meta.url), 'utf8');
   const baseStyles = await fetch(`${base}/styles.css`).then((response) => response.text());
   const adminStyles = await fetch(`${base}/admin/admin.css`).then((response) => response.text());
   const applyStyles = await fetch(`${base}/apply/apply.css`).then((response) => response.text());
@@ -193,14 +195,23 @@ try {
   assert.match(archiveTabMaskSvg, /<path fill="#fff" d="M0 100 C.*H80 C.*Z" \/>/, 'the folder-tab mask should have curved shoulders, a narrow top, and softly rounded corners');
   assert.match(artistIcon, /<title id="artist-icon-title">Artist with palette and brush<\/title>/, 'the bundled artist icon should have an accessible title');
   assert.match(artistIcon, /Font Awesome Free 6\.7\.2.*CC BY 4\.0/, 'the artist icon should retain its Font Awesome attribution and license');
+  assert.match(artistIcon, /<g fill="#1F4D3A">/, 'the artist illustration should use the adopted Moss Shadow color');
+  for (const qrSvg of [platformQr, galleryQr]) {
+    assert.match(qrSvg, /fill="#E7F1EC"/, 'QR backgrounds should use Pale Lichen for a clear quiet-paper finish');
+    assert.match(qrSvg, /stroke="#022E24"/, 'QR modules should use Deep Forest with strong contrast');
+  }
   assert.equal(adminManifestResponse.status, 200, 'the admin install manifest should be served');
   assert.match(adminManifestResponse.headers.get('content-type') || '', /^application\/manifest\+json/, 'the PWA manifest should use the installable manifest MIME type');
   assert.equal(adminManifest.display, 'standalone', 'the installed admin panel should open as an app');
   assert.equal(adminManifest.scope, './', 'the admin PWA should stay scoped to the admin panel');
   assert.equal(adminManifest.start_url, './', 'the installed app should launch the admin gate');
+  assert.equal(adminManifest.theme_color, '#022E24', 'the admin PWA chrome should match the new forest palette');
+  assert.equal(adminManifest.background_color, '#E7F1EC', 'the installed admin app should open on Pale Lichen');
   assert.ok(adminManifest.icons.some((icon) => icon.sizes === '192x192'), 'Android should receive its 192px app icon');
   assert.ok(adminManifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'maskable'), 'Android should receive a maskable app icon');
-  assert.match(adminHtml, /rel="manifest" href="\.\/manifest\.webmanifest"/, 'the admin page should link its PWA manifest');
+  assert.ok(adminManifest.icons.every((icon) => icon.src.includes('?v=20261209a')), 'PWA icon URLs should refresh with the adopted palette');
+  assert.match(adminHtml, /apple-touch-icon\.png\?v=20261209a/, 'the iPhone home-screen icon should refresh with the adopted palette');
+  assert.match(adminHtml, /rel="manifest" href="\.\/manifest\.webmanifest\?v=20261209a"/, 'the admin page should link the cache-busted forest-palette PWA manifest');
   assert.match(adminHtml, /apple-mobile-web-app-capable/, 'iPhone home-screen installation should be enabled');
   assert.match(adminHtml, /طريقة تثبيت لوحة الإدارة على الجوال[\s\S]*Android:[\s\S]*iPhone:/, 'the admin gate should explain installation on Android and iPhone');
   assert.match(adminHtml, /ليست كلمة مرور Google/, 'the admin gate should clarify that its key is not the Google account password');
@@ -258,10 +269,21 @@ try {
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
   assert.match(profileHtml, /profile\.css\?v=20261209cp/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bj/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bk/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
+  const systemPages = [homeHtml, applyHtml, accessHtml, adminHtml, profileHtml];
+  for (const html of systemPages) {
+    assert.match(html, /theme-color" content="#022E24"/, 'all pages should use Deep Forest browser chrome');
+    assert.match(html, /styles\.css\?v=20261209bj/, 'all pages should load the global forest-palette styles');
+    assert.match(html, /qr-platform\.svg\?v=20261209bd/, 'all footers should use the recolored platform QR');
+    assert.match(html, /qr-gallery\.svg\?v=20261209bd/, 'all footers should use the recolored gallery QR');
+  }
+  assert.match(applyHtml, /apply\.css\?v=20261209ch/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cf/);
+  assert.match(accessHtml, /access\.css\?v=20261209f/);
+  assert.match(adminHtml, /admin\.css\?v=20261209am/, 'the admin page should load the refreshed forest-palette stylesheet');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
@@ -276,18 +298,18 @@ try {
   assert.equal((profileScript.match(/validUntil: 'Ext\.'/g) || []).length, 2, 'the compact expiry label should be the same in both languages');
   assert.equal((profileScript.match(/validityLabel: 'Ext\.'/g) || []).length, 2, 'the compact expiry label should also remain when no date is set');
   assert.match(profileScript, /const siteBaseUrl = new URL\('\.\.\/', import\.meta\.url\);/, 'profile assets should resolve relative to the deployed site base');
-  assert.match(profileScript, /artistPortraitFallbackUrl = new URL\('assets\/icons\/artist-at-work\.svg\?v=20261209bb', siteBaseUrl\)\.href/, 'profiles without a photo should show the artist icon');
+  assert.match(profileScript, /artistPortraitFallbackUrl = new URL\('assets\/icons\/artist-at-work\.svg\?v=20261209bc', siteBaseUrl\)\.href/, 'profiles without a photo should show the artist icon');
   assert.match(profileScript, /const isAdMode = profileParams\.get\('mode'\) === 'ad'/, 'the artist profile should support an ad-only share link');
   assert.match(profileScript, /profileParams\.get\('id'\)/, 'the ad link should retain the requested artist profile');
   assert.doesNotMatch(profileScript, /basamat-mark\.png/, 'the brand mark should not replace a missing artist portrait');
   assert.match(profileScript, /new URL\(value\.slice\(1\), siteBaseUrl\)\.href/, 'root-relative profile assets should work on project Pages URLs');
   const pagesProjectBase = new URL('../', 'https://artmarksksa.github.io/pass/profile/profile.js');
-  assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209bb', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209bb', 'the artist icon should stay inside the GitHub Pages project path');
+  assert.equal(new URL('assets/icons/artist-at-work.svg?v=20261209bc', pagesProjectBase).href, 'https://artmarksksa.github.io/pass/assets/icons/artist-at-work.svg?v=20261209bc', 'the artist icon should stay inside the GitHub Pages project path');
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cg/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ce/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ch/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cf/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -320,7 +342,7 @@ try {
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
   assert.match(accessHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(accessHtml, /access\.js\?v=20261209a/);
-  assert.match(accessHtml, /access\.css\?v=20261209e/);
+  assert.match(accessHtml, /access\.css\?v=20261209f/);
   assert.match(accessScript, /artist-login-request/);
   assert.match(accessScript, /artist-login-redeem/);
   assert.match(accessScript, /Number\(capabilities\.artistLogin\) !== 1/);
@@ -330,7 +352,7 @@ try {
   assert.match(accessStyles, /\.access-profile/);
   assert.match(accessStyles, /\.access-card \{[^}]*background-image: var\(--paper-grain\), linear-gradient[^}]*background-blend-mode: soft-light, normal;/, 'the artist access card should use only fine rough-paper grain and a subtle pressed highlight');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cg/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ch/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209ba/);
   assert.match(applyScript, /translateMissingDrafts/);
@@ -343,7 +365,7 @@ try {
   assert.match(applyStyles, /\.translation-disclosure/);
   assert.match(applyStyles, /\.artist-edit-banner,[\s\S]*?\.success-panel \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: soft-light, normal;/, 'application sheets should use fine rough-paper grain and subtle pressed shadows only');
   assert.match(profileScript, /translateProfileContent/);
-  assert.match(adminHtml, /admin\.css\?v=20261209ak/);
+  assert.match(adminHtml, /admin\.css\?v=20261209am/, 'the admin page should load the refreshed forest-palette stylesheet');
   assert.match(adminStyles, /\.artist-card-actions \.button \{ min-height: 44px;/);
   assert.match(adminStyles, /\.gate-card,[\s\S]*?\.artist-card \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: soft-light, normal;/, 'admin panels should use fine rough-paper grain and subtle pressed shadows only');
   assert.match(adminScript, /setArtistAccountActive/);
@@ -391,7 +413,15 @@ try {
   assert.match(profileScript, /data-profile-tab="\$\{section\.kind\}"/, 'tab activation should be bound to the selected collection');
   assert.match(profileScript, /event\.key === 'ArrowDown'[\s\S]*?event\.key === 'ArrowUp'/, 'the vertical folders should use up and down arrow navigation');
   assert.match(profileScript, /activeSection = tabs\[nextIndex\]\.dataset\.profileTab/, 'the folders should support arrow and Home/End keyboard navigation');
-  for (const color of ['#022E24', '#1F4D3A', '#4F8F75', '#9FC3B2', '#E7F1EC']) assert.ok(profileStyles.includes(color), `the artist profile should use the adopted forest palette color ${color}`);
+  for (const color of ['#022E24', '#1F4D3A', '#4F8F75', '#9FC3B2', '#E7F1EC']) {
+    assert.ok(profileStyles.includes(color), `the artist profile should use the adopted forest palette color ${color}`);
+    assert.ok(baseStyles.includes(color), `the whole site should use the adopted forest palette color ${color}`);
+  }
+  assert.match(baseStyles, /--paper: #E7F1EC;[\s\S]*--paper-deep: #9FC3B2;[\s\S]*--surface: #F9FCFA;[\s\S]*--surface-soft: #DCEAE3;[\s\S]*--ink: #022E24;[\s\S]*--ink-soft: #1F4D3A;[\s\S]*--petrol: #1F4D3A;[\s\S]*--petrol-deep: #022E24;/, 'global interface tokens should map the entire site to the supplied forest palette');
+  assert.doesNotMatch(baseStyles, /#(?:F2EDE2|E6DECC|FAF6ED|EFE8D8|14140F|3C3A32|6C6759|D6CBB6|0E4A45|08302C|B99458|2C6248)/i, 'the global site should no longer use the previous warm-paper and petrol theme');
+  assert.match(adminStyles, /\.status-pill\.in_review \{ color: #022E24; background: #9FC3B2; \}/, 'admin review states should use Sage Mist and Deep Forest');
+  assert.match(adminStyles, /\.status-pill\.approved \{ color: #E7F1EC; background: #1F4D3A; \}/, 'approved admin statuses should use the Moss Shadow and Pale Lichen pairing');
+  assert.doesNotMatch(applyStyles, /#(?:95897A|C2B49C|B9AA92|EDE4D3)/i, 'application inputs should not retain the previous beige accents');
   assert.doesNotMatch(profileStyles, /#(?:202820|3E4C35|6D7965|B7BCA5|D0D5BE|F3EBD8)/i, 'the artist profile should no longer use the previous olive palette');
   assert.match(profileStyles, /\.profile-tab\[aria-expanded="true"\]/, 'the active folder should be visually distinct');
   assert.match(profileStyles, /\.profile-archive \{ width: 100vw;[\s\S]*margin-inline: calc\(50% - 50vw\);/, 'the archive ribbons should run edge-to-edge like the reference');
@@ -484,7 +514,7 @@ try {
   assert.match(profileStyles, /\.profile-thanks h2 \{ order: -1; width: 100%; font-size: 16px; line-height: 1\.4; text-align: center; \}/, 'on mobile, the closing thanks should be small and centered');
   assert.match(profileStyles, /grid-template-areas: "socials socials socials" "platform brand gallery" "mark mark mark" "legal legal legal"/, 'the mobile footer should keep the social links above the QR codes and center the brand between them');
   assert.ok(profileScript.indexOf('profile-bio') < profileScript.indexOf('profile-specialty'), 'the bio should come before the specialty on the scanned page');
-  assert.match(applyScript, /artist: '<img class="upload-artist-icon" src="\.\.\/assets\/icons\/artist-at-work\.svg\?v=20261209ay"/, 'the application form should load the downloaded artist icon in its photo upload control');
+  assert.match(applyScript, /artist: '<img class="upload-artist-icon" src="\.\.\/assets\/icons\/artist-at-work\.svg\?v=20261209bc"/, 'the application form should load the downloaded artist icon in its photo upload control');
   assert.match(applyScript, /const isAdMode = editParams\.get\('mode'\) === 'ad'/, 'the dedicated share link should activate ad-only mode');
   assert.match(applyScript, /document\.body\.classList\.add\('ad-mode'\)/, 'ad-only mode should use its own page styling');
   assert.match(applyScript, /brand\.removeAttribute\('href'\)/, 'the logo should not navigate home from the ad link');

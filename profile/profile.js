@@ -26,7 +26,7 @@ const INTERVIEWS_PER_PAGE = 5;
 const RELEASES_PER_PAGE = 5;
 const profilePageIndex = { works: 0, certificates: 0, interviews: 0, releases: 0 };
 let activeCollection = '';
-let activeSection = 'works';
+let activeSection = '';
 const expanded = { bio: false };
 const expandedDescriptions = new Set();
 
@@ -602,7 +602,7 @@ function renderProfile(artist) {
     { kind: 'interviews', title: t('interviewsTab'), count: interviewsCount, content: sectionContent.interviews },
     { kind: 'releases', title: t('releasesTab'), count: releasesCount, content: sectionContent.releases }
   ].filter((section) => section.count > 0);
-  if (!profileSections.some((section) => section.kind === activeSection)) activeSection = profileSections[0]?.kind || '';
+  if (activeSection && !profileSections.some((section) => section.kind === activeSection)) activeSection = '';
   const profileFolders = profileSections.map((section, index) => {
     const selected = section.kind === activeSection;
     const count = formatCount(section.count);
@@ -698,9 +698,10 @@ document.addEventListener('click', (event) => {
   const profileTab = event.target.closest('[data-profile-tab]');
   if (profileTab) {
     if (!artistCache) return;
-    activeSection = profileTab.dataset.profileTab;
+    const requestedSection = profileTab.dataset.profileTab;
+    activeSection = activeSection === requestedSection ? '' : requestedSection;
     renderProfile(artistCache);
-    mount.querySelector(`[data-profile-tab="${activeSection}"]`)?.focus({ preventScroll: true });
+    mount.querySelector(`[data-profile-tab="${requestedSection}"]`)?.focus({ preventScroll: true });
     return;
   }
   const pageButton = event.target.closest('[data-profile-page][data-page-step]');

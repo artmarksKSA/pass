@@ -371,10 +371,11 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   border: 0;
   border-block-end: 1px solid rgba(2, 46, 36, .17);
   color: var(--tab-ink, var(--profile-ink));
-  background-image: var(--tab-fill);
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
+  background-image: var(--tab-texture), var(--tab-fill);
+  background-size: 253px 256px, 100% 100%;
+  background-position: 0 50%, center;
+  background-repeat: repeat, no-repeat;
+  background-blend-mode: soft-light, normal;
   cursor: pointer;
   text-align: start;
   transition: filter .18s ease, box-shadow .18s ease;
@@ -385,10 +386,11 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   inset-block-start: calc(0px - var(--tab-lip-height));
   width: var(--tab-width);
   height: calc(var(--tab-lip-height) + 1px);
-  background-image: var(--tab-fill);
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
+  background-image: var(--tab-texture), var(--tab-fill);
+  background-size: 253px 256px, 100% 100%;
+  background-position: 0 50%, center;
+  background-repeat: repeat, no-repeat;
+  background-blend-mode: soft-light, normal;
   -webkit-mask-image: url("../assets/archive-folder-tab-mask.svg");
   -webkit-mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -409,6 +411,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-folder:nth-child(3) { --tab-offset: calc(var(--tab-width) + var(--tab-width)); }
 .profile-folder:nth-child(4) { --tab-offset: calc(var(--tab-width) + var(--tab-width) + var(--tab-width)); }
 .profile-tab {
+  --tab-texture: url("../assets/brand/archive-chevron-overlay.svg?v=20261209a");
   --tab-fill: linear-gradient(108deg, var(--tab-start), var(--tab-end));
 }
 .profile-tab:hover[aria-expanded="false"] { filter: brightness(1.035); }

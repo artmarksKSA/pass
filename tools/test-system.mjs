@@ -226,8 +226,11 @@ try {
   assert.doesNotMatch(profileScript, /kind: 'socials'/, 'social links should not be a folder tab');
   const profileSectionContent = profileScript.slice(profileScript.indexOf('const sectionContent = {'), profileScript.indexOf('const profileSections = ['));
   assert.doesNotMatch(profileSectionContent, /empty-message|emptyInterviews|emptyReleases/, 'empty categories should not render empty states');
-  const profileSectionDefinitions = profileScript.slice(profileScript.indexOf('const profileSections = ['), profileScript.indexOf('if (!profileSections.some'));
+  const profileSectionDefinitions = profileScript.slice(profileScript.indexOf('const profileSections = ['), profileScript.indexOf('const profileFolders ='));
   assert.match(profileSectionDefinitions, /kind: 'works'[\s\S]*kind: 'certificates'[\s\S]*kind: 'interviews'[\s\S]*kind: 'releases'/, 'all four profile categories should be candidates for tabs');
+  assert.match(profileScript, /let activeSection = ''/, 'all artist archive folders should start collapsed');
+  assert.match(profileScript, /if \(activeSection && !profileSections\.some\(\(section\) => section\.kind === activeSection\)\) activeSection = ''/, 'a missing section should not auto-open the first folder');
+  assert.match(profileScript, /activeSection = activeSection === requestedSection \? '' : requestedSection/, 'the visitor should be able to open or collapse a folder on demand');
   assert.match(profileSectionDefinitions, /\.filter\(\(section\) => section\.count > 0\)/, 'only categories with published content should remain in the tab list');
   assert.match(profileScript, /const profileArchive = profileSections\.length \?/, 'the archive itself should be omitted when every category is empty');
   assert.ok(profileHtml.includes('class="profile-footer-socials"') && profileHtml.includes('data-profile-social-links'), 'the footer should always reserve a social-links row');
@@ -253,8 +256,9 @@ try {
   assert.match(profileHtml, /assets\/brand\/basamat-mark\.png/, 'the artist page should show the brand mark');
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
-  assert.match(profileHtml, /profile\.css\?v=20261209co/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bi/);
+  assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
+  assert.match(profileHtml, /profile\.css\?v=20261209cp/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bj/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
@@ -387,7 +391,8 @@ try {
   assert.match(profileScript, /data-profile-tab="\$\{section\.kind\}"/, 'tab activation should be bound to the selected collection');
   assert.match(profileScript, /event\.key === 'ArrowDown'[\s\S]*?event\.key === 'ArrowUp'/, 'the vertical folders should use up and down arrow navigation');
   assert.match(profileScript, /activeSection = tabs\[nextIndex\]\.dataset\.profileTab/, 'the folders should support arrow and Home/End keyboard navigation');
-  for (const color of ['#202820', '#3E4C35', '#6D7965', '#B7BCA5', '#D0D5BE', '#F3EBD8']) assert.ok(profileStyles.includes(color), `the artist profile should use the brush-reference palette color ${color}`);
+  for (const color of ['#022E24', '#1F4D3A', '#4F8F75', '#9FC3B2', '#E7F1EC']) assert.ok(profileStyles.includes(color), `the artist profile should use the adopted forest palette color ${color}`);
+  assert.doesNotMatch(profileStyles, /#(?:202820|3E4C35|6D7965|B7BCA5|D0D5BE|F3EBD8)/i, 'the artist profile should no longer use the previous olive palette');
   assert.match(profileStyles, /\.profile-tab\[aria-expanded="true"\]/, 'the active folder should be visually distinct');
   assert.match(profileStyles, /\.profile-archive \{ width: 100vw;[\s\S]*margin-inline: calc\(50% - 50vw\);/, 'the archive ribbons should run edge-to-edge like the reference');
   assert.match(profileStyles, /\.profile-archive-heading \{[^}]*margin: 0 auto 18px;/, 'the archive heading should leave breathing room before the folder rows');
@@ -409,11 +414,11 @@ try {
   assert.match(profileStyles, /\.profile-tab::before,[\s\S]*\.profile-tab \.profile-tab-label \{ inset-inline-start: calc\(var\(--tab-inline-start\) \+ var\(--tab-offset, 0px\)\); \}/, 'folder lips and labels should offset from their language-aware starting edge');
   assert.match(profileStyles, /\.profile-tab::before \{[\s\S]*height: calc\(var\(--tab-lip-height\) \+ 1px\);[\s\S]*-webkit-mask-image: url\("\.\.\/assets\/archive-folder-tab-mask\.svg"\);[\s\S]*mask-image: url\("\.\.\/assets\/archive-folder-tab-mask\.svg"\);[\s\S]*mask-size: 100% 100%;/, 'folder tab lips should use the rounded SVG contour and overlap the body without a seam');
   assert.doesNotMatch(profileStyles, /clip-path: polygon|\.profile-tab::before \{[^}]*border-radius/, 'raised folder lips should use the smooth contour rather than sharp or pill-shaped corners');
-  assert.match(profileStyles, /\.profile-tab-label \{[^}]*inset-block-start: calc\(0px - var\(--tab-lip-height\) \+ 2px\);[^}]*align-items: center;[^}]*justify-content: center;[^}]*width: var\(--tab-width\);[^}]*min-height: calc\(var\(--tab-lip-height\) - 4px\);[^}]*padding-inline: 8px;[^}]*box-sizing: border-box;[^}]*font-family: var\(--font-display\);[^}]*font-size: clamp\(18px, 1\.6vw, 23px\);[^}]*text-align: center;[^}]*text-wrap: balance;[^}]*transform: translateY\(2px\);/, 'folder titles should stay centered and grow slightly with their tabs');
-  assert.match(profileStyles, /\.profile-archive-heading \.section-kicker \{[^}]*font-size: 18px;[^}]*letter-spacing: 0;/, 'the archive heading kicker should be prominent and readable');
+  assert.match(profileStyles, /\.profile-tab-label \{[^}]*inset-block-start: calc\(0px - var\(--tab-lip-height\) \+ 2px\);[^}]*align-items: center;[^}]*justify-content: center;[^}]*width: var\(--tab-width\);[^}]*min-height: calc\(var\(--tab-lip-height\) - 4px\);[^}]*padding-inline: 8px;[^}]*box-sizing: border-box;[^}]*font-family: var\(--font-display\);[^}]*font-size: clamp\(19px, 1\.6vw, 23px\);[^}]*text-align: center;[^}]*text-wrap: balance;[^}]*transform: translateY\(2px\);/, 'folder titles should stay centered, readable, and grow slightly with their tabs');
+  assert.match(profileStyles, /\.profile-archive-heading \.section-kicker \{[^}]*font-size: 19px;[^}]*letter-spacing: 0;/, 'the archive heading kicker should be prominent and readable');
   assert.match(profileStyles, /\.profile-tab-count \{[^}]*color: currentColor;[^}]*font-size: 25px;[^}]*font-variant-numeric: tabular-nums;/, 'the item counts should be larger and keep the folder text color');
   assert.match(profileStyles, /\.profile-tab-index \{[^}]*font-size: 23px;[^}]*font-variant-numeric: tabular-nums;/, 'the folder sequence numbers should also be easier to read');
-  assert.match(profileStyles, /\.profile-tab \{[\s\S]*border-block-end: 1px solid rgba\(32, 40, 32, \.17\);/, 'folder rows should retain a light separating rule');
+  assert.match(profileStyles, /\.profile-tab \{[\s\S]*border-block-end: 1px solid rgba\(2, 46, 36, \.17\);/, 'folder rows should retain a light separating rule in the deep-forest palette');
   const desktopTabOffsets = [
     [1, '0px'],
     [2, 'var(--tab-width)'],
@@ -428,9 +433,9 @@ try {
   assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-width: min\(34%, 210px\); --tab-inline-start: 18px;[\s\S]*nth-child\(2\) \{ --tab-offset: 15\.5%; \}[\s\S]*nth-child\(3\) \{ --tab-offset: 31%; \}[\s\S]*nth-child\(4\) \{ --tab-offset: 46\.5%; \}/, 'tablet folder tabs should stagger progressively from inline-start toward inline-end');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*nth-child\(2\) \{ --tab-offset: 11\.25%; \}[\s\S]*nth-child\(3\) \{ --tab-offset: 22\.5%; \}[\s\S]*nth-child\(4\) \{ --tab-offset: 33\.75%; \}/, 'phone folder tabs should progress in a clear right-to-left order without leaving the screen');
   assert.match(profileStyles, /\.profile-archive-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);/, 'the selected archive content should follow the full-width folder bands');
-  assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-lip-height: 46px;[\s\S]*--tab-width: min\(34%, 210px\);[\s\S]*\.profile-tab \{ min-height: 92px; padding-inline: 24px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(16px, 2\.4vw, 19px\); \}/, 'tablet folder rows should preserve a balanced rhythm around their right-aligned tabs');
+  assert.match(profileStyles, /@media \(max-width: 760px\) \{[\s\S]*--tab-lip-height: 46px;[\s\S]*--tab-width: min\(34%, 210px\);[\s\S]*\.profile-tab \{ min-height: 92px; padding-inline: 24px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(19px, 2\.4vw, 21px\); \}/, 'tablet folder rows should preserve a balanced rhythm around their right-aligned tabs');
   assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*--tab-lip-height: 40px;[\s\S]*--tab-width: min\(48%, 180px\);[\s\S]*min-height: 78px;/, 'mobile folder lips should keep a balanced rhythm while aligned to the right');
-  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*\.profile-archive-heading \.section-kicker \{ font-size: 16px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(15px, 4\.1vw, 17px\); \}[\s\S]*\.profile-tab-index \{[^}]*font-size: 18px; \}[\s\S]*\.profile-tab-count \{[^}]*font-size: 20px; \}/, 'archive headings and folder numbers should stay prominent on narrow screens');
+  assert.match(profileStyles, /@media \(max-width: 560px\) \{[\s\S]*\.profile-archive-heading \.section-kicker \{ font-size: 16px; \}[\s\S]*\.profile-tab-label \{ font-size: clamp\(19px, 4\.1vw, 20px\); \}[\s\S]*\.profile-tab-index \{[^}]*font-size: 19px; \}[\s\S]*\.profile-tab-count \{[^}]*font-size: 20px; \}/, 'archive headings and folder numbers should stay prominent on narrow screens');
   assert.match(profileScript, /data-work-preview/, 'artwork images should open a full-size preview');
   assert.match(profileScript, /dialog\.showModal\(\)/, 'the artwork preview should open as an accessible modal');
   assert.match(profileScript, /href="\$\{escapeHtml\(imageUrl\)\}" target="_blank"/, 'each image should keep a full-size link as a fallback');
@@ -576,6 +581,15 @@ try {
   assert.equal(toSheetStatus('approve'), 'معتمد', 'the approval action must be stored as the sheet’s Arabic approved status');
   assert.equal(toSheetStatus('approved'), 'معتمد', 'the canonical approved status should remain supported');
   assert.equal(toSheetStatus('in_review'), 'قيد المراجعة');
+  assert.equal(toSheetStatus('approving'), 'جارٍ الاعتماد', 'the resumable approval state should round-trip to the sheet status');
+  const interruptedSheetApproval = mapSheetData({
+    requests: [{
+      'رقم الطلب': 'REQ-TEST-APPROVING', 'الحالة': 'جارٍ الاعتماد',
+      'تقدم الاعتماد': { processedFiles: 4, totalFiles: 9, failedFiles: 1 }
+    }]
+  })[0];
+  assert.equal(interruptedSheetApproval.status, 'approving', 'the admin should recognize an interrupted request approval');
+  assert.deepEqual(interruptedSheetApproval.approvalProgress, { processedFiles: 4, totalFiles: 9, failedFiles: 1 });
   const approvedSheetRequest = mapSheetData({
     requests: [{
       'رقم الطلب': 'REQ-TEST-001', 'الحالة': 'معتمد', 'رقم البطاقة': 'BM-2026-0001', 'عدد المعارض': '6', 'حالة الحساب': 'نشط'

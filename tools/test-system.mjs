@@ -130,7 +130,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be', '/assets/woven-texture.webp?v=20261209bx']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -140,7 +140,7 @@ try {
   }
   const homeHtml = await fetch(`${base}/`).then((response) => response.text());
   const cardArtResponse = await fetch(`${base}/assets/brand/artist-card-art.png`);
-  const wovenTextureResponse = await fetch(`${base}/assets/woven-texture.webp`);
+  const removedTextureResponse = await fetch(`${base}/assets/woven-texture.webp`);
   const archiveTabMaskResponse = await fetch(`${base}/assets/archive-folder-tab-mask.svg`);
   const archiveTabMaskSvg = await archiveTabMaskResponse.text();
   const profileHtml = await fetch(`${base}/profile/`).then((response) => response.text());
@@ -183,16 +183,7 @@ try {
   assert.ok(cardArtBytes.byteLength > 1000000, 'the served card mockup should retain its full-resolution artwork');
   assert.equal(cardArtBytes.readUInt32BE(16), 1536, 'the card mockup should retain its supplied width');
   assert.equal(cardArtBytes.readUInt32BE(20), 1024, 'the card mockup should retain its supplied height');
-  assert.equal(wovenTextureResponse.status, 200, 'the woven texture should be available throughout the UI');
-  assert.match(wovenTextureResponse.headers.get('content-type') || '', /^image\/webp/, 'the woven texture should be served as WebP');
-  const wovenTextureBytes = Buffer.from(await wovenTextureResponse.arrayBuffer());
-  assert.ok(wovenTextureBytes.byteLength > 300000, 'the high-resolution weave should retain fine thread detail');
-  assert.equal(wovenTextureBytes.toString('ascii', 0, 4), 'RIFF', 'the woven texture should have a valid RIFF container');
-  assert.equal(wovenTextureBytes.toString('ascii', 8, 12), 'WEBP', 'the woven texture should use the WebP format');
-  assert.equal(wovenTextureBytes.toString('ascii', 12, 16), 'VP8X', 'the woven texture should preserve its alpha channel');
-  assert.equal(wovenTextureBytes.toString('ascii', 30, 34), 'ALPH', 'the woven texture should retain its translucent fabric overlay');
-  assert.equal(wovenTextureBytes.readUIntLE(24, 3) + 1, 1024, 'the woven texture should retain its high-resolution width');
-  assert.equal(wovenTextureBytes.readUIntLE(27, 3) + 1, 1024, 'the woven texture should retain its high-resolution height');
+  assert.equal(removedTextureResponse.status, 404, 'the rejected woven texture asset should be removed from the site');
   assert.equal(archiveTabMaskResponse.status, 200, 'the rounded folder-tab mask should be available to the profile');
   assert.match(archiveTabMaskResponse.headers.get('content-type') || '', /^image\/svg\+xml/, 'the folder-tab mask should be served as SVG');
   assert.match(archiveTabMaskSvg, /preserveAspectRatio="none"/, 'the curved folder-tab mask should scale to responsive tab sizes');
@@ -257,9 +248,9 @@ try {
   assert.doesNotMatch(profileStyles, /\.profile-tab\[data-profile-tab="socials"\]/, 'social links should not use a folder-tab design');
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.png" alt="بطاقتا جواز فني من بصمات فن بتصميم عاجي ونقش بارز"/, 'the homepage should show the attached art-passport card mockup');
-  assert.match(baseStyles, /--paper-grain: url\("assets\/woven-texture\.webp\?v=20261209bx"\);/, 'the supplied woven texture should be shared across the system');
+  assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-grain|woven-texture\.webp/, 'the rejected woven texture should be removed from every stylesheet');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-collage|paper-collage-texture/, 'the updated design must not include torn edges or visible cracks');
-  assert.match(baseStyles, /body \{[^}]*background-image: var\(--paper-grain\), radial-gradient/, 'the site interface should sit on a softly textured paper ground');
+  assert.match(baseStyles, /body \{[^}]*background-image: radial-gradient/, 'the site interface should retain a simple, untextured color wash');
   assert.doesNotMatch(homeHtml, /نموذج أولي|mode-badge/, 'the homepage should not show the prototype badge');
   assert.doesNotMatch(homeHtml, /AM-AP-0001|AM-ARTIST-2026-0001|REQ-DEMO-001|profile\/\?id=|ملف تجريبي|جرّب مسح البطاقة/, 'the homepage must not expose sample profile links or identifiers');
   assert.doesNotMatch(homeHtml, /home-preview|data-preview-qr/, 'the homepage should not contain a demo-card preview or QR mount');
@@ -272,7 +263,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\.css\?v=20261209cr/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cs/);
   assert.match(profileHtml, /profile\.js\?v=20261209bk/);
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
     assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
@@ -280,14 +271,14 @@ try {
   const systemPages = [homeHtml, applyHtml, accessHtml, adminHtml, profileHtml];
   for (const html of systemPages) {
     assert.match(html, /theme-color" content="#022E24"/, 'all pages should use Deep Forest browser chrome');
-    assert.match(html, /styles\.css\?v=20261209bk/, 'all pages should load the global woven-texture styles');
+    assert.match(html, /styles\.css\?v=20261209bl/, 'all pages should load the texture-free global styles');
     assert.match(html, /qr-platform\.svg\?v=20261209be/, 'all footers should use the recolored platform QR');
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
-  assert.match(applyHtml, /apply\.css\?v=20261209cj/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ck/);
   assert.match(applyHtml, /apply\.js\?v=20261209cf/);
-  assert.match(accessHtml, /access\.css\?v=20261209h/);
-  assert.match(adminHtml, /admin\.css\?v=20261209ao/, 'the admin page should load the refreshed forest-palette stylesheet');
+  assert.match(accessHtml, /access\.css\?v=20261209i/);
+  assert.match(adminHtml, /admin\.css\?v=20261209ap/, 'the admin page should load the refreshed forest-palette stylesheet');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
@@ -312,7 +303,7 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cj/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ck/);
   assert.match(applyHtml, /apply\.js\?v=20261209cf/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
@@ -346,7 +337,7 @@ try {
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
   assert.match(accessHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(accessHtml, /access\.js\?v=20261209a/);
-  assert.match(accessHtml, /access\.css\?v=20261209h/);
+  assert.match(accessHtml, /access\.css\?v=20261209i/);
   assert.match(accessScript, /artist-login-request/);
   assert.match(accessScript, /artist-login-redeem/);
   assert.match(accessScript, /Number\(capabilities\.artistLogin\) !== 1/);
@@ -354,9 +345,9 @@ try {
   assert.match(accessScript, /history\.replaceState/);
   assert.match(accessScript, /sessionStorage\.setItem\(sessionKey/);
   assert.match(accessStyles, /\.access-profile/);
-  assert.match(accessStyles, /\.access-card \{[^}]*background-image: var\(--paper-grain\), linear-gradient[^}]*background-blend-mode: normal, normal;/, 'the artist access card should share the woven texture with a subtle pressed highlight');
+  assert.match(accessStyles, /\.access-card \{[^}]*background-image: linear-gradient/, 'the artist access card should keep only its soft color highlight without texture');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cj/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ck/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209ba/);
   assert.match(applyScript, /translateMissingDrafts/);
@@ -367,11 +358,11 @@ try {
   assert.match(applyScript, /بعد الموافقة ستظهر صفحة ملفك/);
   assert.match(applyHtml, /data-i18n="translationNotice"/);
   assert.match(applyStyles, /\.translation-disclosure/);
-  assert.match(applyStyles, /\.artist-edit-banner,[\s\S]*?\.success-panel \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: normal, normal;/, 'application sheets should share the woven texture with subtle pressed shadows');
+  assert.match(applyStyles, /\.artist-edit-banner,[\s\S]*?\.success-panel \{[\s\S]*?background-image: linear-gradient/, 'application sheets should keep their soft highlight without added texture');
   assert.match(profileScript, /translateProfileContent/);
-  assert.match(adminHtml, /admin\.css\?v=20261209ao/, 'the admin page should load the refreshed forest-palette stylesheet');
+  assert.match(adminHtml, /admin\.css\?v=20261209ap/, 'the admin page should load the refreshed forest-palette stylesheet');
   assert.match(adminStyles, /\.artist-card-actions \.button \{ min-height: 44px;/);
-  assert.match(adminStyles, /\.gate-card,[\s\S]*?\.artist-card \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: normal, normal;/, 'admin panels should share the woven texture with subtle pressed shadows');
+  assert.match(adminStyles, /\.gate-card,[\s\S]*?\.artist-card \{[\s\S]*?background-image: linear-gradient/, 'admin panels should keep their soft highlight without added texture');
   assert.match(adminStyles, /\.qr-code \{[^}]*background: transparent;/, 'admin QR containers should not add a white tile');
   assert.match(adminStyles, /\.qr-code svg > rect:first-child \{ display: none; \}/, 'the QR SVG background rectangle should be hidden');
   assert.match(adminScript, /setArtistAccountActive/);
@@ -438,11 +429,10 @@ try {
   assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*padding-block-end: max\(var\(--tab-lip-height\), clamp\(20px, 3\.8vw, 44px\)\);/, 'the next folder lip should overlap only the panel padding, not its content');
   assert.match(profileStyles, /\.profile-tabs \{[\s\S]*--tab-width: min\(18\.75%, 240px\);/, 'desktop folder lips should fit five side-by-side positions without overflowing the archive');
   assert.match(profileStyles, /\.profile-tab \{[\s\S]*width: 100%;[\s\S]*min-height: 98px;/, 'each archive folder should keep balanced vertical spacing while the tabs stagger horizontally');
-  assert.match(profileStyles, /--tab-fill: url\("\.\.\/assets\/woven-texture\.webp\?v=20261209bx"\), linear-gradient/, 'the archive tabs should carry the woven texture without changing their color gradients');
-  assert.match(profileStyles, /\.artist-hero \{[\s\S]*background-image: url\("\.\.\/assets\/woven-texture\.webp\?v=20261209bx"\), linear-gradient/, 'the artist portrait cover should use the same woven finish');
-  assert.match(profileStyles, /background-blend-mode: normal, normal;/, 'the woven texture should read clearly while retaining the existing folder colors');
-  assert.match(profileStyles, /\.artist-profile-page \{[\s\S]*?background-image: var\(--paper-grain\), radial-gradient/, 'artist profile pages should share the woven texture beneath their content');
-  assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*?background-image: var\(--paper-grain\), linear-gradient[\s\S]*?background-blend-mode: normal, normal;[\s\S]*?box-shadow:[^}]*inset 0 1px/, 'the archive sheet should have a distinct fibrous grain and a shallow embossed edge');
+  assert.match(profileStyles, /--tab-fill: linear-gradient\(108deg, var\(--tab-start\), var\(--tab-end\)\);/, 'archive tabs should retain their original color gradients without texture');
+  assert.match(profileStyles, /\.artist-hero \{[\s\S]*background-image: linear-gradient\(112deg/, 'the artist portrait cover should use a plain color wash');
+  assert.match(profileStyles, /\.artist-profile-page \{[\s\S]*?background-image: radial-gradient/, 'artist profile pages should use a clean gradient ground without texture');
+  assert.match(profileStyles, /\.profile-tab-panel \{[\s\S]*?background-image: linear-gradient\(116deg,[\s\S]*?box-shadow:[^}]*inset 0 1px/, 'the archive sheet should retain its soft highlight and shallow edge without texture');
   assert.match(profileStyles, /\.artist-hero \{[\s\S]*?box-shadow:[^}]*inset 0 1px[^}]*inset 0 0 0 1px/, 'the artist cover should use a pressed-paper highlight rather than torn layers');
   assert.doesNotMatch(profileStyles, /\.artist-hero::before/, 'the artist cover should not overlay any torn or segmented paper');
   assert.doesNotMatch(profileStyles, /\.artist-hero::before\s*\{[\s\S]*repeating-linear-gradient/, 'the artist cover should no longer show the rejected diagonal-line texture');

@@ -241,7 +241,7 @@
   .site-footer { margin-block-start: 28px; }
 }
 
-/* Quiet paper grain and shallow press shadows on the primary admin surfaces. */
+/* Shallow highlights and press shadows on the primary admin surfaces. */
 .gate-card,
 .application-list-panel,
 .detail-panel,
@@ -249,10 +249,9 @@
 .artist-edits-notice,
 .artist-edit-review,
 .artist-card {
-  background-image: var(--paper-grain), linear-gradient(112deg, rgba(255, 255, 255, .24), transparent 62%);
-  background-size: 1024px 1024px, 100% 100%;
-  background-position: 0 0, center;
-  background-repeat: repeat, no-repeat;
-  background-blend-mode: normal, normal;
+  background-image: linear-gradient(112deg, rgba(255, 255, 255, .24), transparent 62%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
   box-shadow: 0 12px 30px rgba(2, 46, 36, .04), inset 0 1px rgba(255, 255, 255, .68);
 }

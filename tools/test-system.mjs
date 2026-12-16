@@ -286,6 +286,8 @@ try {
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
   assert.match(profileHtml, /profile\.js\?v=20261209bn/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
+  assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
+  assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
   assert.match(demoHtml, /demo-notice/);
   assert.match(demoHtml, /demo-api\.js\?v=20261209c/);
   assert.match(demoHtml, /profile\.css\?v=20261209ct/);

@@ -177,7 +177,29 @@ async function readJson(request, maxBytes = 64 * 1024) {
   }
 }
 
-const socialPlatforms = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
+const socialPlatforms = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store', 'whatsapp', 'email']);
+
+function normalizePublicEmail(value) {
+  const raw = safeText(value, 'البريد العام', 240, { required: false });
+  if (!raw) return '';
+  const email = raw.replace(/^mailto:/i, '').trim();
+  if (email.length > 140 || !/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
+    throw new HttpError(400, 'تحقق من البريد الإلكتروني العام.');
+  }
+  return `mailto:${email.toLowerCase()}`;
+}
+
+function normalizePublicWhatsapp(value) {
+  const raw = safeText(value, 'رابط واتساب العام', 240, { required: false });
+  if (!raw) return '';
+  let url;
+  try { url = new URL(raw); } catch { throw new HttpError(400, 'أدخل رابط واتساب بصيغة https://wa.me/ متبوعًا برقم الهاتف مع رمز الدولة.'); }
+  if (url.protocol !== 'https:' || url.hostname !== 'wa.me' || url.username || url.password
+    || !/^\/\d{7,15}\/?$/.test(url.pathname) || url.search || url.hash) {
+    throw new HttpError(400, 'أدخل رابط واتساب بصيغة https://wa.me/ متبوعًا برقم الهاتف مع رمز الدولة.');
+  }
+  return url.href;
+}
 
 function normalizeSocials(profileInput) {
   const list = Array.isArray(profileInput?.socials)
@@ -185,9 +207,12 @@ function normalizeSocials(profileInput) {
     : (profileInput?.portfolioUrl ? [{ platform: 'website', url: profileInput.portfolioUrl }] : []);
   const socials = [];
   for (const item of list) {
-    if (!item || !socialPlatforms.has(item.platform) || socials.some((entry) => entry.platform === item.platform)) continue;
-    const url = normalizeUrl(item.url);
-    if (url) socials.push({ platform: item.platform, url });
+    const platform = String(item?.platform || '').trim().toLowerCase();
+    if (!item || !socialPlatforms.has(platform) || socials.some((entry) => entry.platform === platform)) continue;
+    const url = platform === 'email' ? normalizePublicEmail(item.url)
+      : platform === 'whatsapp' ? normalizePublicWhatsapp(item.url)
+        : normalizeUrl(item.url);
+    if (url) socials.push({ platform, url });
   }
   return socials;
 }

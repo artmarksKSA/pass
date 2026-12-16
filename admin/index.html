@@ -21,9 +21,9 @@
     <title>إدارة الفنانين والبطاقات | بصمات فن</title>
     <script src="../assets/js/qrcode-generator.js"></script>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="../admin/admin.js?v=20261209ba"></script>
+    <script type="module" src="../admin/admin.js?v=20261209bc"></script>
     <script type="module" src="../admin/pwa.js?v=20261209a"></script>
-    <script src="../assets/js/static-api.js?v=20261209cd"></script>
+    <script src="../assets/js/static-api.js?v=20261209ce"></script>
   </head>
   <body>
     <header class="site-header admin-header">
@@ -63,7 +63,7 @@
       <section class="stats-grid" aria-label="ملخص الطلبات والبطاقات"><article class="stat-card"><span>طلبات جديدة</span><strong id="count-pending">—</strong></article><article class="stat-card"><span>قيد المراجعة</span><strong id="count-review">—</strong></article><article class="stat-card"><span>فنانون معتمدون</span><strong id="count-artists">—</strong></article><article class="stat-card"><span>بطاقات فعّالة</span><strong id="count-active">—</strong></article></section>
       <div class="dashboard-tabs" role="tablist" aria-label="أقسام الإدارة"><button id="tab-applications" class="dashboard-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="applications-view">طلبات التقديم <span id="tab-application-count">0</span></button><button id="tab-cards" class="dashboard-tab" type="button" role="tab" aria-selected="false" aria-controls="cards-view">الفنانون والبطاقات <span id="tab-card-count">0</span></button></div>
       <section id="applications-view" class="dashboard-view" role="tabpanel" aria-labelledby="tab-applications">
-        <div class="applications-layout"><section class="application-list-panel" aria-labelledby="requests-title"><div class="panel-heading"><div><span class="eyebrow">الوارد</span><h2 id="requests-title">طلبات الفنانين</h2></div><span id="result-count" class="result-count">0 طلب</span></div><div class="list-controls"><label class="search-field"><span>بحث بالاسم أو رقم الطلب</span><input id="application-search" type="search" autocomplete="off" /></label><label class="filter-field"><span>الحالة</span><select id="status-filter"><option value="all">كل الطلبات</option><option value="pending">جديد</option><option value="in_review">قيد المراجعة</option><option value="needs_info">بحاجة لاستكمال</option><option value="approved">معتمد</option><option value="rejected">معتذر عنه</option></select></label></div><div id="application-list" class="application-list" aria-live="polite"></div></section>
+        <div class="applications-layout"><section class="application-list-panel" aria-labelledby="requests-title"><div class="panel-heading"><div><span class="eyebrow">الوارد</span><h2 id="requests-title">طلبات الفنانين</h2></div><span id="result-count" class="result-count">0 طلب</span></div><div class="list-controls"><label class="search-field"><span>بحث بالاسم أو رقم الطلب</span><input id="application-search" type="search" autocomplete="off" /></label><label class="filter-field"><span>الحالة</span><select id="status-filter"><option value="all">كل الطلبات</option><option value="pending">جديد</option><option value="in_review">قيد المراجعة</option><option value="needs_info">بحاجة لاستكمال</option><option value="approving">جارٍ اعتماد الملفات</option><option value="approved">معتمد</option><option value="rejected">معتذر عنه</option></select></label></div><div id="application-list" class="application-list" aria-live="polite"></div></section>
           <section id="application-detail" class="detail-panel" aria-label="تفاصيل الطلب"><div class="detail-empty"><h2>اختر طلبًا</h2><p>ستظهر تفاصيل الفنان وملفاته هنا.</p></div></section></div>
       </section>
       <section id="cards-view" class="dashboard-view cards-view" role="tabpanel" aria-labelledby="tab-cards" hidden><div class="panel-heading"><div><span class="eyebrow">روابط المسح</span><h2>الفنانون والبطاقات</h2><p>لكل بطاقة صادرة رابط عام ورمز QR جاهز للنسخ أو التنزيل.</p></div></div><div id="artist-cards" class="artist-cards-grid"></div></section>

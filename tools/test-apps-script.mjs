@@ -11,6 +11,7 @@ const driveFilesById = new Map();
 const driveFolders = new Map();
 const driveFoldersByName = new Map();
 const sharedDriveFiles = new Set();
+const driveShareOperations = [];
 const scriptProperties = new Map();
 const translationCache = new Map();
 const projectTriggers = [];
@@ -20,6 +21,7 @@ let uuidSequence = 0;
 let failAfterNextAppendOnSheet = '';
 let failAfterNextEditStatusValue = '';
 const sentEmails = [];
+const appLogs = [];
 let failMailSend = false;
 
 class MockRange {
@@ -202,6 +204,7 @@ function mockCreateDriveFile(blob, folder) {
     },
     setTrashed(value) { stored.trashed = Boolean(value); return this; },
     setSharing(access) {
+      driveShareOperations.push({ id, access });
       if (access === 'private') sharedDriveFiles.delete(id);
       else sharedDriveFiles.add(id);
       return this;
@@ -227,6 +230,11 @@ function mockCreateDriveFolder(name, parent = null) {
 }
 
 const context = {
+  URL,
+  console: {
+    log: (...parts) => appLogs.push(parts.map(String).join(' ')),
+    error: (...parts) => appLogs.push(parts.map(String).join(' '))
+  },
   SpreadsheetApp: {
     getActiveSpreadsheet: () => workbook,
     BooleanCriteria: { CUSTOM_FORMULA: 'CUSTOM_FORMULA' },
@@ -249,6 +257,7 @@ const context = {
     })
   },
   MailApp: {
+    getRemainingDailyQuota: () => 37,
     sendEmail: (message) => {
       if (failMailSend) throw new Error('simulated mail delivery failure');
       sentEmails.push(message);
@@ -283,6 +292,7 @@ const context = {
         setContent(value) { stored.blob = { ...stored.blob, bytes: String(value) }; return this; },
         setTrashed(value) { stored.trashed = Boolean(value); return this; },
         setSharing(access) {
+          driveShareOperations.push({ id: stored.id, access });
           if (access === 'private') sharedDriveFiles.delete(stored.id);
           else sharedDriveFiles.add(stored.id);
           return this;
@@ -345,6 +355,18 @@ function getJsonp(params, callback) {
   return JSON.parse(response.text.slice(prefix.length, -2));
 }
 
+assert.deepEqual(JSON.parse(JSON.stringify(context.cleanPublicSocials_([
+  { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+  { platform: 'whatsapp', url: 'https://wa.me/48123456789?text=hello' },
+  { platform: 'whatsapp', url: 'https://wa.me/123456' },
+  { platform: 'email', url: 'mailto:Public@example.org' },
+  { platform: 'email', url: 'mailto:not-an-email' },
+  { platform: 'website', url: 'http://example.org/insecure' }
+]))), [
+  { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+  { platform: 'email', url: 'mailto:public@example.org' }
+], 'Apps Script should retain only valid public email and WhatsApp links');
+
 const capabilities = getJsonp({ action: 'capabilities' }, 'capabilitiesCallback');
 assert.deepEqual(capabilities, {
   ok: true,
@@ -352,10 +374,16 @@ assert.deepEqual(capabilities, {
   maxItemsPerChunk: 4,
   interviewProtocol: 1,
   releaseProtocol: 1,
+  publicSocialsProtocol: 1,
   artistLogin: 1,
   artistEditSessions: 1,
+  approvalProtocol: 1,
   applicationDrafts: 0
 });
+assert.equal(context.authorizeArtistLoginMail(), 37,
+  'the Apps Script editor helper should exercise MailApp authorization without sending an email');
+assert.match(appLogs.at(-1), /remaining recipients: 37/);
+assert.equal(sentEmails.length, 0, 'the MailApp authorization check must not send a message');
 const disabledDraftId = `DRAFT-${'D'.repeat(32)}`;
 const disabledDraftToken = 'E'.repeat(64);
 assert.equal(post({ action: 'application-draft-start', draftId: disabledDraftId, token: disabledDraftToken }).error,
@@ -407,7 +435,11 @@ const started = post({
   submittedAt: '2026-12-09T10:00:00.000Z',
   profile: {
     displayName: { ar: 'فنانة اختبار', en: 'Test Artist' }, exhibitionCount: 400,
-    socials: [{ platform: 'store', url: 'https://example.org/shop' }]
+    socials: [
+      { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+      { platform: 'email', url: 'mailto:public@example.org' },
+      { platform: 'store', url: 'https://example.org/shop' }
+    ]
   },
   contact: { email: 'artist@example.invalid', phone: '+48 123 456 789' },
   worksCount: 501,
@@ -509,6 +541,98 @@ assert.equal(post({
   action: 'append', requestId: pendingId, kind: 'works',
   items: [0, 1, 2, 3, 4].map(makeWork)
 }).ok, false, 'the Apps Script endpoint should enforce the advertised 4-file batch size');
+
+const progressiveApprovalId = 'REQ-2026-PROGRESS000001';
+assert.equal(post({
+  action: 'start', requestId: progressiveApprovalId, worksCount: 9, certificatesCount: 0,
+  interviewsCount: 2, releasesCount: 1,
+  profile: { socials: [
+    { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+    { platform: 'email', url: 'mailto:public@example.org' }
+  ] },
+  contact: { email: 'private-progress@example.invalid', phone: '+48 123 456 789' },
+  profileImage: null
+}).ok, true);
+for (let offset = 0; offset < 9; offset += 4) {
+  assert.equal(post({
+    action: 'append', requestId: progressiveApprovalId, kind: 'works',
+    items: Array.from({ length: Math.min(4, 9 - offset) }, (_, index) => makeWork(offset + index))
+  }).ok, true);
+}
+assert.equal(post({
+  action: 'append', requestId: progressiveApprovalId, kind: 'interviews', items: [makeInterview(0), makeInterview(1)]
+}).ok, true);
+assert.equal(post({
+  action: 'append', requestId: progressiveApprovalId, kind: 'releases', items: [makeRelease(0)]
+}).ok, true);
+assert.equal(post({ action: 'complete', requestId: progressiveApprovalId }).ok, true);
+assert.equal(getJsonp({
+  action: 'approval-start', key: 'wrong', requestId: progressiveApprovalId, publishInterviewSelection: '01'
+}, 'wrongRequestApprovalCallback').error, 'admin-key-invalid', 'only the admin can start a progressive approval');
+const shareOperationsBeforeProgress = driveShareOperations.length;
+const approvalStarted = getJsonp({
+  action: 'approval-start', key: 'test-admin-key', requestId: progressiveApprovalId,
+  cardNumber: 'PROGRESS-TEST-CARD', note: 'مراجعة تجريبية', publishInterviewSelection: '01'
+}, 'startProgressiveApprovalCallback');
+assert.equal(approvalStarted.approvalProtocol, 1);
+assert.equal(approvalStarted.complete, false);
+assert.equal(approvalStarted.processedFiles, 0);
+assert.equal(approvalStarted.totalFiles, 9, 'only the portrait and work images should enter the public Drive batch');
+assert.equal(sheets.get('الطلبات').rows.find((row) => row[0] === progressiveApprovalId)[2], 'جارٍ الاعتماد');
+assert.equal(getJsonp({
+  action: 'update', key: 'test-admin-key', requestId: progressiveApprovalId, status: 'معتمد'
+}, 'legacyConcurrentApprovalCallback').ok, false, 'a legacy client must not skip the resumable approval batches');
+const progressList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'progressiveApprovalListCallback');
+const progressRequestRow = progressList.requests.find((row) => row['رقم الطلب'] === progressiveApprovalId);
+assert.deepEqual(progressRequestRow['تقدم الاعتماد'], { processedFiles: 0, totalFiles: 9, failedFiles: 0 });
+assert.equal(getJsonp({
+  action: 'approval-step', key: 'wrong', requestId: progressiveApprovalId
+}, 'wrongRequestApprovalStepCallback').error, 'admin-key-invalid', 'each approval batch must verify the admin key');
+const firstApprovalStep = getJsonp({
+  action: 'approval-step', key: 'test-admin-key', requestId: progressiveApprovalId
+}, 'firstProgressiveApprovalStepCallback');
+assert.equal(firstApprovalStep.complete, false);
+assert.equal(firstApprovalStep.processedFiles, 8, 'each approval request should share at most eight Drive files');
+assert.equal(driveShareOperations.length - shareOperationsBeforeProgress, 8);
+assert.equal(getJsonp({ action: 'profiles' }, 'profileBeforeProgressiveApprovalCompleteCallback').artists
+  .some((artist) => artist.id === progressiveApprovalId), false, 'the public profile must stay hidden until all permission batches finish');
+const resumedApproval = getJsonp({
+  action: 'approval-start', key: 'test-admin-key', requestId: progressiveApprovalId,
+  cardNumber: 'SHOULD-NOT-REPLACE-JOB', publishInterviewSelection: '10'
+}, 'resumeProgressiveApprovalCallback');
+assert.equal(resumedApproval.processedFiles, 8, 'restarting the workflow should resume from its saved cursor');
+assert.equal(resumedApproval.totalFiles, 9);
+assert.equal(driveShareOperations.length - shareOperationsBeforeProgress, 8, 'resuming must not repeat completed sharing calls');
+const finalApprovalStep = getJsonp({
+  action: 'approval-step', key: 'test-admin-key', requestId: progressiveApprovalId
+}, 'finalProgressiveApprovalStepCallback');
+assert.equal(finalApprovalStep.complete, true);
+assert.equal(finalApprovalStep.status, 'معتمد');
+assert.equal(finalApprovalStep.cardNumber, 'PROGRESS-TEST-CARD', 'resuming must preserve the card number and publication choices saved at start');
+assert.equal(finalApprovalStep.failedFiles, 0);
+assert.equal(driveShareOperations.length - shareOperationsBeforeProgress, 9);
+const progressiveWorkIds = sheets.get('الأعمال').rows.filter((row) => row[0] === progressiveApprovalId)
+  .map((row) => context.driveId_(row[9]));
+assert.equal(progressiveWorkIds.every((id) => sharedDriveFiles.has(id)), true, 'every artwork image should retain public link viewing after approval');
+const progressivePublicArtist = getJsonp({ action: 'profiles' }, 'profileAfterProgressiveApprovalCallback').artists
+  .find((artist) => artist.id === progressiveApprovalId);
+assert.ok(progressivePublicArtist, 'the profile should become public after all batches complete');
+assert.deepEqual(progressivePublicArtist.socials, [
+  { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+  { platform: 'email', url: 'mailto:public@example.org' }
+], 'public contact links should appear only after the progressive approval finishes');
+assert.equal('contact' in progressivePublicArtist, false);
+assert.doesNotMatch(JSON.stringify(progressivePublicArtist), /private-progress@example\.invalid|\+48 123 456 789/,
+  'the progressive approval must not publish the private email or mobile');
+assert.deepEqual(progressivePublicArtist.interviews.map((interview) => interview.title.en), ['Interview 2'],
+  'the interview choices saved when the job started must be applied on finalization');
+assert.equal(progressivePublicArtist.releases.length, 1, 'request releases should be published on finalization');
+const repeatedProgressiveStep = getJsonp({
+  action: 'approval-step', key: 'test-admin-key', requestId: progressiveApprovalId
+}, 'repeatedProgressiveApprovalStepCallback');
+assert.equal(repeatedProgressiveStep.complete, true, 'a repeated final request should be idempotent');
+assert.equal(driveShareOperations.length - shareOperationsBeforeProgress, 9);
+
 const adminList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'adminCallback');
 assert.equal(adminList.ok, true);
 assert.equal(adminList.requests.some((row) => row['رقم الطلب'] === requestId), true);
@@ -521,6 +645,9 @@ assert.equal(stagedInterviews.every((row) => row['النشر للعامة'] === 
 const stagedReleases = adminList.releases.filter((row) => row['رقم الطلب'] === requestId);
 assert.equal(stagedReleases.length, 2);
 assert.equal(stagedReleases.every((row) => row['النشر للعامة'] === 'لا'), true, 'all release records stay private before request approval');
+const profilesBeforeRequestApproval = getJsonp({ action: 'profiles' }, 'profilesBeforeRequestApprovalCallback');
+assert.equal(profilesBeforeRequestApproval.artists.some((artist) => artist.id === requestId), false,
+  'public email and WhatsApp must stay hidden while the application is awaiting review');
 assert.equal(post({ action: 'complete', requestId: pendingId }).ok, false, 'an incomplete request cannot be finalized');
 const invalidInterviewApproval = getJsonp({
   action: 'update', key: 'test-admin-key', requestId, status: 'معتمد', publishInterviews: 'true',
@@ -536,7 +663,13 @@ assert.equal(approval.ok, true);
 const publicProfiles = getJsonp({ action: 'profiles' }, 'publicProfilesCallback');
 const publicArtist = publicProfiles.artists.find((artist) => artist.id === requestId);
 assert.ok(publicArtist, 'approved artists should appear in the public profile list');
-assert.deepEqual(publicArtist.socials, [{ platform: 'store', url: 'https://example.org/shop' }], 'the Apps Script profile should preserve the online-store link');
+assert.deepEqual(publicArtist.socials, [
+  { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+  { platform: 'email', url: 'mailto:public@example.org' },
+  { platform: 'store', url: 'https://example.org/shop' }
+], 'the Apps Script profile should publish only the explicitly provided public contact and social links after approval');
+assert.equal('contact' in publicArtist, false, 'the public Apps Script profile must omit private application contact fields');
+assert.doesNotMatch(JSON.stringify(publicArtist), /artist@example\.invalid|\+48 123 456 789/, 'the application email and private mobile must never be returned in the public profile');
 assert.equal(publicArtist.expiresAt.slice(0, 10), addOneCalendarYear(publicArtist.approvedAt).slice(0, 10), 'the public profile should expire on the one-year approval anniversary');
 const approvedRequestRow = sheets.get('الطلبات').rows.find((row) => row[0] === requestId);
 assert.equal(approvedRequestRow[20], publicArtist.approvedAt, 'approval time should be stored in the request sheet');
@@ -686,6 +819,13 @@ assert.deepEqual(post({ action: 'artist-login-request', email: 'artist@example.i
   'mail failures must return the same generic response as unregistered emails');
 failMailSend = false;
 assert.equal(sentEmails.length, 1, 'a failed mail send must not leave a usable one-time login');
+const failedArtistEmailHash = context.editTokenHash_('artist@example.invalid');
+assert.equal(translationCache.has(`artist-login-cooldown:${failedArtistEmailHash}`), false,
+  'a failed mail send should clear the short cooldown so the artist can retry');
+assert.match(appLogs.at(-1), /artist-login-send-failed: simulated mail delivery failure/,
+  'MailApp failures should be visible in Apps Script execution logs');
+assert.equal(appLogs.at(-1).includes('artist@example.invalid'), false,
+  'mail failure logs must not expose the recipient email');
 scriptProperties.set('ARTIST_LOGIN_DAY', new Date().toISOString().slice(0, 10));
 scriptProperties.set('ARTIST_LOGIN_DAY_COUNT', '60');
 assert.deepEqual(post({ action: 'artist-login-request', email: 'another@example.invalid' }), { ok: true });

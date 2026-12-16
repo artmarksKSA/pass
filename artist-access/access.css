@@ -8,7 +8,7 @@
 .access-form input:focus { border-color: var(--petrol); outline: 2px solid rgba(2, 46, 36, .18); outline-offset: 2px; }
 .access-form .button, .access-step > .button { justify-self: start; margin-block-start: 4px; }
 .access-form small { color: var(--muted); font-size: 13px; line-height: 1.8; }
-.access-step { display: grid; gap: 12px; margin-block-start: 6px; padding: clamp(18px, 3.5vw, 28px); border-inline-start: 3px solid var(--petrol); background: var(--surface-soft); }
+.access-step { display: grid; gap: 12px; margin-block-start: 6px; padding: clamp(18px, 3.5vw, 28px); background: var(--surface-soft); }
 .access-step[hidden], .access-form[hidden] { display: none; }
 .access-step h2 { font-size: clamp(21px, 3vw, 27px); line-height: 1.4; }
 .access-profiles { display: grid; gap: 10px; margin-block-start: 4px; }

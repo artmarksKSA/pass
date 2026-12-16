@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js';
+import { saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js';
 
 let state;
 let failNextBatch = false;
+let publicSocialsProtocol = 1;
 const postedPayloads = [];
 const jsonpWindow = {
   SHEETS_WEB_APP_URL: 'https://example.test/macros/s/test/exec',
@@ -20,7 +21,7 @@ globalThis.document = {
       const callback = params.get('callback');
       queueMicrotask(() => {
         const payload = params.get('action') === 'capabilities'
-          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1 }
+          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1, publicSocialsProtocol, applicationDrafts: 1 }
           : {
             ok: true,
             requestId: params.get('requestId'),
@@ -177,6 +178,29 @@ try {
     payload: { profile: {}, contact: {}, works: makeItems('works', 1), certificates: [], interviews: makeItems('interviews', 501) },
     workFiles: makeFiles(1, 'image/png'), certificateFiles: []
   }), /application-item-limit/, 'the 500-item cap remains scoped to interviews, not artworks or certificates');
+
+  state = emptyState();
+  postedPayloads.length = 0;
+  publicSocialsProtocol = 0;
+  await assert.rejects(submitApplicationInChunks('https://example.test/macros/s/test/exec', {
+    requestId: 'REQ-2026-PUBLIC-SOCIALS-OLD',
+    payload: {
+      profile: { socials: [{ platform: 'email', url: 'mailto:public@example.org' }] },
+      contact: {}, works: makeItems('works', 1), certificates: []
+    },
+    workFiles: makeFiles(1, 'image/png'), certificateFiles: []
+  }), /sheets-public-socials-outdated/, 'public contact links must not be silently dropped by an outdated Apps Script deployment');
+  await assert.rejects(saveApplicationDraftInChunks('https://example.test/macros/s/test/exec', {
+    draftId: `DRAFT-${'A'.repeat(32)}`,
+    token: 'B'.repeat(64),
+    data: {
+      profile: { socials: [{ platform: 'whatsapp', url: 'https://wa.me/48123456789' }] },
+      works: [], certificates: []
+    },
+    workFiles: [], certificateFiles: []
+  }), /sheets-public-socials-outdated/, 'drafts must also retain public links rather than silently losing them');
+  assert.equal(postedPayloads.length, 0, 'the app must stop before uploading when the endpoint lacks the public-socials protocol');
+  publicSocialsProtocol = 1;
 
   state = emptyState();
   postedPayloads.length = 0;

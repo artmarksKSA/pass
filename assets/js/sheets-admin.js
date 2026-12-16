@@ -11,6 +11,7 @@ const STATUS_TO_KEY = {
   'جديد': 'pending',
   'قيد المراجعة': 'in_review',
   'بحاجة لاستكمال': 'needs_info',
+  'جارٍ الاعتماد': 'approving',
   'معتمد': 'approved',
   'معتذر عنه': 'rejected'
 };
@@ -92,7 +93,27 @@ export function readSheet({ key }) {
   return sheetRequest({ action: 'list', key });
 }
 
-export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false, saveInterviewPublication = false }) {
+async function approveSheetRequest({ key, requestId, note, cardNumber, publishInterviewSelection, onProgress }) {
+  const validate = (payload) => {
+    if (!payload?.ok) throw new Error(payload?.error || 'تعذر بدء اعتماد الطلب.');
+    if (payload.approvalProtocol !== 1) throw new Error('approval-protocol-not-deployed');
+    return payload;
+  };
+  let result = validate(await sheetRequest({
+    action: 'approval-start', key, requestId, note, cardNumber, publishInterviewSelection
+  }));
+  onProgress?.(result);
+  let steps = 0;
+  while (!result.complete) {
+    if (steps >= 1000) throw new Error('approval-progress-limit');
+    result = validate(await sheetRequest({ action: 'approval-step', key, requestId }));
+    onProgress?.(result);
+    steps += 1;
+  }
+  return result;
+}
+
+export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false, saveInterviewPublication = false, onProgress = null }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/applications/${encodeURIComponent(requestId)}`, {
       method: 'PATCH',
@@ -110,6 +131,12 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
   if (saveInterviewPublication) {
     return sheetRequest({ action: 'publish-interviews', key, requestId, publishInterviewSelection });
   }
+  if (saveNote) {
+    return sheetRequest({ action: 'update', key, requestId, note, cardNumber });
+  }
+  if (status === 'approve') {
+    return approveSheetRequest({ key, requestId, note, cardNumber, publishInterviewSelection, onProgress });
+  }
   return sheetRequest({
     action: 'update',
     key,
@@ -117,7 +144,7 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
     status: toSheetStatus(status),
     note,
     cardNumber,
-    publishInterviews: status === 'approve',
+    publishInterviews: false,
     publishInterviewSelection
   });
 }
@@ -365,6 +392,13 @@ export function mapSheetData(data) {
       id,
       source: 'sheet',
       status,
+      approvalProgress: row['تقدم الاعتماد'] && typeof row['تقدم الاعتماد'] === 'object'
+        ? {
+          processedFiles: safeCount(row['تقدم الاعتماد'].processedFiles),
+          totalFiles: safeCount(row['تقدم الاعتماد'].totalFiles),
+          failedFiles: safeCount(row['تقدم الاعتماد'].failedFiles)
+        }
+        : null,
       submittedAt: row['التاريخ'],
       profile: {
         displayName: bilingual(row['الاسم (عربي)'], row['الاسم (إنجليزي)']),

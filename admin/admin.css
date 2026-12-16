@@ -39,7 +39,6 @@
 .pwa-install-guide .pwa-online-note { color: var(--muted); font-size: 11.5px; }
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-block-end: 30px; border-block: 1px solid var(--line); }
 .stat-card { background: transparent; }
-.stat-card + .stat-card { border-inline-start: 1px solid var(--line); }
 .stat-card { display: grid; gap: 8px; justify-items: start; padding: 22px 24px; border-radius: 0; text-align: start; }
 .stat-card span { color: var(--muted); font-size: 14px; }
 .stat-card strong { color: var(--ink); font-family: var(--font-display); font-size: 38px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -76,6 +75,7 @@
 .status-pill.pending { color: #1F4D3A; background: #DCEAE3; }
 .status-pill.in_review { color: #022E24; background: #9FC3B2; }
 .status-pill.needs_info { color: #1F4D3A; background: #E7F1EC; }
+.status-pill.approving { color: #1E5461; background: #D9E5E3; }
 .status-pill.approved { color: #E7F1EC; background: #1F4D3A; }
 .status-pill.rejected { color: #7E2B28; background: #EBDAD6; }
 .detail-panel { min-height: 540px; }
@@ -84,6 +84,10 @@
 .detail-empty h2 { margin: 0 0 6px; color: var(--ink); font-family: var(--font-display); font-size: 22px; }
 .detail-empty p { max-width: 340px; margin: 0; font-size: 15px; }
 .detail-content { display: grid; gap: 22px; }
+.approval-progress { display: grid; gap: 6px; padding: 14px 16px; border-radius: 3px; background: var(--paper-deep); }
+.approval-progress strong { color: var(--petrol-deep); font-size: 14px; }
+.approval-progress p, .approval-progress small { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
+.approval-progress progress { width: 100%; height: 8px; accent-color: var(--petrol); }
 .detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 13px; padding-block-end: 12px; }
 .detail-top h2 { margin: 6px 0 3px; font-family: var(--font-display); font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
 .detail-id { color: var(--muted); font-size: 13px; direction: ltr; text-align: right; }
@@ -148,7 +152,7 @@
 .profile-link-box a { color: var(--terracotta-deep); font-size: 14px; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
 .remove-item:disabled { cursor: not-allowed; opacity: .5; }
 
-.artist-edits-notice { display: grid; gap: 16px; margin-block-end: 24px; padding: clamp(18px, 2.5vw, 26px); border: 1px solid var(--line); border-inline-start: 4px solid var(--terracotta); border-radius: var(--r-md); background: var(--surface); }
+.artist-edits-notice { display: grid; gap: 16px; margin-block-end: 24px; padding: clamp(18px, 2.5vw, 26px); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .artist-edits-notice[hidden] { display: none; }
 .artist-edits-notice-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .artist-edits-notice-heading h2 { display: flex; align-items: center; gap: 10px; margin: 4px 0; font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); }
@@ -173,7 +177,7 @@
 .artist-edit-compare strong { color: var(--ink); font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .artist-edit-review .detail-section h4 { margin: 0; font-size: 15px; }
 .artist-edit-review .review-items { max-height: 440px; overflow: auto; }
-.edit-private-note { margin: 0; padding: 10px 12px; border-inline-start: 2px solid var(--petrol); color: var(--muted); background: var(--surface-soft); font-size: 12px; line-height: 1.7; }
+.edit-private-note { margin: 0; padding: 10px 12px; color: var(--muted); background: var(--surface-soft); font-size: 12px; line-height: 1.7; }
 .artist-edit-review .card-number-field { padding-block-start: 12px; border-top: 1px solid var(--line); }
 .artist-edit-link-panel { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-soft); }
 .artist-edit-link-panel h3 { margin: 3px 0 4px; font-family: var(--font-display); font-size: 19px; }

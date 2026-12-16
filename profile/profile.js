@@ -2,7 +2,7 @@ import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209ak';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209ba';
+import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209bb';
 
 const siteBaseUrl = new URL('../', import.meta.url);
 const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bc', siteBaseUrl).href;
@@ -115,7 +115,9 @@ const strings = {
     unknownIssuer: 'جهة الإصدار غير محددة',
     artistWebsite: 'موقع الفنان',
     socialFallback: 'رابط الفنان',
-    socialLinksLabel: 'روابط التواصل الاجتماعي',
+    socialLinksLabel: 'روابط التواصل',
+    socialWhatsapp: 'واتساب',
+    socialEmail: 'البريد الإلكتروني العام',
     socialInstagram: 'إنستغرام',
     socialX: 'إكس',
     socialFacebook: 'فيسبوك',
@@ -127,6 +129,8 @@ const strings = {
     socialWebsite: 'موقع الفنان',
     socialStore: 'المتجر الإلكتروني',
     socialsKicker: 'مواقع التواصل',
+    demoNoticeTitle: 'عرض تجريبي',
+    demoNoticeText: 'هذا ملف افتراضي؛ الفنان والأعمال والشهادات والروابط المعروضة أمثلة خيالية وليست سجلات حقيقية.',
     socialsEmpty: 'لا توجد روابط تواصل مضافة.',
     viewCertificate: 'عرض الشهادة',
     copySuccess: 'نُسخ رابط الملف.',
@@ -222,7 +226,9 @@ const strings = {
     unknownIssuer: 'Issuer not specified',
     artistWebsite: 'Artist website',
     socialFallback: 'Artist link',
-    socialLinksLabel: 'Social media links',
+    socialLinksLabel: 'Contact links',
+    socialWhatsapp: 'WhatsApp',
+    socialEmail: 'Public email',
     socialInstagram: 'Instagram',
     socialX: 'X',
     socialFacebook: 'Facebook',
@@ -234,6 +240,8 @@ const strings = {
     socialWebsite: 'Artist website',
     socialStore: 'Online store',
     socialsKicker: 'Social links',
+    demoNoticeTitle: 'Demo profile',
+    demoNoticeText: 'This is a fictional sample. The artist, artworks, certificates, and links are examples—not real records.',
     socialsEmpty: 'No social links added.',
     viewCertificate: 'View certificate',
     copySuccess: 'Profile link copied.',
@@ -440,6 +448,8 @@ const socialIcons = {
   facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.4V2.2H14c-2.9 0-4 2.1-4 4.3v2H7.5V12H10v9.8h4V12h2.9l.4-3.5H14Z"/></svg>',
   behance: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.6 11.4c1-.5 1.6-1.4 1.6-2.6 0-2.3-1.8-3.1-3.9-3.1H2v12.6h5.5c2.2 0 4.3-1 4.3-3.5 0-1.6-.8-2.9-2.2-3.4ZM4.8 8h2.3c.9 0 1.6.3 1.6 1.3 0 .9-.6 1.3-1.5 1.3h-2.4V8Zm2.6 8H4.8v-3.2h2.7c1.1 0 1.8.5 1.8 1.7 0 1.1-.8 1.5-1.9 1.5ZM21.9 13c0-2.8-1.6-5-4.5-5-2.8 0-4.7 2.1-4.7 4.9 0 2.9 1.8 4.8 4.7 4.8 2.2 0 3.7-1 4.3-3h-2.4c-.3.9-1 1.2-1.9 1.2-1.3 0-2.1-.8-2.2-2.1h6.7V13Zm-6.7-1c.2-1.1.9-1.8 2.1-1.8 1.3 0 1.9.8 2 1.8h-4.1ZM18.6 6.2h-4.4v1.5h4.4V6.2Z"/></svg>',
   snapchat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c3.2 0 5.4 2.3 5.4 5.6 0 .7 0 1.4-.1 2 .4.2.8.1 1.2-.1.5-.2 1.1 0 1.2.4.2.5-.2.9-.8 1.2-.6.3-1.4.5-1.6 1.2-.1.4 0 .9.4 1.5.7 1.2 1.9 2.2 3.3 2.4-.1.7-1.1 1.1-2.3 1.3-.2.3-.3.8-.5 1-.9-.1-1.8-.3-2.7 0-.9.2-1.6.9-2.5.9s-1.6-.7-2.5-.9c-.9-.3-1.8-.1-2.7 0-.2-.2-.3-.7-.5-1-1.2-.2-2.2-.6-2.3-1.3 1.4-.2 2.6-1.2 3.3-2.4.4-.6.5-1.1.4-1.5-.2-.7-1-.9-1.6-1.2-.6-.3-1-.7-.8-1.2.1-.4.7-.6 1.2-.4.4.2.8.3 1.2.1-.1-.6-.1-1.3-.1-2 0-3.3 2.2-5.6 5.4-5.6Z"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 11.8a8.2 8.2 0 0 1-12.2 7.1L3 20l1.2-4.8a8.2 8.2 0 1 1 16 0Z"/><path d="M8.7 7.1c-.4-.2-.8-.1-1.1.2-.5.5-.8 1.1-.8 1.9 0 2.2 2.4 4.6 2.8 5 .4.4 2.8 2.8 5 2.8.8 0 1.4-.3 1.9-.8.3-.3.4-.7.2-1.1l-.9-1.5c-.2-.3-.5-.4-.8-.3l-1.3.5a9.4 9.4 0 0 1-3.7-3.7l.5-1.3c.1-.3 0-.6-.3-.8L8.7 7.1Z"/></svg>',
+  email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
   store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16l-1 12H5L4 9Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/><path d="M9 13v.01M15 13v.01"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.6 1.6"/><path d="M13.5 10.5a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.6-1.6"/></svg>'
 };
@@ -450,14 +460,36 @@ function socialIcon(platform) {
 
 function socialLabel(platform) {
   const key = `social${String(platform).charAt(0).toUpperCase()}${String(platform).slice(1)}`;
-  return t(key);
+  return t(key) || t('socialFallback');
+}
+
+function safeSocialHref(item) {
+  const platform = String(item?.platform || '').trim().toLowerCase();
+  const value = String(item?.url || '').trim();
+  if (platform === 'email') {
+    const email = value.replace(/^mailto:/i, '').trim();
+    return /^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(email)
+      ? `mailto:${email.toLowerCase()}` : '';
+  }
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return '';
+    if (platform === 'whatsapp' && (url.hostname !== 'wa.me' || !/^\/\d{7,15}\/?$/.test(url.pathname) || url.search || url.hash)) return '';
+    return url.href;
+  } catch {
+    return '';
+  }
 }
 
 function renderSocials(socials) {
   if (!Array.isArray(socials)) return '';
-  const allowed = socials.filter((item) => item && typeof item.url === 'string' && /^https:\/\//i.test(item.url));
+  const allowed = socials.map((item) => ({ ...item, href: safeSocialHref(item) })).filter((item) => item.href);
   if (!allowed.length) return '';
-  return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => `<a class="social-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(socialLabel(item.platform))}" title="${escapeHtml(socialLabel(item.platform))}"><span class="social-icon">${socialIcon(item.platform)}</span></a>`).join('')}</div>`;
+  return `<div class="social-links" aria-label="${escapeHtml(t('socialLinksLabel'))}">${allowed.map((item) => {
+    const externalAttrs = item.href.startsWith('https:') ? ' target="_blank" rel="noopener noreferrer"' : '';
+    const label = socialLabel(item.platform);
+    return `<a class="social-link" href="${escapeHtml(item.href)}"${externalAttrs} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"><span class="social-icon">${socialIcon(item.platform)}</span></a>`;
+  }).join('')}</div>`;
 }
 
 function collectionItems(artist, kind) {
@@ -585,7 +617,12 @@ function renderProfile(artist) {
     ? `<img src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(t('portraitAlt'))}" fetchpriority="high" />`
     : `<div class="artist-portrait-placeholder" aria-hidden="true"><img src="${escapeHtml(artistPortraitFallbackUrl)}" alt="" data-artist-icon-fallback /></div>`;
   const socials = Array.isArray(artist.socials)
-    ? artist.socials.filter((item) => item && typeof item.url === 'string' && /^https:\/\//i.test(item.url))
+    ? artist.socials.filter((item) => {
+      if (!item || typeof item.url !== 'string') return false;
+      return String(item.platform || '').trim().toLowerCase() === 'email'
+        ? /^mailto:/i.test(item.url)
+        : /^https:\/\//i.test(item.url);
+    })
     : [];
   const socialLinks = renderSocials(socials);
   const socialMount = document.querySelector('[data-profile-social-links]');

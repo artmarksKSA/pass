@@ -1,6 +1,6 @@
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ak';
+import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209al';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -22,7 +22,7 @@ const KEY_PERSISTENT = 'basamat.admin.key.persistent';
 const searchInput = document.querySelector('#application-search');
 const filterInput = document.querySelector('#status-filter');
 const state = { applications: [], artists: [], pendingEdits: [], selectedId: null, selectedEditId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar', mode: 'sheets' };
-const statusLabels = { pending: 'جديد', in_review: 'قيد المراجعة', needs_info: 'بحاجة لاستكمال', approved: 'معتمد', rejected: 'معتذر عنه' };
+const statusLabels = { pending: 'جديد', in_review: 'قيد المراجعة', needs_info: 'بحاجة لاستكمال', approving: 'جارٍ اعتماد الملفات', approved: 'معتمد', rejected: 'معتذر عنه' };
 const contentLabels = {
   ar: {
     request: 'طلب فنان', artist: 'فنان', work: 'عمل فني', certificate: 'شهادة', interview: 'مقابلة', release: 'إصدار', issuer: 'جهة الإصدار غير محددة',
@@ -144,9 +144,11 @@ function gateMessage(error) {
   if (error === 'admin-key-missing') return 'لم يُضبط مفتاح الإدارة بعد. أضف ADMIN_KEY في Script Properties داخل مشروع Apps Script.';
   if (error === 'admin-key-invalid') return 'المفتاح غير صحيح. تأكد منه ثم أعد المحاولة.';
   if (error === 'sheets-not-configured') return 'رابط الشيت غير مضبوط في الموقع (assets/js/sheets-config.js).';
-  if (error === 'sheets-timeout') return 'استغرق الاتصال وقتًا طويلًا. أعد المحاولة.';
+  if (error === 'sheets-timeout') return 'استغرق الاتصال وقتًا طويلًا. أعد المحاولة أو استأنف الاعتماد من تفاصيل الطلب؛ تقدّم الملفات محفوظ.';
   if (error === 'sheets-network') return 'تعذر الوصول إلى الشيت. تحقق من الاتصال ثم أعد المحاولة.';
   if (error === 'sheets-script-invalid') return 'سكربت الشيت لم يُحدَّث بعد. الصق آخر نسخة من Code.gs وأعد نشرها، ثم أعد المحاولة.';
+  if (error === 'approval-protocol-not-deployed') return 'نسخة Apps Script المنشورة لا تدعم الاعتماد التدريجي بعد. الصق آخر نسخة من Code.gs وانشر إصدارًا جديدًا، ثم أعد المحاولة.';
+  if (error === 'approval-progress-limit') return 'تجاوز الاعتماد عدد الدفعات المتوقع. حدّث اللوحة واستأنف الاعتماد من تفاصيل الطلب.';
   return 'تعذر الاتصال بالشيت. أعد المحاولة.';
 }
 
@@ -198,7 +200,7 @@ function statusPill(status) {
 
 function updateSummary() {
   const pending = state.applications.filter((app) => app.status === 'pending').length;
-  const review = state.applications.filter((app) => ['in_review', 'needs_info'].includes(app.status)).length;
+  const review = state.applications.filter((app) => ['in_review', 'needs_info', 'approving'].includes(app.status)).length;
   const active = state.artists.filter((artist) => artist.active).length;
   document.querySelector('#count-pending').textContent = String(pending);
   document.querySelector('#count-review').textContent = String(review);
@@ -260,12 +262,15 @@ function renderList() {
   }
 }
 
-const socialNames = { instagram: 'إنستغرام', x: 'إكس', facebook: 'فيسبوك', linkedin: 'لينكدإن', youtube: 'يوتيوب', tiktok: 'تيك توك', behance: 'بيهانس', snapchat: 'سناب شات', website: 'الموقع', store: 'المتجر الإلكتروني' };
+const socialNames = { instagram: 'إنستغرام', x: 'إكس', facebook: 'فيسبوك', linkedin: 'لينكدإن', youtube: 'يوتيوب', tiktok: 'تيك توك', behance: 'بيهانس', snapchat: 'سناب شات', website: 'الموقع', store: 'المتجر الإلكتروني', whatsapp: 'واتساب العام', email: 'البريد العام' };
 
 function renderSocials(socials) {
   const list = (Array.isArray(socials) ? socials : []).filter((item) => item?.url);
-  if (!list.length) return renderField('روابط الفنان', '—');
-  return `<div class="detail-value detail-socials"><span>روابط الفنان</span><div class="detail-social-links">${list.map((item) => `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(socialNames[item.platform] || item.platform)}</a>`).join('')}</div></div>`;
+  if (!list.length) return renderField('روابط الفنان العامة', '—');
+  return `<div class="detail-value detail-socials"><span>روابط الفنان العامة</span><div class="detail-social-links">${list.map((item) => {
+    const externalAttrs = String(item.url).startsWith('https:') ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return `<a href="${escapeHtml(item.url)}"${externalAttrs}>${escapeHtml(socialNames[item.platform] || item.platform)}</a>`;
+  }).join('')}</div></div>`;
 }
 
 function renderField(label, value, direction = '') {
@@ -387,17 +392,32 @@ function renderDetail(app) {
     ?? pendingEdit?.baseExhibitionCount
     ?? app.profile?.exhibitionCount
     ?? 0;
+  const isApprovalInProgress = app.status === 'approving';
+  const approvalProgress = app.approvalProgress || {};
+  const processedFiles = Math.max(0, Number(approvalProgress.processedFiles) || 0);
+  const totalFiles = Math.max(0, Number(approvalProgress.totalFiles) || 0);
+  const failedFiles = Math.max(0, Number(approvalProgress.failedFiles) || 0);
+  const progressPercent = totalFiles ? Math.min(100, Math.round((processedFiles / totalFiles) * 100)) : 0;
+  const approvalProgressMarkup = isApprovalInProgress
+    ? `<aside class="approval-progress" role="status"><strong>اعتماد البطاقة قيد التنفيذ</strong><p>${totalFiles ? `تمت معالجة صلاحيات ${processedFiles} من ${totalFiles} ملفًا عامًا.` : 'جارٍ تجهيز البطاقة وملفاتها.'}${failedFiles ? ` تعذّر تحديث صلاحيات ${failedFiles} ملف حتى الآن.` : ''}</p><progress max="100" value="${progressPercent}" aria-label="تقدم نشر الملفات"></progress><small>يمكنك استئناف الاعتماد لاحقًا؛ لن تُعاد معالجة الملفات المكتملة.</small></aside>`
+    : '';
+  const reviewActions = isApprovalInProgress
+    ? '<button class="button button-primary" type="button" data-review-action="approve">استئناف اعتماد البطاقة</button>'
+    : artist || app.status === 'approved'
+      ? '<button class="button button-secondary" type="button" data-save-note>حفظ رقم البطاقة والملاحظة</button>'
+      : '<button class="button button-secondary" type="button" data-review-action="in_review">بدء المراجعة</button><button class="button button-secondary" type="button" data-review-action="needs_info">طلب استكمال</button><button class="button button-primary" type="button" data-review-action="approve">اعتماد وإنشاء بطاقة</button><button class="button button-danger" type="button" data-review-action="rejected">اعتذار</button>';
   detailMount.innerHTML = `<article class="detail-content" data-current-application="${escapeHtml(app.id)}">
     <header class="detail-top"><div><span class="eyebrow">تفاصيل الطلب</span><h2>${escapeHtml(pick(app.profile?.displayName) || contentLabel('request'))}</h2><span class="detail-id" dir="ltr">${escapeHtml(app.id)}</span></div>${statusPill(app.status)}</header>
+    ${approvalProgressMarkup}
     <section class="detail-section"><h3>معلومات الفنان</h3>${profileImageThumb}<div class="detail-grid">${app.submittedAt ? renderField('تاريخ الطلب', app.submittedAt) : ''}${renderField('الاسم الفني', pick(app.profile?.displayName))}${renderField('التخصص', pick(app.profile?.specialty))}${renderField('المدينة', pick(app.profile?.city))}${renderField('عدد المعارض', String(publishedExhibitionCount))}${renderField('البريد — خاص', app.contact?.email, 'ltr')}${renderField('الجوال — خاص', app.contact?.phone, 'ltr')}${renderSocials(app.profile?.socials)}</div>${pick(app.profile?.bio) ? `<p class="detail-copy">${escapeHtml(pick(app.profile?.bio))}</p>` : ''}</section>
     <section class="detail-section"><h3>الأعمال المرفوعة (${workItems.length})</h3><div class="review-items">${workItems.length ? workItems.map((item, index) => renderReviewItem(item, 'work', index, { publishable: app.status !== 'approved' && app.source !== 'sheet', publicationMode: 'approval' })).join('') : '<p class="empty-review">لا توجد أعمال مرفقة.</p>'}</div></section>
     <section class="detail-section"><h3>الشهادات والمستندات (${certificateItems.length})</h3><div class="review-items">${certificateItems.length ? certificateItems.map((item, index) => renderReviewItem(item, 'certificate', index, { publishable: app.status !== 'approved' && app.source !== 'sheet', publicationMode: 'approval' })).join('') : '<p class="empty-review">لم يرفق الفنان شهادات.</p>'}</div></section>
-    <section class="detail-section" data-application-interviews><h3>المقابلات (${interviewItems.length})</h3><div class="review-items">${interviewItems.length ? interviewItems.map((item, index) => renderReviewItem(item, 'interview', index, { publishable: true, defaultPublic: app.status !== 'approved', publicationMode: app.status === 'approved' ? 'saved' : 'approval' })).join('') : '<p class="empty-review">لا توجد مقابلات مرفقة.</p>'}</div>${app.status === 'approved' && interviewItems.length ? '<div class="interview-publication-actions"><button class="button button-secondary" type="button" data-save-interviews>حفظ حالة نشر المقابلات</button></div>' : ''}</section>
+    <section class="detail-section" data-application-interviews><h3>المقابلات (${interviewItems.length})</h3><div class="review-items">${interviewItems.length ? interviewItems.map((item, index) => renderReviewItem(item, 'interview', index, { publishable: !isApprovalInProgress, defaultPublic: app.status !== 'approved' && !isApprovalInProgress, publicationMode: app.status === 'approved' ? 'saved' : 'approval' })).join('') : '<p class="empty-review">لا توجد مقابلات مرفقة.</p>'}</div>${app.status === 'approved' && interviewItems.length ? '<div class="interview-publication-actions"><button class="button button-secondary" type="button" data-save-interviews>حفظ حالة نشر المقابلات</button></div>' : ''}</section>
     <section class="detail-section"><h3>إصدارات الفنان (${releaseItems.length})</h3><div class="review-items">${releaseItems.length ? releaseItems.map((item, index) => renderReviewItem(item, 'release', index, { publishable: false })).join('') : '<p class="empty-review">لا توجد إصدارات مرفقة.</p>'}</div>${releaseItems.length ? `<p class="edit-private-note">${app.status === 'approved' ? 'الإصدارات ظاهرة في الملف العام.' : 'ستظهر جميع الإصدارات في الملف العام عند اعتماد الطلب.'}</p>` : ''}</section>
     ${issued ? renderIssuedCard(issued) : ''}
     ${pendingEdit ? renderArtistEditReview(pendingEdit, app) : ''}
     ${issued ? renderArtistEditLinkPanel(app.id) : ''}
-    <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور">${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${artist || app.status === 'approved' ? `<button class="button button-secondary" type="button" data-save-note>حفظ رقم البطاقة والملاحظة</button>` : `<button class="button button-secondary" type="button" data-review-action="in_review">بدء المراجعة</button><button class="button button-secondary" type="button" data-review-action="needs_info">طلب استكمال</button><button class="button button-primary" type="button" data-review-action="approve">اعتماد وإنشاء بطاقة</button><button class="button button-danger" type="button" data-review-action="rejected">اعتذار</button>`}</div></section>
+    <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist || isApprovalInProgress ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور" ${isApprovalInProgress ? 'disabled' : ''}>${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${reviewActions}</div></section>
     ${issued ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
   </article>`;
   hydrateThumbnails(detailMount);
@@ -622,6 +642,106 @@ async function apiPatch(path, payload) {
   return result;
 }
 
+function upsertArtist(artist) {
+  if (!artist?.id) return;
+  const index = state.artists.findIndex((entry) => entry.id === artist.id);
+  const next = {
+    ...(index >= 0 ? state.artists[index] : {}),
+    ...artist,
+    source: artist.source || state.artists[index]?.source || 'mock'
+  };
+  if (index >= 0) state.artists[index] = next;
+  else state.artists.push(next);
+}
+
+function syncReviewedApplication(app, result, { action = '', note, publishInterviewIds = [] } = {}) {
+  const source = app.source;
+  if (result?.application && typeof result.application === 'object') {
+    Object.assign(app, result.application);
+  }
+  app.source = source;
+  if (action) app.status = action === 'approve' ? 'approved' : action;
+  if (note !== undefined) app.reviewNote = note;
+  if (result?.cardNumber) app.cardNumber = result.cardNumber;
+  if (result?.approvedAt) app.approvedAt = result.approvedAt;
+  if (result?.expiresAt) app.expiresAt = result.expiresAt;
+
+  if (action === 'approve') {
+    app.approvalProgress = null;
+    const selectedIds = new Set(Array.isArray(result?.publishInterviewIds) ? result.publishInterviewIds : publishInterviewIds);
+    if (source === 'sheet') {
+      app.works = (app.works || []).map((item) => ({ ...item, public: true }));
+      app.interviews = (app.interviews || []).map((item) => ({ ...item, public: selectedIds.has(item.id) }));
+      app.releases = (app.releases || []).map((item) => ({ ...item, public: true }));
+    }
+    app.artistId = result?.artist?.id || app.artistId || (source === 'sheet' ? app.id : null);
+  }
+
+  if (result?.artist) {
+    upsertArtist({ ...result.artist, source: result.artist.source || source });
+  } else if (action === 'approve' && source === 'sheet' && app.cardNumber) {
+    upsertArtist({
+      id: app.id,
+      cardNumber: app.cardNumber,
+      active: app.accountActive !== false,
+      applicationId: app.id,
+      profile: app.profile,
+      source: 'sheet'
+    });
+  }
+
+  updateSummary();
+  renderArtistEditsNotice();
+  renderList();
+  renderCards();
+}
+
+function adminErrorMessage(error) {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'approval-protocol-not-deployed' || message === 'approval-progress-limit') return gateMessage(message);
+  if (message === 'sheets-timeout') return 'استغرق الاتصال وقتًا طويلًا. إذا كان الإجراء اعتمادًا، حدّث اللوحة واستأنفه من تفاصيل الطلب؛ أما بقية التغييرات فتحقق منها قبل الإعادة.';
+  if (message === 'sheets-network' || message === 'sheets-script-invalid') return gateMessage(message);
+  return message || 'تعذر حفظ القرار.';
+}
+
+function updateApprovalProgressView(app, progress) {
+  const wasApproving = app.status === 'approving';
+  app.status = 'approving';
+  app.approvalProgress = {
+    processedFiles: Math.max(0, Number(progress.processedFiles) || 0),
+    totalFiles: Math.max(0, Number(progress.totalFiles) || 0),
+    failedFiles: Math.max(0, Number(progress.failedFiles) || 0)
+  };
+  if (!wasApproving && state.filter !== 'all' && state.filter !== 'approving') {
+    state.filter = 'all';
+    filterInput.value = 'all';
+    renderList();
+  }
+  updateSummary();
+  const listItem = listMount.querySelector(`[data-select-application="${CSS.escape(app.id)}"]`);
+  const statusPills = [listItem?.querySelector('.status-pill'), detailMount.querySelector('.detail-top .status-pill')];
+  statusPills.forEach((pill) => {
+    if (!pill) return;
+    pill.className = 'status-pill approving';
+    pill.textContent = statusLabels.approving;
+  });
+  let banner = detailMount.querySelector('.approval-progress');
+  if (!banner) {
+    banner = document.createElement('aside');
+    banner.className = 'approval-progress';
+    banner.setAttribute('role', 'status');
+    banner.innerHTML = '<strong></strong><p></p><progress max="100" value="0" aria-label="تقدم نشر الملفات"></progress><small></small>';
+    detailMount.querySelector('.detail-top')?.insertAdjacentElement('afterend', banner);
+  }
+  const { processedFiles, totalFiles, failedFiles } = app.approvalProgress;
+  const progressBar = banner.querySelector('progress');
+  banner.querySelector('strong').textContent = 'اعتماد البطاقة قيد التنفيذ';
+  banner.querySelector('p').textContent = `${totalFiles ? `تمت معالجة صلاحيات ${processedFiles} من ${totalFiles} ملفًا عامًا.` : 'جارٍ تجهيز البطاقة وملفاتها.'}${failedFiles ? ` تعذّر تحديث صلاحيات ${failedFiles} ملف حتى الآن.` : ''}`;
+  progressBar.value = totalFiles ? Math.min(100, Math.round((processedFiles / totalFiles) * 100)) : 0;
+  banner.querySelector('small').textContent = 'يمكنك استئناف الاعتماد لاحقًا؛ لن تُعاد معالجة الملفات المكتملة.';
+  detailMount.querySelectorAll('.review-form button').forEach((button) => { button.disabled = true; });
+}
+
 async function reviewApplication(action) {
   const id = state.selectedId;
   const app = state.applications.find((entry) => entry.id === id);
@@ -643,45 +763,74 @@ async function reviewApplication(action) {
   const buttons = form.querySelectorAll('button');
   buttons.forEach((button) => { button.disabled = true; });
   try {
+    let result;
     if (app.source === 'sheet') {
-      const result = await writeSheet({
+      result = await writeSheet({
         key: storedKey(),
         requestId: id,
         status: action,
         note: payload.reviewNote,
         cardNumber: payload.cardNumber,
         publishInterviewIds: payload.publishInterviewIds || [],
-        publishInterviewSelection: payload.publishInterviewSelection || ''
+        publishInterviewSelection: payload.publishInterviewSelection || '',
+        onProgress: action === 'approve' ? (progress) => {
+          if (progress.complete) return;
+          updateApprovalProgressView(app, progress);
+          const completed = Number(progress.processedFiles) || 0;
+          const total = Number(progress.totalFiles) || 0;
+          const failures = Number(progress.failedFiles) || 0;
+          announce(`جارٍ اعتماد الملف: تمت معالجة صلاحيات ${completed} من ${total} ملفًا.${failures ? ` تعذّر تحديث ${failures} ملف حتى الآن.` : ''} يمكنك استئناف العملية لاحقًا إذا انقطع الاتصال.`);
+        } : null
       });
-      if (!result?.ok) throw new Error(gateMessage(result?.error));
+      if (!result?.ok) throw new Error(result?.error || 'تعذر حفظ قرار المراجعة.');
     } else {
-      const result = await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, payload);
-      if (result.artist?.id) state.selectedId = id;
+      result = await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, payload);
     }
-    await loadDashboard();
-    announce(action === 'approve' ? 'تم الاعتماد؛ رقم البطاقة والرابط وQR جاهزة في تفاصيل الطلب وقائمة البطاقات.' : 'تم حفظ قرار المراجعة في الشيت.');
+    syncReviewedApplication(app, result, {
+      action,
+      note: payload.reviewNote,
+      publishInterviewIds: payload.publishInterviewIds || []
+    });
+    const failures = Number(result?.failedFiles) || 0;
+    if (action === 'approve' && failures) {
+      announce(`اكتمل اعتماد الفنان، لكن تعذّر تحديث صلاحيات ${failures} ملف في Drive؛ راجعها يدويًا.`, true);
+    } else {
+      announce(action === 'approve'
+        ? 'تم الاعتماد؛ رقم البطاقة والرابط ورمز QR جاهزة.'
+        : 'تم حفظ قرار المراجعة.');
+    }
   } catch (error) {
-    announce(error instanceof Error ? error.message : 'تعذر حفظ القرار.', true);
-    buttons.forEach((button) => { button.disabled = false; });
+    announce(adminErrorMessage(error), true);
+    if (action === 'approve' && app.status === 'approving') {
+      renderList();
+      renderCards();
+    } else {
+      buttons.forEach((button) => { if (button.isConnected) button.disabled = false; });
+    }
   }
 }
 
 async function saveReviewNote() {
   const id = state.selectedId;
   const app = state.applications.find((entry) => entry.id === id);
+  if (!app) return;
   const note = detailMount.querySelector('[data-review-note]')?.value.trim() || '';
   const cardNumber = detailMount.querySelector('[data-card-number]')?.value.trim() || '';
+  const button = detailMount.querySelector('[data-save-note]');
+  if (button) button.disabled = true;
   try {
-    if (app?.source === 'sheet') {
-      const result = await writeSheet({ key: storedKey(), requestId: id, status: app.status, note, cardNumber });
-      if (!result?.ok) throw new Error(gateMessage(result?.error));
+    let result;
+    if (app.source === 'sheet') {
+      result = await writeSheet({ key: storedKey(), requestId: id, note, cardNumber, saveNote: true });
+      if (!result?.ok) throw new Error(result?.error || 'تعذر حفظ الملاحظة.');
     } else {
-      await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, { action: 'save_note', reviewNote: note });
+      result = await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, { action: 'save_note', reviewNote: note });
     }
-    await loadDashboard();
-    announce('تم حفظ الملاحظة الداخلية في الشيت.');
+    syncReviewedApplication(app, result, { note });
+    announce('تم حفظ الملاحظة الداخلية.');
   } catch (error) {
-    announce(error instanceof Error ? error.message : 'تعذر حفظ الملاحظة.', true);
+    announce(adminErrorMessage(error), true);
+    if (button?.isConnected) button.disabled = false;
   }
 }
 
@@ -697,22 +846,25 @@ async function saveInterviewPublication() {
   const button = section.querySelector('[data-save-interviews]');
   if (button) button.disabled = true;
   try {
+    let result;
     if (app.source === 'sheet') {
-      const result = await writeSheet({
+      result = await writeSheet({
         key: storedKey(), requestId: id, publishInterviewIds, publishInterviewSelection,
         saveInterviewPublication: true
       });
-      if (!result?.ok) throw new Error(gateMessage(result?.error));
+      if (!result?.ok) throw new Error(result?.error || 'تعذر حفظ حالة نشر المقابلات.');
     } else {
-      await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, {
+      result = await apiPatch(`/api/admin/applications/${encodeURIComponent(id)}`, {
         action: 'publish_interviews', publishInterviewIds
       });
     }
-    await loadDashboard();
+    const selected = new Set(Array.isArray(result?.publishInterviewIds) ? result.publishInterviewIds : publishInterviewIds);
+    app.interviews = (app.interviews || []).map((item) => ({ ...item, public: selected.has(item.id) }));
+    syncReviewedApplication(app, result);
     announce('تم حفظ حالة نشر المقابلات.');
   } catch (error) {
-    announce(error instanceof Error ? error.message : 'تعذر حفظ حالة نشر المقابلات.', true);
-    if (button) button.disabled = false;
+    announce(adminErrorMessage(error), true);
+    if (button?.isConnected) button.disabled = false;
   }
 }
 

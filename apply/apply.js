@@ -1,5 +1,5 @@
-import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cc';
-import { loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209cc';
+import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cd';
+import { loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209cd';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
 const form = document.querySelector('#application-form');
@@ -81,6 +81,7 @@ const objectUrls = new Set();
 const maxFileSize = 5 * 1024 * 1024;
 const maxInterviews = 500;
 const maxReleases = 500;
+const socialPlatforms = ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store'];
 let interviewSequence = 0;
 let releaseSequence = 0;
 let workSequence = 0;
@@ -157,9 +158,9 @@ const strings = {
     step5: 'إصداراتك',
     step6: 'التواصل',
     contactTitle: 'التواصل',
-    contactHint: 'أضف روابط حساباتك، ثم بيانات خاصة لتواصل فريق بصمات فن معك.',
+    contactHint: 'أضف طرق التواصل التي تريد إظهارها للزوار؛ البريد العام ورابط واتساب والروابط الاجتماعية ستظهر بعد اعتماد الطلب. بريد الطلب والجوال أدناه للإدارة فقط.',
     privacyStrong: 'الخصوصية واعتماد النشر.',
-    privacyText: 'تراجع الإدارة المعلومات والملفات قبل نشرها. لا تظهر بيانات التواصل الخاصة بالفنان عند المسح، ولا تُنشر ملفات الشهادات المرفقة تلقائيًا؛ يظهر للزائر فقط ما تعتمده الإدارة للنشر.',
+    privacyText: 'تراجع الإدارة المعلومات والملفات قبل نشرها. يبقى بريد الطلب والجوال الخاصان مخفيين؛ أما البريد العام ورابط واتساب اللذان تضيفهما هنا فيظهران للزوار بعد اعتماد الطلب. لا تُنشر ملفات الشهادات تلقائيًا.',
     artistDetailsTitle: 'بيانات الفنان',
     artistDetailsHint: 'هذه المعلومات تكوّن مقدمة ملفك العام.',
     artistImageTitle: 'صورة شخصية أو شعار',
@@ -176,7 +177,10 @@ const strings = {
     bioPh: 'اكتب نبذة موجزة عن تجربتك الفنية…',
     exhibitionCount: 'عدد المعارض التي شاركت فيها',
     exhibitionCountHint: 'أدخل 0 إذا لم تشارك في معارض. سيظهر العدد في ملخص ملفك العام.',
-    socialsTitle: 'حسابات التواصل (اختياري)',
+    socialsTitle: 'روابط التواصل العامة (اختياري)',
+    publicWhatsapp: 'رابط واتساب العام',
+    publicEmail: 'البريد الإلكتروني العام',
+    publicWhatsappInvalid: 'أدخل رابط واتساب بصيغة https://wa.me/ متبوعًا برقم الهاتف مع رمز الدولة.',
     instagram: 'إنستغرام',
     x: 'إكس',
     facebook: 'فيسبوك',
@@ -188,7 +192,7 @@ const strings = {
     website: 'موقع الفنان',
     onlineStore: 'المتجر الإلكتروني',
     privateTitle: 'بيانات التواصل — للإدارة فقط',
-    privateHint: 'لن تظهر في صفحة الفنان عند مسح البطاقة.',
+    privateHint: 'يبقى بريد الطلب ورقم الجوال خاصين بالإدارة ولا يظهران عند مسح البطاقة.',
     email: 'البريد الإلكتروني',
     phone: 'رقم الجوال',
     worksTitle: 'الأعمال الفنية',
@@ -224,7 +228,7 @@ const strings = {
     interviewUrlHint: 'الصق رابطًا عامًا يبدأ بـ https://.',
     removeInterview: 'إزالة الظهور الإعلامي',
     interviewNumber: (number) => `الظهور الإعلامي ${number}`,
-    consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعة فريق بصمات فن ونشر ما تعتمده الإدارة فقط. أعلم أن بيانات التواصل لا تظهر عند مسح البطاقة.',
+    consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها ونشر ما تعتمده الإدارة. إذا أضفت بريدًا عامًا أو رابط واتساب، أوافق على ظهورهما للزوار بعد اعتماد الطلب؛ ويبقى بريد الطلب والجوال الخاصان بالإدارة مخفيين.',
     draftToolsTitle: 'تنبيه',
     draftPrivacy: 'خدمة المسودات معتمدة لكنها غير منشورة أو مفعّلة بعد. لن تُرسل بيانات المسودة أو مرفقاتها حتى نشر Apps Script وتفعيل الخدمة والتحقق منها.',
     draftPrivacyEnabled: 'تظل المسودة غير المعتمدة قابلة للاستعادة لمدة 30 يومًا من آخر حفظ مكتمل.',
@@ -301,6 +305,7 @@ const strings = {
     uploadProtocolOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم قوائم الأعمال والشهادات الكبيرة.',
     interviewLinksOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم روابط الحضور الإعلامي.',
     releaseLinksOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم إصدارات الفنان.',
+    publicSocialsOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم البريد العام وروابط واتساب. لم يُرسل الطلب بعد.',
     applicationItemLimit: 'حد الظهور الإعلامي والإصدارات 500 لكل نوع. لا يوجد حد عددي ثابت للأعمال والشهادات؛ وتبقى الملفات خاضعة لحجم الملف وسعة التخزين المتاحة.',
     submitError: 'تعذر إرسال الطلب. حاول مرة أخرى.',
     unexpectedError: 'حدث خطأ غير متوقع.'
@@ -353,9 +358,9 @@ const strings = {
     step5: 'Releases',
     step6: 'Contact',
     contactTitle: 'Contact',
-    contactHint: 'Add your social links, then private details so the Basamat Fann team can contact you.',
+    contactHint: 'Add the contact methods you want visitors to see. Public email, WhatsApp, and social links appear after the application is approved; the application email and mobile number below are admin-only.',
     privacyStrong: 'Privacy and publication approval.',
-    privacyText: 'The team reviews information and files before publication. Contact details stay private, and certificate uploads are not published automatically; scanned pages show only content approved for publication.',
+    privacyText: 'The team reviews information and files before publication. Your application email and private mobile number stay hidden; any public email or WhatsApp link entered here appears to visitors only after approval. Certificate uploads are not published automatically.',
     artistDetailsTitle: 'Artist details',
     artistDetailsHint: 'This information introduces your public profile.',
     artistImageTitle: 'Personal photo or logo',
@@ -372,7 +377,10 @@ const strings = {
     bioPh: 'Write a brief note about your artistic experience…',
     exhibitionCount: 'Number of exhibitions you have participated in',
     exhibitionCountHint: 'Enter 0 if you have not participated in any exhibitions. This count appears on your public profile.',
-    socialsTitle: 'Social accounts (optional)',
+    socialsTitle: 'Public contact links (optional)',
+    publicWhatsapp: 'Public WhatsApp link',
+    publicEmail: 'Public email address',
+    publicWhatsappInvalid: 'Use a WhatsApp link in the format https://wa.me/ followed by the phone number with country code.',
     instagram: 'Instagram',
     x: 'X',
     facebook: 'Facebook',
@@ -384,7 +392,7 @@ const strings = {
     website: 'Artist website',
     onlineStore: 'Online store',
     privateTitle: 'Contact details — admin only',
-    privateHint: 'They will not appear on the artist page when the card is scanned.',
+    privateHint: 'The application email and mobile number remain admin-only and never appear on the scanned profile.',
     email: 'Email address',
     phone: 'Mobile number',
     worksTitle: 'Artworks',
@@ -420,7 +428,7 @@ const strings = {
     interviewUrlHint: 'Paste a public link that begins with https://.',
     removeInterview: 'Remove media appearance',
     interviewNumber: (number) => `Media appearance ${number}`,
-    consent: 'I confirm that the information and files are mine or I have the right to share them. I agree to review by the Basamat Fann team and understand that only approved material is published and my contact details stay private when the card is scanned.',
+    consent: 'I confirm that the information and files are mine or I have the right to share them. I agree to review and publication of approved material. If I add a public email or WhatsApp link, I consent to showing it to visitors after approval; my application email and private mobile number stay hidden.',
     draftToolsTitle: 'Notice',
     draftPrivacy: 'The draft service is approved but not yet deployed or enabled. No draft details or attachments will be sent until Apps Script is deployed, the feature is activated, and its capabilities are verified.',
     draftPrivacyEnabled: 'Unapproved drafts can be restored for 30 days after the last completed save.',
@@ -497,6 +505,7 @@ const strings = {
     uploadProtocolOutdated: 'Update Code.gs in Apps Script and deploy a new version to support large uploads.',
     interviewLinksOutdated: 'Update and redeploy Code.gs in Apps Script to support media appearance links.',
     releaseLinksOutdated: 'Update and redeploy Code.gs in Apps Script to support artist releases.',
+    publicSocialsOutdated: 'Update and redeploy Code.gs in Apps Script to support public email and WhatsApp links. The application has not been submitted.',
     applicationItemLimit: 'Media appearances and releases are limited to 500 each. Works and certificates have no fixed item-count cap; file size and available storage still apply.',
     submitError: 'Could not send the application. Please try again.',
     unexpectedError: 'An unexpected error occurred.'
@@ -1084,6 +1093,26 @@ function updateBioCount() {
   bioCount.textContent = String(bioField.value.length);
 }
 
+const publicWhatsappInput = form.elements.namedItem('publicWhatsapp');
+function validatePublicWhatsappLink() {
+  const value = publicWhatsappInput.value.trim();
+  if (!value) {
+    publicWhatsappInput.setCustomValidity('');
+    return true;
+  }
+  let valid = false;
+  try {
+    const url = new URL(value);
+    valid = url.protocol === 'https:' && url.hostname === 'wa.me'
+      && !url.username && !url.password && /^\/\d{7,15}\/?$/.test(url.pathname)
+      && !url.search && !url.hash;
+  } catch {
+    valid = false;
+  }
+  publicWhatsappInput.setCustomValidity(valid ? '' : t('publicWhatsappInvalid'));
+  return valid;
+}
+
 bioField.addEventListener('input', updateBioCount);
 form.addEventListener('input', () => {
   if (isArtistEditMode) retryableEditId = '';
@@ -1099,6 +1128,7 @@ document.addEventListener('input', (event) => {
     clearTranslationCacheForText(event.target.value);
   }
   if (event.target.matches('input[name^="social-"]')) event.target.setCustomValidity('');
+  if (event.target === publicWhatsappInput) validatePublicWhatsappLink();
 });
 
 function getFiles(card) {
@@ -1118,6 +1148,19 @@ function readLocalizedFields(card, fields) {
     ar: contentDrafts.ar.get(`${prefix}:${name}`) || '',
     en: contentDrafts.en.get(`${prefix}:${name}`) || ''
   }]));
+}
+
+function collectProfileSocialLinks() {
+  const publicEmail = form.elements.namedItem('publicEmail').value.trim();
+  const links = [
+    { platform: 'whatsapp', url: form.elements.namedItem('publicWhatsapp').value.trim() },
+    { platform: 'email', url: publicEmail ? `mailto:${publicEmail}` : '' },
+    ...socialPlatforms.map((platform) => ({
+      platform,
+      url: form.elements.namedItem(`social-${platform}`).value.trim()
+    }))
+  ];
+  return links.filter((item) => item.url);
 }
 
 function buildApplicationDraftSnapshot() {
@@ -1146,9 +1189,7 @@ function buildApplicationDraftSnapshot() {
       specialty: localizedProfileValue('specialty'),
       bio: localizedProfileValue('bio'),
       exhibitionCount: Number(exhibitionValue || 0),
-      socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']
-        .map((platform) => ({ platform, url: form.elements.namedItem(`social-${platform}`).value.trim() }))
-        .filter((item) => item.url)
+      socials: collectProfileSocialLinks()
     },
     contact: {
       email: form.elements.namedItem('email').value.trim(),
@@ -1221,8 +1262,9 @@ function fillApplicationDraftForm(data) {
   form.elements.namedItem('email').value = String(data.contact.email || '');
   form.elements.namedItem('phone').value = String(data.contact.phone || '');
   const socials = new Map((Array.isArray(profile.socials) ? profile.socials : []).map((item) => [item.platform, item.url]));
-  ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']
-    .forEach((platform) => { form.elements.namedItem(`social-${platform}`).value = String(socials.get(platform) || ''); });
+  form.elements.namedItem('publicWhatsapp').value = String(socials.get('whatsapp') || '');
+  form.elements.namedItem('publicEmail').value = String(socials.get('email') || '').replace(/^mailto:/i, '');
+  socialPlatforms.forEach((platform) => { form.elements.namedItem(`social-${platform}`).value = String(socials.get(platform) || ''); });
 
   const populateCards = (items, list, createCard, localizedFields, scalarFields = []) => items.forEach((item) => {
     const card = createCard();
@@ -1341,6 +1383,7 @@ async function restoreApplicationDraftFiles(draft) {
 
 function draftErrorMessage(error, fallback = 'draftSaveFailed') {
   const message = error instanceof Error ? error.message : '';
+  if (message === 'sheets-public-socials-outdated') return t('publicSocialsOutdated');
   if (message === 'sheets-drafts-outdated' || message === 'sheets-upload-protocol-outdated') return t('draftBackendOutdated');
   if (message === 'application-draft-service-unavailable' || message === 'sheets-network' || message === 'sheets-timeout') {
     return t('draftStorageUnavailable');
@@ -1693,6 +1736,7 @@ form.addEventListener('submit', async (event) => {
   }
   announce('');
   syncDraftsFromDom();
+  validatePublicWhatsappLink();
   if (!form.reportValidity()) return;
   if (!validateBilingualFields()) return;
   if (isArtistEditMode) {
@@ -1735,9 +1779,7 @@ form.addEventListener('submit', async (event) => {
       specialty: localizedProfileValue('specialty'),
       bio: localizedProfileValue('bio'),
       exhibitionCount: Number(form.elements.namedItem('exhibitionCount').value),
-      socials: ['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']
-        .map((platform) => ({ platform, url: form.elements.namedItem(`social-${platform}`).value.trim() }))
-        .filter((item) => item.url),
+      socials: collectProfileSocialLinks(),
       imageField: artistImageFile ? 'profile-image' : null
     },
     contact: {
@@ -1807,6 +1849,7 @@ form.addEventListener('submit', async (event) => {
   } catch (error) {
     let message = error instanceof Error ? error.message : t('unexpectedError');
     if (message === 'sheets-upload-protocol-outdated') message = t('uploadProtocolOutdated');
+    if (message === 'sheets-public-socials-outdated') message = t('publicSocialsOutdated');
     if (message === 'sheets-releases-outdated') message = t('releaseLinksOutdated');
     if (message === 'application-item-limit') message = t('applicationItemLimit');
     if (message === 'application-files-missing') message = t('uploadFilesMissing');

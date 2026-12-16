@@ -4,7 +4,7 @@
  * cleanly if an upload is interrupted.
  */
 
-import { loadApplicationDraftStatus, loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209cc';
+import { loadApplicationDraftStatus, loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209cd';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
@@ -17,6 +17,18 @@ const EXTENSION_BY_MIME = new Map([
   ['image/webp', '.webp'],
   ['application/pdf', '.pdf']
 ]);
+
+function hasPublicContactLinks(profile) {
+  return Array.isArray(profile?.socials) && profile.socials.some((item) =>
+    ['email', 'whatsapp'].includes(String(item?.platform || '').trim().toLowerCase())
+      && Boolean(String(item?.url || '').trim()));
+}
+
+function requirePublicSocialsProtocol(profile, capabilities) {
+  if (hasPublicContactLinks(profile) && Number(capabilities?.publicSocialsProtocol) !== 1) {
+    throw new Error('sheets-public-socials-outdated');
+  }
+}
 
 function createRequestId() {
   const year = new Date().getFullYear();
@@ -238,6 +250,7 @@ export async function saveApplicationDraftInChunks(url, {
   if (url) {
     const capabilities = await loadSubmissionCapabilities();
     if (Number(capabilities.applicationDrafts) !== 1) throw new Error('sheets-drafts-outdated');
+    requirePublicSocialsProtocol(data.profile, capabilities);
   }
   const started = await postApplicationDraftAction(url, {
     action: 'application-draft-start', draftId, token, data
@@ -400,6 +413,7 @@ export async function submitApplicationInChunks(url, {
   try {
     capabilities = await loadSubmissionCapabilities();
   } catch {
+    if (hasPublicContactLinks(payload?.profile)) throw new Error('sheets-public-socials-outdated');
     if (releases.length) throw new Error('sheets-releases-outdated');
     if (interviews.length) throw new Error('sheets-interviews-outdated');
     if (works.length <= LEGACY_MAX_ITEMS_PER_TYPE && certificates.length <= LEGACY_MAX_ITEMS_PER_TYPE) {
@@ -408,6 +422,7 @@ export async function submitApplicationInChunks(url, {
     }
     throw new Error('sheets-upload-protocol-outdated');
   }
+  requirePublicSocialsProtocol(payload?.profile, capabilities);
   if (interviews.length && Number(capabilities.interviewProtocol) !== 1) {
     throw new Error('sheets-interviews-outdated');
   }

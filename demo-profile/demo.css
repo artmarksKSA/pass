@@ -1,0 +1,29 @@
+.demo-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: min(1200px, calc(100% - 64px));
+  margin: 0 auto 8px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.demo-notice strong {
+  flex: 0 0 auto;
+  color: var(--profile-olive);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .demo-notice {
+    flex-direction: column;
+    gap: 3px;
+    width: calc(100% - 32px);
+    margin-block-end: 2px;
+  }
+}

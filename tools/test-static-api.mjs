@@ -65,9 +65,12 @@ const autoCardRequest = {
   profile: {
     displayName: { ar: 'فنان جديد', en: 'New Artist' }, city: { ar: 'وارسو', en: 'Warsaw' },
     specialty: { ar: 'رسم', en: 'Drawing' }, bio: { ar: '', en: '' }, exhibitionCount: 1,
-    socials: [], portfolioUrl: '', image: null
+    socials: [
+      { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+      { platform: 'email', url: 'mailto:public@example.org' }
+    ], portfolioUrl: '', image: null
   },
-  contact: { email: 'new-artist@example.invalid', phone: '' },
+  contact: { email: 'new-artist@example.invalid', phone: '+48 987 654 321' },
   works: [], certificates: [], interviews: [
     { id: 'AUTO-INTERVIEW-01', title: { ar: 'لقاء أول', en: 'First Interview' }, url: 'https://example.org/interviews/first', public: false },
     { id: 'AUTO-INTERVIEW-02', title: { ar: 'لقاء ثانٍ', en: 'Second Interview' }, url: 'https://example.org/interviews/second', public: false }
@@ -148,6 +151,8 @@ assert.equal(migratedStoredState.applications.some((application) => application.
 assert.equal(migratedStoredState.artistEdits.some((edit) => edit.artistId === retiredArtistId), false);
 assert.equal(Object.hasOwn(migratedStoredState.artistEditTokens, retiredArtistId), false);
 assert.equal(Object.hasOwn(migratedStoredState.artistEditTokens, retiredApplicationId), false);
+assert.equal((await get(`/api/public-profile?id=${encodeURIComponent(autoCardRequestId)}`)).status, 404,
+  'public email, WhatsApp, and profile data must remain unavailable while the local application is pending');
 const autoCardApproval = await patch(`/api/admin/applications/${encodeURIComponent(autoCardRequestId)}`, { action: 'approve' }).then((response) => response.json());
 assert.equal(autoCardApproval.ok, true);
 assert.equal(autoCardApproval.artist.cardNumber, 'AM-AP-0002', 'the static API should increment from the remaining artist records');
@@ -155,6 +160,13 @@ assert.equal(autoCardApproval.artist.interviews.every((interview) => interview.p
 assert.equal((await get('/api/public-profile?id=AM-AP-0002')).status, 200, 'the generated static card ID should resolve to its profile');
 const autoProfileWithAllInterviews = await get('/api/public-profile?id=AM-AP-0002').then((response) => response.json());
 assert.equal(autoProfileWithAllInterviews.artist.interviews.length, 2);
+assert.deepEqual(autoProfileWithAllInterviews.artist.socials, [
+  { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+  { platform: 'email', url: 'mailto:public@example.org' }
+], 'the static registry should publish public contact links after review');
+assert.equal('contact' in autoProfileWithAllInterviews.artist, false, 'the public static profile must not expose private application contact details');
+assert.doesNotMatch(JSON.stringify(autoProfileWithAllInterviews.artist), /new-artist@example\.invalid|\+48 987 654 321/,
+  'private email and mobile stay hidden from the public static profile');
 const staticInterviewUpdate = await patch(`/api/admin/applications/${encodeURIComponent(autoCardRequestId)}`, {
   action: 'publish_interviews', publishInterviewIds: ['AUTO-INTERVIEW-02']
 }).then((response) => response.json());

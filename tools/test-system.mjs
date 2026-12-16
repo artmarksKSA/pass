@@ -5,6 +5,7 @@ import { createPortalServer } from './dev-server.mjs';
 import { createMockStore, mockSeed } from './mock-store.mjs';
 import { pickText } from '../assets/js/i18n.js';
 import { addOneCalendarYear } from '../assets/js/artist-validity.js';
+import { demoArtist } from '../demo-profile/data.js';
 import { mapPendingArtistEdits, mapSheetData, toSheetStatus } from '../assets/js/sheets-admin.js';
 
 function testArtistRecord(id, cardNumber) {
@@ -24,6 +25,14 @@ function testArtistRecord(id, cardNumber) {
 }
 
 assert.deepEqual(mockSeed, { applications: [], artists: [] }, 'the mock registry must start empty');
+assert.equal(demoArtist.works.length, 13, 'the shareable demo profile should contain thirteen fictional artworks');
+assert.equal(demoArtist.certificates.length, 4);
+assert.equal(demoArtist.interviews.length, 3);
+assert.equal(demoArtist.releases.length, 3);
+assert.equal(demoArtist.works.every((work) => work.imageUrl.startsWith('data:image/svg+xml,')), true,
+  'the demo artwork thumbnails should be self-contained vector illustrations');
+assert.equal(demoArtist.socials.some((item) => item.platform === 'email'), true);
+assert.equal(demoArtist.socials.some((item) => item.platform === 'whatsapp'), true);
 const expiredFixtureArtist = testArtistRecord('TEST-EXPIRY-ARTIST', 'TEST-EXPIRY-CARD');
 expiredFixtureArtist.expiresAt = '2000-01-01';
 expiredFixtureArtist.works.push({ id: 'EXPIRED-TEST-WORK', file: { id: 'expired-test-public-file' }, public: true });
@@ -72,7 +81,9 @@ function applicationForm({
   certificateCount = 1,
   interviewCount = 0,
   releaseCount = 0,
-  releaseItems: releaseItemsOverride = null
+  releaseItems: releaseItemsOverride = null,
+  publicEmail = '',
+  publicWhatsapp = ''
 } = {}) {
   const body = new FormData();
   const works = Array.from({ length: workCount }, (_, index) => ({
@@ -108,7 +119,11 @@ function applicationForm({
       specialty: { ar: 'رسم معاصر', en: 'Contemporary Drawing' },
       bio: { ar: 'نبذة اختبارية قصيرة.', en: 'A short test bio.' },
       exhibitionCount,
-      socials: [{ platform: 'store', url: 'https://example.org/store' }],
+      socials: [
+        ...(publicWhatsapp ? [{ platform: 'whatsapp', url: publicWhatsapp }] : []),
+        ...(publicEmail ? [{ platform: 'email', url: `mailto:${publicEmail}` }] : []),
+        { platform: 'store', url: 'https://example.org/store' }
+      ],
       imageField: 'profile-image'
     },
     contact: { email: 'artist@example.invalid', phone: '+966 50 123 4567' },
@@ -130,7 +145,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/demo-profile/', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -146,6 +161,10 @@ try {
   const profileHtml = await fetch(`${base}/profile/`).then((response) => response.text());
   const profileScript = await fetch(`${base}/profile/profile.js`).then((response) => response.text());
   const profileStyles = await fetch(`${base}/profile/profile.css`).then((response) => response.text());
+  const demoHtml = await fetch(`${base}/demo-profile/`).then((response) => response.text());
+  const demoApiScript = await fetch(`${base}/demo-profile/demo-api.js`).then((response) => response.text());
+  const demoDataScript = await fetch(`${base}/demo-profile/data.js`).then((response) => response.text());
+  const demoStyles = await fetch(`${base}/demo-profile/demo.css`).then((response) => response.text());
   const applyHtml = await fetch(`${base}/apply/`).then((response) => response.text());
   const accessHtml = await fetch(`${base}/artist-access/`).then((response) => response.text());
   const accessScript = await fetch(`${base}/artist-access/access.js`).then((response) => response.text());
@@ -250,6 +269,7 @@ try {
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.png" alt="بطاقتا جواز فني من بصمات فن بتصميم عاجي ونقش بارز"/, 'the homepage should show the attached art-passport card mockup');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-grain|woven-texture\.webp/, 'the rejected woven texture should be removed from every stylesheet');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-collage|paper-collage-texture/, 'the updated design must not include torn edges or visible cracks');
+  assert.doesNotMatch(`${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /(?:border-inline-start|border-left|border-right):\s*[1-9]\d*px\s+solid/, 'decorative vertical side rules should be removed across the program');
   assert.match(baseStyles, /body \{[^}]*background-image: radial-gradient/, 'the site interface should retain a simple, untextured color wash');
   assert.doesNotMatch(homeHtml, /نموذج أولي|mode-badge/, 'the homepage should not show the prototype badge');
   assert.doesNotMatch(homeHtml, /AM-AP-0001|AM-ARTIST-2026-0001|REQ-DEMO-001|profile\/\?id=|ملف تجريبي|جرّب مسح البطاقة/, 'the homepage must not expose sample profile links or identifiers');
@@ -263,12 +283,27 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\.css\?v=20261209cs/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bk/);
-  for (const html of [homeHtml, applyHtml, adminHtml, profileHtml]) {
-    assert.match(html, /static-api\.js\?v=20261209cd/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
+  assert.match(profileHtml, /profile\.css\?v=20261209ct/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bn/);
+  assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
+  assert.match(demoHtml, /demo-notice/);
+  assert.match(demoHtml, /demo-api\.js\?v=20261209a/);
+  assert.match(demoHtml, /profile\.css\?v=20261209ct/);
+  assert.match(demoHtml, /demo\.css\?v=20261209a/);
+  assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
+    'the standalone demo URL should work without manually adding a profile ID');
+  assert.match(demoApiScript, /url\.searchParams\.get\('id'\) === demoArtist\.id/);
+  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bn'\)/,
+    'the isolated demo adapter should load the real profile renderer only after installing its local sample response');
+  assert.match(demoDataScript, /export const demoArtist/);
+  assert.match(demoStyles, /\.demo-notice/);
+  assert.match(demoStyles, /var\(--profile-olive\)/);
+  assert.match(profileScript, /demoNoticeTitle: 'عرض تجريبي'/);
+  assert.match(profileScript, /demoNoticeTitle: 'Demo profile'/);
+  for (const html of [homeHtml, applyHtml, adminHtml, profileHtml, demoHtml]) {
+    assert.match(html, /static-api\.js\?v=20261209ce/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
-  const systemPages = [homeHtml, applyHtml, accessHtml, adminHtml, profileHtml];
+  const systemPages = [homeHtml, applyHtml, accessHtml, adminHtml, profileHtml, demoHtml];
   for (const html of systemPages) {
     assert.match(html, /theme-color" content="#022E24"/, 'all pages should use Deep Forest browser chrome');
     assert.match(html, /styles\.css\?v=20261209bl/, 'all pages should load the texture-free global styles');
@@ -276,14 +311,14 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209ck/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cf/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ch/);
   assert.match(accessHtml, /access\.css\?v=20261209i/);
   assert.match(adminHtml, /admin\.css\?v=20261209ap/, 'the admin page should load the refreshed forest-palette stylesheet');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(profileScript, /sheets-public\.js\?v=20261209ba/, 'the public profile must load the updated Sheets mapper');
+  assert.match(profileScript, /sheets-public\.js\?v=20261209bb/, 'the public profile must load the updated Sheets mapper');
   assert.doesNotMatch(profileScript, /demo-profile|loadDemoProfile|AM-AP-0001|AM-ARTIST-2026-0001/, 'the public profile must not contain or fall back to sample data');
   assert.match(profileScript, /artist-validity\.js\?v=20261209ak/, 'the profile should load the shared ISO expiry date formatter');
   assert.match(profileScript, /const requestedId = \(profileParams\.get\('id'\) \|\| ''\)\.trim\(\)/, 'the profile must not select a default sample artist');
@@ -304,7 +339,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209ck/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cf/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ch/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -327,9 +362,9 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209cc/, 'the application must bypass stale cached submission code');
-  assert.match(applyScript, /sheets-public\.js\?v=20261209cc/, 'the application must load current Sheets capabilities');
-  assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209cc/, 'submission code must use the current capability mapper');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209cd/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-public\.js\?v=20261209cd/, 'the application must load current Sheets capabilities');
+  assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209cd/, 'submission code must use the current capability mapper');
   assert.match(applyHtml, /href="\.\.\/artist-access\/"/);
   assert.match(applyScript, /artistAccess: 'Already approved\? Return to your profile'/);
   assert.match(accessHtml, /name="email" type="email"/);
@@ -349,7 +384,7 @@ try {
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
   assert.match(applyHtml, /apply\.css\?v=20261209ck/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209ba/);
+  assert.match(adminHtml, /admin\.js\?v=20261209bc/);
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /form\.querySelector\('\.contact-section'\)\?\.setAttribute\('hidden', ''\)/, 'artist edit mode should not show irrelevant contact inputs');
@@ -371,6 +406,12 @@ try {
   assert.match(sheetsAdminScript, /action: 'artist-account-status'/);
   assert.match(sheetsAdminScript, /typeof result\.active !== 'boolean'/);
   assert.match(adminScript, /translateAdminContent/);
+  assert.match(adminScript, /استئناف اعتماد البطاقة/, 'an interrupted request approval should have an explicit resume action');
+  assert.match(adminScript, /approval-progress/, 'the admin should display persisted request-approval progress');
+  assert.match(sheetsAdminScript, /action: 'approval-start'/, 'the Sheets adapter should initiate progressive approvals');
+  assert.match(sheetsAdminScript, /action: 'approval-step'/, 'the Sheets adapter should process approvals in bounded steps');
+  const requestReviewHandler = adminScript.slice(adminScript.indexOf('async function reviewApplication'), adminScript.indexOf('async function saveReviewNote'));
+  assert.doesNotMatch(requestReviewHandler, /loadDashboard/, 'request review should update the current dashboard instead of reloading every sheet');
   assert.match(adminScript, /إعادة محاولة الاعتماد/, 'an interrupted approval should have an explicit retry action');
   assert.match(adminScript, /اعتماد غير مكتمل/, 'the admin UI should disclose an interrupted approval state');
   assert.match(adminScript, /تبقى المقابلات خاصة حتى الاعتماد/, 'artist edits should require explicit interview-publication choices');
@@ -473,7 +514,7 @@ try {
   assert.match(applyStyles, /\.step-list li span \{[^}]*font-size: 15px;/, 'the application steps should use readable numbered badges');
   assert.match(applyStyles, /\.section-index \{[^}]*font-size: 18px;/, 'application section numbers should be prominent');
   assert.match(applyStyles, /\.section-index \{[^}]*background: transparent;[^}]*box-shadow: none;/, 'application section numbers should not sit in filled green boxes');
-  assert.match(applyStyles, /\.section-heading \{[^}]*border-bottom: 1px solid var\(--line\);/, 'application section heading dividers should remain unchanged');
+  assert.match(applyStyles, /\.section-heading \{[^}]*border-bottom: 1px solid var\(--line\);/, 'application section headings should keep their original divider line');
   assert.match(applyStyles, /\.repeat-card-heading strong \{[^}]*font-size: 17px;/, 'repeated item numbers should be easy to scan');
   assert.match(applyStyles, /\.repeat-card-heading strong \{[^}]*border-inline-start: 0;/, 'all repeated-card headings should omit the colored side accent');
   assert.doesNotMatch(applyStyles, /\.work-card-form \.repeat-card-heading strong, \.certificate-card-form \.repeat-card-heading strong \{/, 'work and certificate headings should inherit the accent-free style');
@@ -523,9 +564,21 @@ try {
   assert.match(profileStyles, /\.artist-portrait > img\[src\*="artist-at-work\.svg"\] \{[^}]*object-fit: contain;/, 'the square artist icon should not be cropped on profiles');
   assert.match(applyScript, /profile-image/, 'the application form should upload an artist photo or logo');
   assert.match(applyHtml, /name="social-store"[^>]*type="url"/, 'the artist contact form should collect an online-store URL');
-  assert.match(applyScript, /socials: \['instagram'.*'website', 'store'\]/, 'the online-store URL should be submitted with the artist contact links');
+  assert.match(applyHtml, /name="publicWhatsapp"[^>]*type="url"/, 'the artist application should have a separate public WhatsApp link');
+  assert.match(applyHtml, /name="publicEmail"[^>]*type="email"/, 'the artist application should have a separate public email field');
+  assert.match(applyHtml, /name="email" type="email"[^>]*required/, 'the private application email should remain a distinct required field');
+  assert.match(applyHtml, /name="phone" type="tel"[^>]*required/, 'the private admin mobile should remain a distinct required field');
+  assert.match(applyScript, /socialPlatforms = \['instagram'.*'website', 'store'\]/, 'the online-store URL should be submitted with the artist contact links');
+  assert.match(applyScript, /\{ platform: 'whatsapp', url: form\.elements\.namedItem\('publicWhatsapp'\)\.value\.trim\(\) \}/);
+  assert.match(applyScript, /\{ platform: 'email', url: publicEmail \? `mailto:\$\{publicEmail\}` : '' \}/);
   assert.match(profileScript, /socialStore: 'المتجر الإلكتروني'/, 'public profiles should label online-store links');
-  assert.match(adminScript, /store: 'المتجر الإلكتروني'/, 'admin review should identify online-store links');
+  assert.match(profileScript, /socialWhatsapp: 'واتساب'/, 'public profiles should label WhatsApp links');
+  assert.match(profileScript, /socialEmail: 'البريد الإلكتروني العام'/, 'public profiles should label public email links');
+  assert.match(profileScript, /platform === 'email'/, 'public email links should be validated and rendered as mailto links');
+  assert.ok(profileScript.includes("String(item.platform || '').trim().toLowerCase() === 'email'\n        ? /^mailto:/i.test(item.url)"),
+    'mailto links must survive profile filtering so the public email icon can render');
+  assert.match(profileScript, /platform === 'whatsapp'/, 'the public profile should validate WhatsApp URLs before rendering them');
+  assert.match(adminScript, /store: 'المتجر الإلكتروني'.*whatsapp: 'واتساب العام'.*email: 'البريد العام'/, 'admin review should identify the added public contact links');
   assert.doesNotMatch(applyScript, /const maxWorks =|const maxCertificates =|maxNewWorks|maxNewCertificates/);
   assert.doesNotMatch(applyHtml, /حتى 500 عمل|الحد الأقصى 500 شهادة/);
   assert.match(applyScript, /لا يوجد حد عددي ثابت للأعمال والشهادات/);
@@ -544,6 +597,9 @@ try {
   assert.match(applyScript, /name="consent"|querySelector\('input\[name="consent"\]'\)\.checked = false/);
   assert.match(sheetsSubmit, /application-draft-append/);
   assert.match(sheetsPublic, /application-draft-load/);
+  assert.match(sheetsPublic, /publicSocialsProtocol: Number\(payload\.publicSocialsProtocol\) \|\| 0/);
+  assert.match(sheetsSubmit, /sheets-public-socials-outdated/);
+  assert.match(appsScript, /publicSocialsProtocol: 1/);
   assert.match(appsScript, /APPLICATION_DRAFT_TTL_DAYS = 30/);
   assert.match(applyScript, /The draft service is approved but not yet deployed or enabled/);
   assert.match(applyScript, /draftPrivacyEnabled: 'تظل المسودة غير المعتمدة قابلة للاستعادة لمدة 30 يومًا من آخر حفظ مكتمل\.'/);
@@ -803,17 +859,33 @@ try {
   });
   assert.equal(invalidRelease.status, 400, 'release links must use HTTPS when supplied');
 
-  const submitted = await fetch(`${base}/api/applications`, { method: 'POST', body: applicationForm({ interviewCount: 2, releaseCount: 2 }), headers: { Accept: 'application/json' } });
+  const submitted = await fetch(`${base}/api/applications`, {
+    method: 'POST',
+    body: applicationForm({
+      interviewCount: 2,
+      releaseCount: 2,
+      publicEmail: 'public@example.org',
+      publicWhatsapp: 'https://wa.me/48123456789'
+    }),
+    headers: { Accept: 'application/json' }
+  });
   const submittedResult = await submitted.json();
   assert.equal(submitted.status, 201, JSON.stringify(submittedResult));
   assert.match(submittedResult.applicationId, /^REQ-\d{4}-\d{4}$/);
+  assert.equal((await fetch(`${base}/api/public-profile?id=${encodeURIComponent(submittedResult.applicationId)}`)).status, 404,
+    'a pending application must not expose any public contact links or profile data');
 
   const dashboard = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
   const request = dashboard.applications.find((item) => item.id === submittedResult.applicationId);
   assert.ok(request);
   assert.equal(request.contact.email, 'artist@example.invalid');
+  assert.equal(request.contact.phone, '+966 50 123 4567');
   assert.deepEqual(request.profile.displayName, { ar: 'فنانة اختبار', en: 'Test Artist' });
-  assert.deepEqual(request.profile.socials, [{ platform: 'store', url: 'https://example.org/store' }], 'the submitted online-store link should be saved in the artist application');
+  assert.deepEqual(request.profile.socials, [
+    { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+    { platform: 'email', url: 'mailto:public@example.org' },
+    { platform: 'store', url: 'https://example.org/store' }
+  ], 'public contact links should be saved separately from the application email and private phone');
   assert.equal(request.works[0].title.en, 'First Composition');
   assert.equal(request.works[0].medium.ar, 'ألوان مائية');
   assert.equal(request.profile.image.type, 'image/png', 'the artist photo or logo should be stored with the request');
@@ -885,7 +957,11 @@ try {
 
   const approvedProfile = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
   assert.equal(approvedProfile.artist.expiresAt, approved.artist.expiresAt, 'public artist pages should expose the approval expiry');
-  assert.deepEqual(approvedProfile.artist.socials, [{ platform: 'store', url: 'https://example.org/store' }], 'the approved profile should publish its online-store link');
+  assert.deepEqual(approvedProfile.artist.socials, [
+    { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+    { platform: 'email', url: 'mailto:public@example.org' },
+    { platform: 'store', url: 'https://example.org/store' }
+  ], 'the approved profile should publish the public email and WhatsApp links with the existing social links');
   assert.equal(approvedProfile.artist.works.length, 1);
   assert.notEqual(approvedProfile.artist.works[0].id, unpublishedWorkId, 'unchecked work must stay off the public profile');
   assert.equal(approvedProfile.artist.certificates.length, 0, 'unselected certificates stay private');
@@ -896,6 +972,8 @@ try {
   assert.equal(approvedProfile.artist.releases[1].url, '', 'public releases may omit their link');
   assert.deepEqual(approvedProfile.artist.stats, { works: 1, achievements: 3, certificates: 0, interviews: 1, releases: 2, exhibitions: 3 });
   assert.equal('contact' in approvedProfile.artist, false);
+  assert.doesNotMatch(JSON.stringify(approvedProfile.artist), /artist@example\.invalid|\+966 50 123 4567/,
+    'private application contact details must never leak to the approved public profile');
   assert.match(approvedProfile.artist.imageUrl, /^\/api\/public\/media\//, 'the approved artist photo or logo should be public');
   const publicFile = await fetch(`${base}/api/public/media/${workFileId}`);
   assert.equal(publicFile.status, 200, 'approved work file should be public');
@@ -1042,7 +1120,11 @@ try {
   assert.equal((await fetch(`${base}/api/public/media/${stagedWorkId}`)).status, 200, 'approved added artwork should be public');
   assert.equal((await fetch(`${base}/api/public/media/${stagedCertificateId}`)).status, 404, 'approved certificate files remain private');
   assert.equal(pendingDashboard.applications.find((item) => item.id === request.id).contact.email, 'artist@example.invalid');
-  assert.deepEqual(updatedPublicProfile.artist.socials, [{ platform: 'store', url: 'https://example.org/store' }], 'an edit proposal cannot change public contact links');
+  assert.deepEqual(updatedPublicProfile.artist.socials, [
+    { platform: 'whatsapp', url: 'https://wa.me/48123456789' },
+    { platform: 'email', url: 'mailto:public@example.org' },
+    { platform: 'store', url: 'https://example.org/store' }
+  ], 'an edit proposal cannot change the approved public email, WhatsApp, or social links');
   assert.equal((await fetch(`${base}/api/admin/dashboard`).then((response) => response.json())).pendingEdits.length, 0);
 
   const rejectChangeId = 'EDIT-TEST-REJECT01';

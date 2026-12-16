@@ -12,7 +12,7 @@
  *        Who has access: Anyone
  *   4. If the deployment URL changes, update it below.
  *   5. Verify the deployed URL answers ?action=capabilities with uploadProtocol: 3,
- *      interviewProtocol: 1, and releaseProtocol: 1.
+ *      interviewProtocol: 1, releaseProtocol: 1, and approvalProtocol: 1.
  *
  * While this is empty the form keeps using the local /api/applications route
  * (the development server, or the browser storage fallback on static hosting).

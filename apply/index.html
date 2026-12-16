@@ -13,9 +13,9 @@
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="../apply/apply.js?v=20261209cf"></script>
+    <script type="module" src="../apply/apply.js?v=20261209ch"></script>
     <script type="module" src="../assets/js/footer-year.js"></script>
-    <script src="../assets/js/static-api.js?v=20261209cd"></script>
+    <script src="../assets/js/static-api.js?v=20261209ce"></script>
   </head>
   <body>
     <header class="site-header apply-header">
@@ -92,10 +92,12 @@
         </section>
 
         <section class="form-section contact-section" aria-labelledby="contact-title">
-          <div class="section-heading"><span class="section-index" data-i18n="num6">٦</span><div><h2 id="contact-title" data-i18n="contactTitle">التواصل</h2><p data-i18n="contactHint">أضف روابط حساباتك، ثم بيانات خاصة لتواصل فريق بصمات فن معك.</p></div></div>
+          <div class="section-heading"><span class="section-index" data-i18n="num6">٦</span><div><h2 id="contact-title" data-i18n="contactTitle">التواصل</h2><p data-i18n="contactHint">أضف طرق التواصل التي تريد إظهارها للزوار؛ البريد العام ورابط واتساب والروابط الاجتماعية ستظهر بعد اعتماد الطلب. بريد الطلب والجوال أدناه للإدارة فقط.</p></div></div>
           <div class="field field-wide socials-field">
-            <span data-i18n="socialsTitle">حسابات التواصل (اختياري)</span>
+            <span data-i18n="socialsTitle">روابط التواصل العامة (اختياري)</span>
             <div class="social-grid">
+              <label class="social-field"><span data-i18n="publicWhatsapp">رابط واتساب العام</span><input name="publicWhatsapp" type="url" maxlength="240" autocomplete="url" placeholder="https://wa.me/9665…" dir="ltr" /></label>
+              <label class="social-field"><span data-i18n="publicEmail">البريد الإلكتروني العام</span><input name="publicEmail" type="email" maxlength="140" autocomplete="off" placeholder="hello@example.com" dir="ltr" /></label>
               <label class="social-field"><span data-i18n="instagram">إنستغرام</span><input name="social-instagram" type="url" maxlength="240" placeholder="https://instagram.com/…" dir="ltr" /></label>
               <label class="social-field"><span data-i18n="x">إكس</span><input name="social-x" type="url" maxlength="240" placeholder="https://x.com/…" dir="ltr" /></label>
               <label class="social-field"><span data-i18n="facebook">فيسبوك</span><input name="social-facebook" type="url" maxlength="240" placeholder="https://facebook.com/…" dir="ltr" /></label>
@@ -108,7 +110,7 @@
               <label class="social-field"><span data-i18n="onlineStore">المتجر الإلكتروني</span><input name="social-store" type="url" maxlength="240" placeholder="https://…" dir="ltr" /></label>
             </div>
           </div>
-          <div class="private-fields"><div class="private-heading"><span aria-hidden="true">▣</span><div><strong data-i18n="privateTitle">بيانات التواصل — للإدارة فقط</strong><p data-i18n="privateHint">لن تظهر في صفحة الفنان عند مسح البطاقة.</p></div></div>
+          <div class="private-fields"><div class="private-heading"><span aria-hidden="true">▣</span><div><strong data-i18n="privateTitle">بيانات التواصل — للإدارة فقط</strong><p data-i18n="privateHint">يبقى بريد الطلب ورقم الجوال خاصين بالإدارة ولا يظهران عند مسح البطاقة.</p></div></div>
             <div class="field-grid">
               <label class="field"><span><span data-i18n="email">البريد الإلكتروني</span> <b aria-hidden="true">*</b></span><input name="email" type="email" maxlength="140" autocomplete="email" required placeholder="name@example.com" dir="ltr" /></label>
               <label class="field"><span><span data-i18n="phone">رقم الجوال</span> <b aria-hidden="true">*</b></span><input name="phone" type="tel" maxlength="30" autocomplete="tel" required placeholder="05xxxxxxxx" dir="ltr" /></label>

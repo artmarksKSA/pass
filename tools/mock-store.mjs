@@ -34,15 +34,33 @@ function nextArtistCardNumber(artists, applications) {
 }
 
 function cleanSocials(value) {
-  const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
+  const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store', 'whatsapp', 'email']);
   if (!Array.isArray(value)) return [];
   const socials = [];
   for (const item of value) {
-    if (!item || !allowed.has(item.platform)) continue;
-    const url = cleanPortfolioUrl(item.url);
-    if (url) socials.push({ platform: item.platform, url });
+    const platform = String(item?.platform || '').trim().toLowerCase();
+    if (!item || !allowed.has(platform)) continue;
+    const raw = String(item.url || '').trim();
+    if (platform === 'email') {
+      const email = raw.replace(/^mailto:/i, '').trim().toLowerCase();
+      if (email.length <= 140 && /^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
+        socials.push({ platform, url: `mailto:${email}` });
+      }
+      continue;
+    }
+    const url = cleanPortfolioUrl(raw);
+    if (!url) continue;
+    if (platform === 'whatsapp') {
+      try {
+        const parsed = new URL(url);
+        if (parsed.hostname !== 'wa.me' || !/^\/\d{7,15}\/?$/.test(parsed.pathname) || parsed.search || parsed.hash) continue;
+      } catch {
+        continue;
+      }
+    }
+    socials.push({ platform, url });
   }
-  return socials;
+  return socials.slice(0, 12);
 }
 
 function cleanInterviewUrl(value) {

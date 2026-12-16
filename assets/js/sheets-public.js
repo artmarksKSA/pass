@@ -86,6 +86,7 @@ export async function loadSubmissionCapabilities() {
     maxItemsPerChunk,
     interviewProtocol: Number(payload.interviewProtocol) || 0,
     releaseProtocol: Number(payload.releaseProtocol) || 0,
+    publicSocialsProtocol: Number(payload.publicSocialsProtocol) || 0,
     applicationDrafts: Number(payload.applicationDrafts) || 0
   };
 }

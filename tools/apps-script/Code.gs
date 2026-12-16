@@ -8,7 +8,7 @@
  *      (لأول نشر: New deployment ← Web app؛ وإذا تغيّر الرابط حدّث sheets-config.js)
  *        Execute as: Me
  *        Who has access: Anyone
- *   4. Authorize صلاحيات Sheets وDrive والبريد (MailApp) والترجمة (LanguageApp) عند الحاجة؛ تحقق من uploadProtocol: 3 وinterviewProtocol: 1 وreleaseProtocol: 1.
+ *   4. Authorize صلاحيات Sheets وDrive والبريد (MailApp) والترجمة (LanguageApp) عند الحاجة؛ تحقق من uploadProtocol: 3 وinterviewProtocol: 1 وreleaseProtocol: 1 وpublicSocialsProtocol: 1 وapprovalProtocol: 1.
  *   5. Project Settings ← Script Properties ← أضف ADMIN_KEY = مفتاح الإدارة
  *      (بدونه ترفض لوحة الإدارة قراءة الطلبات). ARTIST_ACCESS_URL وAPPLICATION_DRAFT_URL اختياريان.
  *   6. المسودات معطّلة افتراضيًا. بعد نشر النسخة المعتمدة والتأكد من صلاحيات Sheets وDrive وMailApp، اضبط APPLICATION_DRAFTS_ENABLED=1 لتفعيلها؛ دون ذلك تبقى قراءاتها وكتابتها مرفوضة.
@@ -87,6 +87,12 @@ const HEADERS = {
 
 const FOLDER_NAME = 'بصمات فن — مرفقات الطلبات';
 const UPLOAD_IN_PROGRESS_STATUS = 'جارٍ الرفع';
+const REQUEST_APPROVAL_IN_PROGRESS_STATUS = 'جارٍ الاعتماد';
+const REQUEST_APPROVAL_PROPERTY_PREFIX = 'REQUEST_APPROVAL_';
+const REQUEST_APPROVAL_CACHE_PREFIX = 'request-approval-files:';
+const REQUEST_APPROVAL_PROTOCOL = 1;
+const REQUEST_APPROVAL_FILES_PER_STEP = 8;
+const REQUEST_APPROVAL_CACHE_SECONDS = 21600;
 const MAX_OPTIONAL_ITEMS_PER_TYPE = 500;
 const MAX_ITEMS_PER_BATCH = 4;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -141,6 +147,8 @@ function doGet(e) {
   const params = (e && e.parameter) || {};
   if (params.action === 'list') return listRequests_(params);
   if (params.action === 'update') return updateRequest_(params);
+  if (params.action === 'approval-start') return startRequestApproval_(params);
+  if (params.action === 'approval-step') return stepRequestApproval_(params);
   if (params.action === 'publish-interviews') return updateInterviewPublication_(params);
   if (params.action === 'profiles') return publicProfiles_(params);
   if (params.action === 'artist-edit-link') return createArtistEditLink_(params);
@@ -162,8 +170,10 @@ function doGet(e) {
     maxItemsPerChunk: MAX_ITEMS_PER_BATCH,
     interviewProtocol: 1,
     releaseProtocol: 1,
+    publicSocialsProtocol: 1,
     artistLogin: 1,
     artistEditSessions: 1,
+    approvalProtocol: REQUEST_APPROVAL_PROTOCOL,
     applicationDrafts: applicationDraftsEnabled_() ? 1 : 0
   });
   if (params.action === 'status') return uploadStatus_(params);
@@ -321,7 +331,10 @@ function listRequests_(params) {
   if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
   try {
     const requests = readSheet_(TABS.requests, HEADERS.requests)
-      .filter((row) => row['الحالة'] !== UPLOAD_IN_PROGRESS_STATUS);
+      .filter((row) => row['الحالة'] !== UPLOAD_IN_PROGRESS_STATUS)
+      .map((row) => row['الحالة'] === REQUEST_APPROVAL_IN_PROGRESS_STATUS
+        ? Object.assign({}, row, { 'تقدم الاعتماد': requestApprovalProgress_(row['رقم الطلب']) })
+        : row);
     const reviewableStatuses = new Set(['بانتظار الموافقة', 'جارٍ الاعتماد']);
     const edits = readSheet_(TABS.edits, HEADERS.edits)
       .filter((row) => reviewableStatuses.has(row['الحالة']));
@@ -371,6 +384,283 @@ function updateInterviewPublication_(params) {
   }
 }
 
+function requestApprovalProperty_(requestId) {
+  return REQUEST_APPROVAL_PROPERTY_PREFIX + String(requestId || '').trim();
+}
+
+function requestApprovalCacheKey_(requestId) {
+  return REQUEST_APPROVAL_CACHE_PREFIX + String(requestId || '').trim();
+}
+
+function readRequestApprovalJob_(requestId) {
+  const raw = PropertiesService.getScriptProperties().getProperty(requestApprovalProperty_(requestId));
+  if (!raw) return null;
+  try {
+    const job = JSON.parse(raw);
+    if (!job || job.version !== REQUEST_APPROVAL_PROTOCOL || job.requestId !== requestId) return null;
+    job.processedFiles = Math.max(0, Number(job.processedFiles) || 0);
+    job.totalFiles = Math.max(0, Number(job.totalFiles) || 0);
+    job.failedFiles = Math.max(0, Number(job.failedFiles) || 0);
+    return job;
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveRequestApprovalJob_(job) {
+  PropertiesService.getScriptProperties().setProperty(requestApprovalProperty_(job.requestId), JSON.stringify(job));
+}
+
+function clearRequestApprovalJob_(requestId) {
+  PropertiesService.getScriptProperties().deleteProperty(requestApprovalProperty_(requestId));
+  try {
+    CacheService.getScriptCache().remove(requestApprovalCacheKey_(requestId));
+  } catch (error) {
+    /* Cached file IDs are only an optimization; the sheet remains authoritative. */
+  }
+}
+
+function cacheRequestApprovalFileIds_(requestId, fileIds) {
+  try {
+    CacheService.getScriptCache().put(
+      requestApprovalCacheKey_(requestId),
+      JSON.stringify(fileIds),
+      REQUEST_APPROVAL_CACHE_SECONDS
+    );
+  } catch (error) {
+    /* The next step can rebuild this list from the request and artwork sheets. */
+  }
+}
+
+function requestApprovalFileHash_(fileIds) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    fileIds.join('\\n'),
+    Utilities.Charset.UTF_8
+  );
+  return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+/* Only the portrait and artwork images become link-readable on approval.
+   Certificates stay private, and an inactive account does not publish media. */
+function requestPublicMediaFileIds_(requestId, requestSheet, requestRow) {
+  const values = requestSheet.getRange(requestRow, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
+  const accountStatusIndex = HEADERS.requests.indexOf('حالة الحساب');
+  if (!requestAccountIsActive_({ 'حالة الحساب': values[accountStatusIndex] })) return [];
+  const imageIndex = HEADERS.requests.indexOf('صورة الفنان');
+  const urls = [values[imageIndex]];
+  readSheet_(TABS.works, HEADERS.works)
+    .filter((work) => work['رقم الطلب'] === requestId)
+    .forEach((work) => urls.push(work['رابط الصورة']));
+  return [...new Set(urls.map((url) => driveId_(url)).filter(Boolean))];
+}
+
+function requestApprovalFileIds_(job, requestSheet, requestRow) {
+  let fileIds = null;
+  try {
+    const cached = CacheService.getScriptCache().get(requestApprovalCacheKey_(job.requestId));
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(id))) {
+        fileIds = parsed;
+      }
+    }
+  } catch (error) {
+    fileIds = null;
+  }
+  if (!fileIds) fileIds = requestPublicMediaFileIds_(job.requestId, requestSheet, requestRow);
+  const fileHash = requestApprovalFileHash_(fileIds);
+  if (job.filesHash !== fileHash || job.totalFiles !== fileIds.length) {
+    /* If the portfolio changed mid-approval, restart the idempotent sharing pass. */
+    job.filesHash = fileHash;
+    job.processedFiles = 0;
+    job.failedFiles = 0;
+    job.totalFiles = fileIds.length;
+    saveRequestApprovalJob_(job);
+  }
+  cacheRequestApprovalFileIds_(job.requestId, fileIds);
+  return fileIds;
+}
+
+function requestApprovalProgressPayload_(job) {
+  return {
+    ok: true,
+    approvalProtocol: REQUEST_APPROVAL_PROTOCOL,
+    requestId: job.requestId,
+    status: REQUEST_APPROVAL_IN_PROGRESS_STATUS,
+    complete: false,
+    processedFiles: Math.min(job.processedFiles, job.totalFiles),
+    totalFiles: job.totalFiles,
+    failedFiles: job.failedFiles
+  };
+}
+
+function requestApprovalCompletedPayload_(requestId, requestSheet, requestRow, job) {
+  const values = requestSheet.getRange(requestRow, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
+  return {
+    ok: true,
+    approvalProtocol: REQUEST_APPROVAL_PROTOCOL,
+    requestId,
+    applicationId: requestId,
+    status: 'معتمد',
+    complete: true,
+    processedFiles: job ? job.processedFiles : 0,
+    totalFiles: job ? job.totalFiles : 0,
+    failedFiles: job ? job.failedFiles : 0,
+    cardNumber: String(values[HEADERS.requests.indexOf('رقم البطاقة')] || ''),
+    approvedAt: normalizeIsoTimestamp_(values[HEADERS.requests.indexOf('تاريخ الاعتماد')]),
+    expiresAt: normalizeIsoTimestamp_(values[HEADERS.requests.indexOf('تاريخ انتهاء الصلاحية')])
+  };
+}
+
+function startRequestApproval_(params) {
+  const expected = adminKey_();
+  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
+  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
+  const requestId = String(params.requestId || '').trim();
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(requestId)) return reply_(params, { ok: false, error: 'رقم الطلب غير صالح.' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return reply_(params, { ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requestSheet = sheet_(TABS.requests, HEADERS.requests);
+    const found = requestSheet.getRange('A:A').createTextFinder(requestId).matchEntireCell(true).findNext();
+    if (!found) return reply_(params, { ok: false, error: 'الطلب غير موجود في الشيت.' });
+    const requestRow = found.getRow();
+    const currentStatus = requestSheet.getRange(requestRow, 3).getDisplayValue();
+    let job = readRequestApprovalJob_(requestId);
+    if (currentStatus === 'معتمد') {
+      const result = requestApprovalCompletedPayload_(requestId, requestSheet, requestRow, job);
+      clearRequestApprovalJob_(requestId);
+      return reply_(params, result);
+    }
+    if (job && currentStatus === REQUEST_APPROVAL_IN_PROGRESS_STATUS) {
+      return reply_(params, requestApprovalProgressPayload_(job));
+    }
+    if (job) clearRequestApprovalJob_(requestId);
+
+    const selection = selectedInterviewIdsForRequest_(requestId, params);
+    if (!selection.ok) return reply_(params, { ok: false, error: selection.error });
+    let interviewSelection = 'ALL';
+    if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewSelection')) {
+      interviewSelection = String(params.publishInterviewSelection || '');
+    } else if (Object.prototype.hasOwnProperty.call(params, 'publishInterviewIds')) {
+      const selectedIds = new Set(selection.ids);
+      const rows = visibleItemsForRequest_('interviews', requestId).slice()
+        .sort((a, b) => (Number(a['ترتيب المقابلة']) || 0) - (Number(b['ترتيب المقابلة']) || 0));
+      interviewSelection = rows.map((row) => selectedIds.has(String(row['معرف المقابلة'] || '')) ? '1' : '0').join('');
+    }
+
+    const now = new Date().toISOString();
+    const fileIds = requestPublicMediaFileIds_(requestId, requestSheet, requestRow);
+    job = {
+      version: REQUEST_APPROVAL_PROTOCOL,
+      requestId,
+      processedFiles: 0,
+      totalFiles: fileIds.length,
+      failedFiles: 0,
+      filesHash: requestApprovalFileHash_(fileIds),
+      cardNumber: cleanEditText_(params.cardNumber, 40),
+      note: cleanEditText_(params.note, 600),
+      interviewSelection,
+      startedAt: now
+    };
+    cacheRequestApprovalFileIds_(requestId, fileIds);
+    saveRequestApprovalJob_(job);
+    requestSheet.getRange(requestRow, 3).setValue(REQUEST_APPROVAL_IN_PROGRESS_STATUS);
+    requestSheet.getRange(requestRow, 18).setValue(job.note);
+    SpreadsheetApp.flush();
+    return reply_(params, requestApprovalProgressPayload_(job));
+  } catch (error) {
+    return reply_(params, { ok: false, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function stepRequestApproval_(params) {
+  const expected = adminKey_();
+  if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
+  if (String(params.key || '') !== expected) return reply_(params, { ok: false, error: 'admin-key-invalid' });
+  const requestId = String(params.requestId || '').trim();
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(requestId)) return reply_(params, { ok: false, error: 'رقم الطلب غير صالح.' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return reply_(params, { ok: false, error: 'الخادم مشغول؛ أعد المحاولة بعد قليل.' });
+  try {
+    const requestSheet = sheet_(TABS.requests, HEADERS.requests);
+    const found = requestSheet.getRange('A:A').createTextFinder(requestId).matchEntireCell(true).findNext();
+    if (!found) return reply_(params, { ok: false, error: 'الطلب غير موجود في الشيت.' });
+    const requestRow = found.getRow();
+    let job = readRequestApprovalJob_(requestId);
+    const currentStatus = requestSheet.getRange(requestRow, 3).getDisplayValue();
+    if (currentStatus === 'معتمد') {
+      const result = requestApprovalCompletedPayload_(requestId, requestSheet, requestRow, job);
+      clearRequestApprovalJob_(requestId);
+      return reply_(params, result);
+    }
+    if (currentStatus !== REQUEST_APPROVAL_IN_PROGRESS_STATUS || !job) {
+      return reply_(params, { ok: false, error: 'لا توجد عملية اعتماد قابلة للاستئناف لهذا الطلب.' });
+    }
+
+    const fileIds = requestApprovalFileIds_(job, requestSheet, requestRow);
+    const batch = fileIds.slice(job.processedFiles, job.processedFiles + REQUEST_APPROVAL_FILES_PER_STEP);
+    batch.forEach((fileId) => {
+      if (!setDriveFileAccessById_(fileId, true)) job.failedFiles += 1;
+    });
+    job.processedFiles += batch.length;
+    saveRequestApprovalJob_(job);
+    if (job.processedFiles < job.totalFiles) {
+      return reply_(params, requestApprovalProgressPayload_(job));
+    }
+
+    let selectionParams = {};
+    if (job.interviewSelection !== 'ALL') {
+      const interviewRows = visibleItemsForRequest_('interviews', requestId).slice()
+        .sort((a, b) => (Number(a['ترتيب المقابلة']) || 0) - (Number(b['ترتيب المقابلة']) || 0));
+      selectionParams = {
+        publishInterviewSelection: String(job.interviewSelection || '')
+          .slice(0, interviewRows.length)
+          .padEnd(interviewRows.length, '0')
+      };
+    }
+    const selection = selectedInterviewIdsForRequest_(requestId, selectionParams);
+    if (!selection.ok) return reply_(params, { ok: false, error: selection.error });
+    setInterviewPublication_(requestId, selection.ids);
+    publishRequestReleases_(requestId);
+
+    let cardNumber = job.cardNumber;
+    if (!cardNumber) {
+      cardNumber = String(requestSheet.getRange(requestRow, 19).getDisplayValue() || '').trim();
+    }
+    if (!cardNumber) cardNumber = nextCardNumber_(requestSheet);
+    const approvedAt = new Date().toISOString();
+    const expiresAt = addOneCalendarYear_(approvedAt);
+    requestSheet.getRange(requestRow, 19).setValue(cardNumber);
+    requestSheet.getRange(requestRow, 21).setValue(approvedAt);
+    requestSheet.getRange(requestRow, 22).setValue(new Date(expiresAt));
+    requestSheet.getRange(requestRow, 18).setValue(job.note);
+    requestSheet.getRange(requestRow, 3).setValue('معتمد');
+    SpreadsheetApp.flush();
+    const result = requestApprovalCompletedPayload_(requestId, requestSheet, requestRow, job);
+    result.publishInterviewIds = selection.ids;
+    clearRequestApprovalJob_(requestId);
+    return reply_(params, result);
+  } catch (error) {
+    return reply_(params, { ok: false, approvalProtocol: REQUEST_APPROVAL_PROTOCOL, requestId, error: String(error && error.message ? error.message : error) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function requestApprovalProgress_(requestId) {
+  const job = readRequestApprovalJob_(String(requestId || '').trim());
+  if (!job) return { processedFiles: 0, totalFiles: 0, failedFiles: 0 };
+  return {
+    processedFiles: Math.min(job.processedFiles, job.totalFiles),
+    totalFiles: job.totalFiles,
+    failedFiles: job.failedFiles
+  };
+}
+
 function updateRequest_(params) {
   const expected = adminKey_();
   if (!expected) return reply_(params, { ok: false, error: 'admin-key-missing' });
@@ -384,6 +674,9 @@ function updateRequest_(params) {
     const row = found.getRow();
     const previousStatus = sheet.getRange(row, 3).getDisplayValue();
     const status = String(params.status || '').trim();
+    if (status === 'معتمد' && previousStatus === REQUEST_APPROVAL_IN_PROGRESS_STATUS) {
+      return reply_(params, { ok: false, error: 'الاعتماد قيد التنفيذ ويمكن استئنافه من لوحة الإدارة.' });
+    }
     const publishInterviews = String(params.publishInterviews || '') === 'true';
     let publishInterviewIds = [];
     if (publishInterviews) {
@@ -585,6 +878,27 @@ function artistAccessUrl_() {
   return configured.replace(/\/+$/g, '') + '/';
 }
 
+/* Run from the Apps Script editor as the deployment owner to prompt for and verify MailApp consent. */
+function authorizeArtistLoginMail() {
+  const remainingRecipients = MailApp.getRemainingDailyQuota();
+  console.log('Artist sign-in mail authorization succeeded; remaining recipients: ' + remainingRecipients);
+  return remainingRecipients;
+}
+
+function logArtistLoginFailure_(stage, error) {
+  const detail = String(error && error.message ? error.message : error || 'Unknown error')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
+    .replace(/\b[A-Fa-f0-9]{64}\b/g, '[token redacted]')
+    .slice(0, 400);
+  try {
+    if (typeof console !== 'undefined' && console && typeof console.error === 'function') {
+      console.error('artist-login-' + stage + '-failed: ' + detail);
+    }
+  } catch (ignored) {
+    /* Keep mail failures indistinguishable to unauthenticated callers. */
+  }
+}
+
 function requestArtistLogin_(body) {
   const email = String(body.email || '').trim().toLowerCase();
   if (email.length > 140 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json_({ ok: true });
@@ -631,6 +945,7 @@ function requestArtistLogin_(body) {
     cache.put(cacheKey, JSON.stringify({ requestIds, emailHash, versions }), ARTIST_LOGIN_LINK_TTL_SECONDS);
     login = { token, cacheKey };
   } catch (error) {
+    logArtistLoginFailure_('request', error);
     return json_({ ok: true });
   } finally {
     lock.releaseLock();
@@ -655,6 +970,8 @@ function requestArtistLogin_(body) {
     MailApp.sendEmail({ to: email, subject, body: bodyText, htmlBody });
   } catch (error) {
     cache.remove(login.cacheKey);
+    cache.remove('artist-login-cooldown:' + emailHash);
+    logArtistLoginFailure_('send', error);
     return json_({ ok: true });
   }
   return json_({ ok: true });
@@ -1682,8 +1999,30 @@ function addOneCalendarYear_(value) {
   )).toISOString();
 }
 
+function cleanPublicSocials_(value) {
+  const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store', 'whatsapp', 'email']);
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 12).flatMap((item) => {
+    const platform = String(item && item.platform || '').trim().toLowerCase();
+    if (!item || !allowed.has(platform)) return [];
+    const raw = cleanEditText_(item.url, 240);
+    if (platform === 'email') {
+      const email = cleanApplicationDraftEmail_(raw.replace(/^mailto:/i, ''));
+      return email ? [{ platform, url: 'mailto:' + email }] : [];
+    }
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return [];
+      if (platform === 'whatsapp' && (url.hostname !== 'wa.me' || !/^\/\d{7,15}\/?$/.test(url.pathname) || url.search || url.hash)) return [];
+      return [{ platform, url: url.href }];
+    } catch (error) {
+      return [];
+    }
+  });
+}
+
 function parseSocials_(value) {
-  return String(value || '').split(/\r?\n/).map((line) => {
+  const parsed = String(value || '').split(/\r?\n/).map((line) => {
     const separator = line.indexOf(':');
     if (separator < 0) return { platform: line.trim(), url: '' };
     return {
@@ -1691,6 +2030,7 @@ function parseSocials_(value) {
       url: line.slice(separator + 1).trim()
     };
   }).filter((item) => item.url);
+  return cleanPublicSocials_(parsed);
 }
 
 function driveId_(url) {
@@ -1705,8 +2045,8 @@ function driveThumb_(url, size) {
 }
 
 /* Approval publishes the portrait and work images (anyone with the link).
-   Public profiles include certificate details, but uploaded certificate files
-   and contact details remain private. */
+   Public profiles include certificate details and only explicitly supplied
+   public social/contact links; application email and private mobile stay hidden. */
 function publishRequestFiles_(requestId, sheet, row) {
   const values = sheet.getRange(row, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
   const accountStatusIndex = HEADERS.requests.indexOf('حالة الحساب');
@@ -1722,7 +2062,10 @@ function shareDriveFile_(url) {
 }
 
 function setDriveFileAccess_(url, publicAccess) {
-  const id = driveId_(url);
+  return setDriveFileAccessById_(driveId_(url), publicAccess);
+}
+
+function setDriveFileAccessById_(id, publicAccess) {
   if (!id) return true;
   try {
     DriveApp.getFileById(id).setSharing(
@@ -1802,12 +2145,7 @@ function cleanApplicationDraftData_(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const profile = value.profile && typeof value.profile === 'object' && !Array.isArray(value.profile) ? value.profile : {};
   const contact = value.contact && typeof value.contact === 'object' && !Array.isArray(value.contact) ? value.contact : {};
-  const socialsAllowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
-  const socials = Array.isArray(profile.socials) ? profile.socials.slice(0, 10).flatMap((item) => {
-    if (!item || !socialsAllowed.has(String(item.platform || ''))) return [];
-    const url = cleanEditText_(item.url, 240);
-    return url ? [{ platform: String(item.platform), url }] : [];
-  }) : [];
+  const socials = cleanPublicSocials_(profile.socials);
   const cleanItems = (items, fields) => {
     if (!Array.isArray(items)) return null;
     return items.map((item) => {
@@ -2397,7 +2735,7 @@ function submitLegacyApplication_(body) {
     if (normalizedInterviews.some((item) => !item)) return json_({ ok: false, error: 'بيانات المقابلة أو رابط HTTPS غير صالح.' });
     const normalizedReleases = releases.map(cleanReleaseItem_);
     if (normalizedReleases.some((item) => !item)) return json_({ ok: false, error: 'بيانات الإصدار أو رابطه غير صالح.' });
-    const socials = Array.isArray(profile.socials) ? profile.socials : [];
+    const socials = cleanPublicSocials_(profile.socials);
     const folder = folder_();
     const portraitUrl = saveFile_(body.profileImage, requestId + '-portrait', folder, true);
 
@@ -2513,7 +2851,7 @@ function startApplication_(body) {
 
     const profile = body.profile || {};
     const contact = body.contact || {};
-    const socials = Array.isArray(profile.socials) ? profile.socials : [];
+    const socials = cleanPublicSocials_(profile.socials);
     const folder = folder_();
     const portraitUrl = saveFile_(body.profileImage, requestId + '-portrait', folder, true);
     const submittedAt = new Date(body.submittedAt || Date.now());

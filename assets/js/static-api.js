@@ -223,18 +223,26 @@
   }
 
   function cleanSocials(value) {
-    const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store']);
+    const allowed = new Set(['instagram', 'x', 'facebook', 'linkedin', 'youtube', 'tiktok', 'behance', 'snapchat', 'website', 'store', 'whatsapp', 'email']);
     if (!Array.isArray(value)) return [];
     return value.flatMap((item) => {
-      if (!item || !allowed.has(String(item.platform || '').toLowerCase())) return [];
+      const platform = String(item?.platform || '').trim().toLowerCase();
+      if (!item || !allowed.has(platform)) return [];
+      const raw = String(item.url || '').trim();
+      if (platform === 'email') {
+        const email = raw.replace(/^mailto:/i, '').trim().toLowerCase();
+        if (email.length > 140 || !/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(email)) return [];
+        return [{ platform, url: `mailto:${email}` }];
+      }
       try {
-        const url = new URL(String(item.url || '').trim());
-        if (url.protocol !== 'https:') return [];
-        return [{ platform: String(item.platform).toLowerCase(), url: url.href }];
+        const url = new URL(raw);
+        if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return [];
+        if (platform === 'whatsapp' && (url.hostname !== 'wa.me' || !/^\/\d{7,15}\/?$/.test(url.pathname) || url.search || url.hash)) return [];
+        return [{ platform, url: url.href }];
       } catch {
         return [];
       }
-    }).slice(0, 10);
+    }).slice(0, 12);
   }
 
   function localized(value) {

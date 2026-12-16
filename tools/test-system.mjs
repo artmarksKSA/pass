@@ -287,13 +287,13 @@ try {
   assert.match(profileHtml, /profile\.js\?v=20261209bn/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.match(demoHtml, /demo-notice/);
-  assert.match(demoHtml, /demo-api\.js\?v=20261209b/);
+  assert.match(demoHtml, /demo-api\.js\?v=20261209c/);
   assert.match(demoHtml, /profile\.css\?v=20261209ct/);
   assert.match(demoHtml, /demo\.css\?v=20261209a/);
   assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
     'the standalone demo URL should work without manually adding a profile ID');
   assert.match(demoApiScript, /url\.searchParams\.get\('id'\) === demoArtist\.id/);
-  assert.match(demoApiScript, /import \{ demoArtist \} from '\.\/data\.js\?v=20261209b'/);
+  assert.match(demoApiScript, /import \{ demoArtist \} from '\.\/data\.js\?v=20261209c'/);
   assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bn'\)/,
     'the isolated demo adapter should load the real profile renderer only after installing its local sample response');
   assert.match(demoDataScript, /export const demoArtist/);
@@ -302,6 +302,12 @@ try {
   const demoPortraitBytes = Buffer.from(demoArtist.imageUrl.split(',')[1], 'base64');
   assert.deepEqual(demoPortraitBytes.subarray(0, 3), Buffer.from([0xff, 0xd8, 0xff]),
     'the provided profile portrait should be embedded as a valid JPEG');
+  assert.deepEqual(demoArtist.displayName, { ar: 'نوال', en: 'Nawal' });
+  assert.doesNotMatch(demoDataScript, /سما المدى|Sama AlMada/, 'the previous demo artist name should be removed');
+  for (const index of [0, 1, 2, 3, 5]) {
+    assert.ok(demoArtist.works[index].description.ar.length > 100, 'featured works should have useful Arabic context');
+    assert.ok(demoArtist.works[index].description.en.length > 100, 'featured works should have useful English context');
+  }
   assert.match(demoStyles, /\.demo-notice/);
   assert.match(demoStyles, /var\(--profile-olive\)/);
   assert.match(profileScript, /demoNoticeTitle: 'عرض تجريبي'/);

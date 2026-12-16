@@ -1,4 +1,4 @@
-import { demoArtist } from './data.js?v=20261209a';
+import { demoArtist } from './data.js?v=20261209b';
 
 const profileUrl = new URL(window.location.href);
 if (!profileUrl.searchParams.has('id')) {

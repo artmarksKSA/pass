@@ -284,7 +284,7 @@ try {
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bn/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bp/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
@@ -296,7 +296,7 @@ try {
     'the standalone demo URL should work without manually adding a profile ID');
   assert.match(demoApiScript, /url\.searchParams\.get\('id'\) === demoArtist\.id/);
   assert.match(demoApiScript, /import \{ demoArtist \} from '\.\/data\.js\?v=20261209c'/);
-  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bn'\)/,
+  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bp'\)/,
     'the isolated demo adapter should load the real profile renderer only after installing its local sample response');
   assert.match(demoDataScript, /export const demoArtist/);
   assert.match(demoDataScript, /const portrait = 'data:image\/jpeg;base64,/);
@@ -314,6 +314,15 @@ try {
   assert.match(demoStyles, /var\(--profile-olive\)/);
   assert.match(profileScript, /demoNoticeTitle: 'عرض تجريبي'/);
   assert.match(profileScript, /demoNoticeTitle: 'Demo profile'/);
+  assert.match(profileScript, /function animateProfileStats\(\)/);
+  assert.match(profileScript, /new IntersectionObserver\(/);
+  assert.match(profileScript, /rootMargin: '-40px'/);
+  assert.match(profileScript, /prefers-reduced-motion: reduce/);
+  assert.match(profileScript, /requestAnimationFrame\(update\)/);
+  assert.match(profileScript, /profileStatsHaveAnimated/);
+  for (const countName of ['worksCount', 'achievementsCount', 'certificatesCount', 'interviewsCount', 'releasesCount', 'exhibitionsCount']) {
+    assert.ok(profileScript.includes(`data-target-count="\${${countName}}"`), `${countName} should be available as an animated stat target`);
+  }
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml, demoHtml]) {
     assert.match(html, /static-api\.js\?v=20261209ce/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }

@@ -20,6 +20,9 @@ let errorCache = null;
 let hasRendered = false;
 let translationSequence = 0;
 let currentLang = readInitialLanguage();
+let profileStatsObserver = null;
+let profileStatsAnimationFrame = 0;
+let profileStatsHaveAnimated = false;
 const WORKS_PER_PAGE = 5;
 const CERTIFICATES_PER_PAGE = 5;
 const INTERVIEWS_PER_PAGE = 5;
@@ -526,6 +529,59 @@ function renderPagination(kind, count, pageSize) {
   </nav>`;
 }
 
+function stopProfileStatsAnimation() {
+  profileStatsObserver?.disconnect();
+  profileStatsObserver = null;
+  if (profileStatsAnimationFrame) {
+    cancelAnimationFrame(profileStatsAnimationFrame);
+    profileStatsAnimationFrame = 0;
+  }
+}
+
+function animateProfileStats() {
+  stopProfileStatsAnimation();
+
+  const section = mount.querySelector('.profile-stats');
+  const counters = section ? [...section.querySelectorAll('[data-profile-stat]')] : [];
+  if (!counters.length || profileStatsHaveAnimated) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    || typeof IntersectionObserver !== 'function') return;
+
+  const formatter = new Intl.NumberFormat(currentLang === 'ar' ? 'ar' : 'en');
+  counters.forEach((counter) => { counter.textContent = formatter.format(0); });
+
+  const observer = new IntersectionObserver((entries) => {
+    if (profileStatsObserver !== observer || !entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    profileStatsObserver = null;
+    profileStatsHaveAnimated = true;
+
+    const targets = counters.map((counter) => ({
+      element: counter,
+      value: safeProfileCount(counter.dataset.targetCount)
+    }));
+    const start = performance.now();
+    const duration = 1000;
+    const update = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      targets.forEach(({ element, value }) => {
+        element.textContent = formatter.format(Math.round(value * eased));
+      });
+      if (progress < 1) {
+        profileStatsAnimationFrame = requestAnimationFrame(update);
+        return;
+      }
+      profileStatsAnimationFrame = 0;
+      targets.forEach(({ element, value }) => { element.textContent = formatter.format(value); });
+    };
+    profileStatsAnimationFrame = requestAnimationFrame(update);
+  }, { rootMargin: '-40px', threshold: 0 });
+
+  profileStatsObserver = observer;
+  observer.observe(section);
+}
+
 function renderCollection(artist, kind) {
   const pageSizes = {
     works: WORKS_PER_PAGE,
@@ -578,6 +634,7 @@ function renderCollection(artist, kind) {
   document.body.classList.add('is-collection-view');
   updateCoverValidity(artist);
   document.title = `${heading} | ${artistName} | ${t('profileTitle')}`;
+  stopProfileStatsAnimation();
   mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>`;
   mount.hidden = false;
   state.hidden = true;
@@ -675,7 +732,7 @@ function renderProfile(artist) {
       </section>
       <div class="profile-content-column">
         ${profileArchive}
-        <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(interviewsCount))}</strong><span>${escapeHtml(t('interviewsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(releasesCount))}</strong><span>${escapeHtml(t('releasesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
+        <section class="profile-stats" aria-labelledby="profile-stats-heading"><h2 class="profile-stats-title" id="profile-stats-heading">${escapeHtml(t('profileStatsTitle'))}</h2><div class="profile-stats-grid"><div class="profile-stat"><strong class="profile-stat-count" data-profile-stat data-target-count="${worksCount}">${escapeHtml(formatCount(worksCount))}</strong><span>${escapeHtml(t('worksStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count" data-profile-stat data-target-count="${achievementsCount}">${escapeHtml(formatCount(achievementsCount))}</strong><span>${escapeHtml(t('achievementsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count" data-profile-stat data-target-count="${certificatesCount}">${escapeHtml(formatCount(certificatesCount))}</strong><span>${escapeHtml(t('certificatesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count" data-profile-stat data-target-count="${interviewsCount}">${escapeHtml(formatCount(interviewsCount))}</strong><span>${escapeHtml(t('interviewsStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count" data-profile-stat data-target-count="${releasesCount}">${escapeHtml(formatCount(releasesCount))}</strong><span>${escapeHtml(t('releasesStat'))}</span></div><div class="profile-stat"><strong class="profile-stat-count" data-profile-stat data-target-count="${exhibitionsCount}">${escapeHtml(formatCount(exhibitionsCount))}</strong><span>${escapeHtml(t('exhibitionsStat'))}</span></div></div></section>
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>
@@ -689,6 +746,7 @@ function renderProfile(artist) {
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
+  animateProfileStats();
   mountBarcode(document.querySelector('[data-profile-barcode]'), artist.cardNumber || '', { height: 44 });
   const cardLabel = document.querySelector('[data-profile-card-number]');
   if (cardLabel) cardLabel.textContent = artist.cardNumber || '';
@@ -697,6 +755,7 @@ function renderProfile(artist) {
 
 function showError(message) {
   errorCache = message;
+  stopProfileStatsAnimation();
   state.hidden = true;
   mount.hidden = false;
   mount.innerHTML = `<section class="profile-error"><span class="section-kicker">${escapeHtml(t('errorKicker'))}</span><h1>${escapeHtml(t('errorHeading'))}</h1><p>${escapeHtml(message)}</p></section>`;

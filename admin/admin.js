@@ -1,10 +1,13 @@
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209al';
+import { createArtistEditLink, mapPendingArtistEdits, readApplicationDrafts, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209an';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
 const cardsMount = document.querySelector('#artist-cards');
+const draftRecoveryCount = document.querySelector('#tab-draft-count');
+const draftRecoveryMount = document.querySelector('#draft-recovery-list');
+const draftRecoveryStatus = document.querySelector('#draft-recovery-status');
 const artistEditsNotice = document.querySelector('#artist-edits-notice');
 const artistEditsMount = document.querySelector('#artist-edits-list');
 const artistEditCount = document.querySelector('#artist-edit-count');
@@ -21,7 +24,7 @@ const KEY_SESSION = 'basamat.admin.key';
 const KEY_PERSISTENT = 'basamat.admin.key.persistent';
 const searchInput = document.querySelector('#application-search');
 const filterInput = document.querySelector('#status-filter');
-const state = { applications: [], artists: [], pendingEdits: [], selectedId: null, selectedEditId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar', mode: 'sheets' };
+const state = { applications: [], artists: [], pendingEdits: [], drafts: [], draftsLoaded: false, draftsLoading: false, selectedId: null, selectedEditId: null, query: '', filter: 'all', activeTab: 'applications', contentLang: 'ar', mode: 'sheets' };
 const statusLabels = { pending: 'جديد', in_review: 'قيد المراجعة', needs_info: 'بحاجة لاستكمال', approving: 'جارٍ اعتماد الملفات', approved: 'معتمد', rejected: 'معتذر عنه' };
 const contentLabels = {
   ar: {
@@ -37,6 +40,7 @@ const contentLabels = {
 };
 let toastTimer = 0;
 let contentTranslationSequence = 0;
+let draftRecoverySequence = 0;
 
 function pick(value) {
   return pickText(value, state.contentLang);
@@ -417,7 +421,7 @@ function renderDetail(app) {
     ${issued ? renderIssuedCard(issued) : ''}
     ${pendingEdit ? renderArtistEditReview(pendingEdit, app) : ''}
     ${issued ? renderArtistEditLinkPanel(app.id) : ''}
-    <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist || isApprovalInProgress ? 'disabled' : ''} /></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور" ${isApprovalInProgress ? 'disabled' : ''}>${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${reviewActions}</div></section>
+    <section class="review-form"><h3>قرار المراجعة</h3><label class="card-number-field"><span>رقم البطاقة المطبوعة (اختياري)</span><input data-card-number maxlength="40" value="${escapeHtml(artist?.cardNumber || app.cardNumber || '')}" placeholder="يُنشأ تلقائيًا عند الاعتماد" ${artist || isApprovalInProgress ? 'disabled' : ''} /></label><label class="card-number-field"><span>تفاصيل الاستكمال المرسلة للفنان (مطلوبة عند طلب الاستكمال)</span><textarea data-completion-message rows="3" maxlength="600" placeholder="اكتب بوضوح ما يحتاج الفنان إلى إضافته أو تصحيحه" ${isApprovalInProgress ? 'disabled' : ''}>${escapeHtml(app.completionMessage || '')}</textarea><small class="review-field-hint">تُرسل هذه الرسالة إلى بريد الطلب عند الضغط على «طلب استكمال»؛ لا تضع فيها ملاحظات داخلية أو بيانات سرية.</small></label><label class="card-number-field"><span>ملاحظة داخلية</span><textarea data-review-note rows="2" maxlength="600" placeholder="لا تظهر للفنان أو للجمهور" ${isApprovalInProgress ? 'disabled' : ''}>${escapeHtml(app.reviewNote || '')}</textarea></label><div class="review-actions">${reviewActions}</div></section>
     ${issued ? `<div class="profile-link-box"><span>رابط المسح</span><a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" dir="ltr">${escapeHtml(profileUrl)}</a></div>` : ''}
   </article>`;
   hydrateThumbnails(detailMount);
@@ -441,12 +445,13 @@ function renderCards() {
 function captureDetailFormState() {
   const cardNumber = detailMount.querySelector('[data-card-number]')?.value ?? '';
   const note = detailMount.querySelector('[data-review-note]')?.value ?? '';
+  const completionMessage = detailMount.querySelector('[data-completion-message]')?.value ?? '';
   const publish = new Map();
   detailMount.querySelectorAll('[data-publish-file]').forEach((input) => {
     const item = input.closest('[data-review-item]');
     if (item) publish.set(item.dataset.itemId, input.checked);
   });
-  return { cardNumber, note, publish };
+  return { cardNumber, note, completionMessage, publish };
 }
 
 function restoreDetailFormState(saved) {
@@ -455,6 +460,8 @@ function restoreDetailFormState(saved) {
   if (cardNumber) cardNumber.value = saved.cardNumber;
   const note = detailMount.querySelector('[data-review-note]');
   if (note) note.value = saved.note;
+  const completionMessage = detailMount.querySelector('[data-completion-message]');
+  if (completionMessage) completionMessage.value = saved.completionMessage;
   detailMount.querySelectorAll('[data-publish-file]').forEach((input) => {
     const item = input.closest('[data-review-item]');
     if (item && saved.publish.has(item.dataset.itemId)) input.checked = saved.publish.get(item.dataset.itemId);
@@ -532,6 +539,146 @@ function sheetBanner(payload) {
     : `${state.applications.length} طلبًا في السجل${clock ? ` · آخر قراءة ${clock}` : ''}.`;
 }
 
+function safeDraftRecoveryUrl(draft) {
+  const id = String(draft?.id || '').trim().toUpperCase();
+  if (!/^DRAFT-[A-F0-9]{32}$/.test(id)) return '';
+  try {
+    const url = new URL(String(draft?.recoveryLink || '').trim());
+    if (url.protocol !== 'https:' || url.username || url.password
+      || url.origin !== window.location.origin || !/\/apply\/?$/.test(url.pathname)) return '';
+    const params = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const token = params.get('token') || '';
+    if (params.get('draftId') !== id || !/^[A-F0-9]{64}$/i.test(token)) return '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+function recoveryDateLabel(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('ar', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function setDraftRecoveryMessage(message, isError = false) {
+  if (!draftRecoveryStatus) return;
+  draftRecoveryStatus.textContent = message;
+  draftRecoveryStatus.classList.toggle('is-error', isError);
+}
+
+function renderDraftRecoveryList() {
+  if (!draftRecoveryMount) return;
+  if (!state.drafts.length) {
+    draftRecoveryMount.innerHTML = state.draftsLoaded
+      ? '<p class="empty-review">لا توجد مسودات نشطة ذات روابط استعادة صالحة.</p>'
+      : '';
+    return;
+  }
+  draftRecoveryMount.innerHTML = state.drafts.map((draft) => {
+    const link = safeDraftRecoveryUrl(draft);
+    if (!link) return '';
+    const status = draft.status || 'غير محدد';
+    return `<article class="draft-recovery-card">
+      <div class="draft-recovery-card-heading"><div><span>معرف المسودة</span><strong dir="ltr">${escapeHtml(draft.id)}</strong></div><span class="status-pill">${escapeHtml(status)}</span></div>
+      <dl class="draft-recovery-dates"><div><dt>تاريخ الإنشاء</dt><dd>${escapeHtml(recoveryDateLabel(draft.createdAt))}</dd></div><div><dt>آخر تحديث</dt><dd>${escapeHtml(recoveryDateLabel(draft.updatedAt))}</dd></div><div><dt>تنتهي الصلاحية</dt><dd>${escapeHtml(recoveryDateLabel(draft.expiresAt))}</dd></div></dl>
+      <label class="draft-recovery-link-field"><span>رابط الاستعادة السري — لا تشاركه</span><input type="url" data-draft-recovery-link readonly dir="ltr" autocomplete="off" value="${escapeHtml(link)}" /></label>
+      <div class="draft-recovery-actions"><button class="button button-secondary" type="button" data-copy-draft-link>نسخ الرابط</button><a class="button button-secondary" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">فتح رابط الاستعادة ↗</a></div>
+    </article>`;
+  }).join('');
+}
+
+function adminDraftErrorMessage(error) {
+  if (error === 'application-draft-service-unavailable') {
+    return 'تعذّر الوصول إلى خدمة استعادة المسودات من الشيت. أعد المحاولة، وإذا استمر الخطأ فراجع مسؤول النظام.';
+  }
+  return gateMessage(error);
+}
+
+async function loadApplicationDrafts({ force = false } = {}) {
+  if (state.draftsLoading || (state.draftsLoaded && !force)) return;
+  const sequence = ++draftRecoverySequence;
+  state.draftsLoading = true;
+  state.draftsLoaded = false;
+  state.drafts = [];
+  if (draftRecoveryCount) draftRecoveryCount.textContent = '…';
+  renderDraftRecoveryList();
+  setDraftRecoveryMessage('جارٍ قراءة روابط الاستعادة السرية من تبويب المسودات…');
+
+  if (!window.SHEETS_WEB_APP_URL) {
+    state.draftsLoading = false;
+    state.draftsLoaded = true;
+    if (draftRecoveryCount) draftRecoveryCount.textContent = '0';
+    setDraftRecoveryMessage('المعاينة المحلية لا تتصل بشيت Google، لذلك لا تعرض روابط استعادة حقيقية.');
+    renderDraftRecoveryList();
+    return;
+  }
+
+  const key = storedKey();
+  if (!key) {
+    state.draftsLoading = false;
+    if (draftRecoveryCount) draftRecoveryCount.textContent = '—';
+    showGate();
+    return;
+  }
+
+  try {
+    const payload = await readApplicationDrafts({ key });
+    if (sequence !== draftRecoverySequence) return;
+    if (!payload?.ok) {
+      const error = payload?.error || 'sheets-error';
+      if (error === 'admin-key-invalid' || error === 'admin-key-missing') {
+        forgetKey();
+        showGate(gateMessage(error));
+        return;
+      }
+      throw new Error(error);
+    }
+    const now = Date.now();
+    state.drafts = (Array.isArray(payload.drafts) ? payload.drafts : [])
+      .map((draft) => ({
+        id: String(draft?.id || '').trim().toUpperCase(),
+        status: String(draft?.status || '').trim(),
+        createdAt: draft?.createdAt || '',
+        updatedAt: draft?.updatedAt || '',
+        expiresAt: draft?.expiresAt || '',
+        recoveryLink: String(draft?.recoveryLink || '').trim()
+      }))
+      .filter((draft) => {
+        const expiry = Date.parse(draft.expiresAt);
+        return Number.isFinite(expiry) && expiry > now && Boolean(safeDraftRecoveryUrl(draft));
+      });
+    state.draftsLoaded = true;
+    if (draftRecoveryCount) draftRecoveryCount.textContent = String(state.drafts.length);
+    setDraftRecoveryMessage(state.drafts.length
+      ? `تم تحميل ${state.drafts.length} رابط استعادة نشطًا من الشيت. أرسله فقط للفنان المقصود.`
+      : 'لا توجد مسودات نشطة ذات روابط استعادة صالحة.');
+  } catch (error) {
+    if (sequence !== draftRecoverySequence) return;
+    state.drafts = [];
+    const message = adminDraftErrorMessage(error instanceof Error ? error.message : '');
+    setDraftRecoveryMessage(message, true);
+  } finally {
+    if (sequence === draftRecoverySequence) {
+      state.draftsLoading = false;
+      if (draftRecoveryCount) draftRecoveryCount.textContent = state.draftsLoaded ? String(state.drafts.length) : '—';
+      renderDraftRecoveryList();
+    }
+  }
+}
+
+async function copyDraftRecoveryLink(button) {
+  const input = button.closest('.draft-recovery-card')?.querySelector('[data-draft-recovery-link]');
+  if (!input?.value) return;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    setDraftRecoveryMessage('نُسخ رابط الاستعادة. أرسله للفنان المقصود فقط.');
+  } catch {
+    input.focus();
+    input.select();
+    setDraftRecoveryMessage('حُدد الرابط للنسخ اليدوي. أرسله للفنان المقصود فقط.');
+  }
+}
+
 async function loadDashboard({ keepSelection = true, preloaded = null } = {}) {
   const key = storedKey();
   const localMode = !window.SHEETS_WEB_APP_URL;
@@ -577,6 +724,7 @@ async function loadDashboard({ keepSelection = true, preloaded = null } = {}) {
     announce(state.mode === 'mock' || state.mode === 'static'
       ? 'تم تحديث بيانات المعاينة.'
       : `تم تحديث ${state.applications.length} طلبًا من الشيت.`);
+    if (state.activeTab === 'drafts') await loadApplicationDrafts({ force: true });
   } catch (error) {
     showGate(gateMessage(error instanceof Error ? error.message : ''));
     announce(error instanceof Error ? error.message : 'تعذر الاتصال بالشيت.', true);
@@ -614,25 +762,36 @@ async function unlock(event) {
 
 function signOut() {
   forgetKey();
+  draftRecoverySequence += 1;
   state.applications = [];
   state.artists = [];
+  state.drafts = [];
+  state.draftsLoaded = false;
+  state.draftsLoading = false;
   state.selectedId = null;
+  if (draftRecoveryCount) draftRecoveryCount.textContent = '—';
+  renderDraftRecoveryList();
   showGate();
   updateSummary();
   renderList();
   renderCards();
-  announce('تم تسجيل الخروج. الطلبات لا تظهر الآن.');
+  announce('تم تسجيل الخروج. الطلبات وروابط الاستعادة السرية لا تظهر الآن.');
 }
 
 function setTab(tab) {
+  if (!['applications', 'cards', 'drafts'].includes(tab)) return;
   state.activeTab = tab;
-  const apps = tab === 'applications';
-  document.querySelector('#applications-view').hidden = !apps;
-  document.querySelector('#cards-view').hidden = apps;
-  document.querySelector('#tab-applications').classList.toggle('is-active', apps);
-  document.querySelector('#tab-applications').setAttribute('aria-selected', String(apps));
-  document.querySelector('#tab-cards').classList.toggle('is-active', !apps);
-  document.querySelector('#tab-cards').setAttribute('aria-selected', String(!apps));
+  for (const [key, viewId, tabId] of [
+    ['applications', '#applications-view', '#tab-applications'],
+    ['cards', '#cards-view', '#tab-cards'],
+    ['drafts', '#drafts-view', '#tab-drafts']
+  ]) {
+    const active = tab === key;
+    document.querySelector(viewId).hidden = !active;
+    document.querySelector(tabId).classList.toggle('is-active', active);
+    document.querySelector(tabId).setAttribute('aria-selected', String(active));
+  }
+  if (tab === 'drafts' && !state.draftsLoaded && !state.draftsLoading) void loadApplicationDrafts();
 }
 
 async function apiPatch(path, payload) {
@@ -654,7 +813,7 @@ function upsertArtist(artist) {
   else state.artists.push(next);
 }
 
-function syncReviewedApplication(app, result, { action = '', note, publishInterviewIds = [] } = {}) {
+function syncReviewedApplication(app, result, { action = '', note, completionMessage, publishInterviewIds = [] } = {}) {
   const source = app.source;
   if (result?.application && typeof result.application === 'object') {
     Object.assign(app, result.application);
@@ -662,6 +821,7 @@ function syncReviewedApplication(app, result, { action = '', note, publishInterv
   app.source = source;
   if (action) app.status = action === 'approve' ? 'approved' : action;
   if (note !== undefined) app.reviewNote = note;
+  if (completionMessage !== undefined) app.completionMessage = completionMessage;
   if (result?.cardNumber) app.cardNumber = result.cardNumber;
   if (result?.approvedAt) app.approvedAt = result.approvedAt;
   if (result?.expiresAt) app.expiresAt = result.expiresAt;
@@ -749,8 +909,14 @@ async function reviewApplication(action) {
   const form = detailMount.querySelector('.review-form');
   const payload = {
     action,
-    reviewNote: form.querySelector('[data-review-note]').value.trim()
+    reviewNote: form.querySelector('[data-review-note]').value.trim(),
+    completionMessage: form.querySelector('[data-completion-message]').value.trim()
   };
+  if (action === 'needs_info' && !payload.completionMessage) {
+    announce('اكتب بوضوح ما يحتاج الفنان إلى استكماله قبل إرسال الطلب.', true);
+    form.querySelector('[data-completion-message]').focus();
+    return;
+  }
   if (action === 'approve') {
     payload.cardNumber = form.querySelector('[data-card-number]').value.trim();
     payload.publishWorkIds = [...detailMount.querySelectorAll('[data-item-kind="work"] [data-publish-file]:checked')].map((input) => input.closest('[data-review-item]').dataset.itemId);
@@ -770,6 +936,7 @@ async function reviewApplication(action) {
         requestId: id,
         status: action,
         note: payload.reviewNote,
+        completionMessage: payload.completionMessage,
         cardNumber: payload.cardNumber,
         publishInterviewIds: payload.publishInterviewIds || [],
         publishInterviewSelection: payload.publishInterviewSelection || '',
@@ -789,11 +956,20 @@ async function reviewApplication(action) {
     syncReviewedApplication(app, result, {
       action,
       note: payload.reviewNote,
+      completionMessage: payload.completionMessage,
       publishInterviewIds: payload.publishInterviewIds || []
     });
     const failures = Number(result?.failedFiles) || 0;
     if (action === 'approve' && failures) {
       announce(`اكتمل اعتماد الفنان، لكن تعذّر تحديث صلاحيات ${failures} ملف في Drive؛ راجعها يدويًا.`, true);
+    } else if (action === 'needs_info' && app.source !== 'sheet') {
+      announce('سُجل طلب الاستكمال في المعاينة فقط؛ لم يُرسل أي بريد للفنان.', true);
+    } else if (action === 'needs_info' && result?.notificationSent === true && result?.notificationAlreadySent === true) {
+      announce('حُفظ طلب الاستكمال؛ كانت الرسالة نفسها قد أُرسلت سابقًا ولم نكرر إرسالها.');
+    } else if (action === 'needs_info' && result?.notificationSent === true) {
+      announce('حُفظ طلب الاستكمال وقبلت خدمة البريد إرسال الرسالة إلى الفنان.');
+    } else if (action === 'needs_info') {
+      announce('حُفظ طلب الاستكمال، لكن تعذّر إرسال البريد. راجع بريد الطلب وصلاحيات MailApp ثم أعد المحاولة.', true);
     } else {
       announce(action === 'approve'
         ? 'تم الاعتماد؛ رقم البطاقة والرابط ورمز QR جاهزة.'
@@ -1011,6 +1187,8 @@ function downloadQr(id) {
 document.querySelectorAll('[data-footer-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });
 document.querySelector('#tab-applications').addEventListener('click', () => setTab('applications'));
 document.querySelector('#tab-cards').addEventListener('click', () => setTab('cards'));
+document.querySelector('#tab-drafts').addEventListener('click', () => setTab('drafts'));
+document.querySelector('#refresh-drafts-button').addEventListener('click', () => { void loadApplicationDrafts({ force: true }); });
 document.querySelectorAll('[data-content-lang]').forEach((button) => {
   button.addEventListener('click', () => setContentLanguage(button.dataset.contentLang));
 });
@@ -1025,6 +1203,11 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('click', (event) => {
+  const copyDraftLink = event.target.closest('[data-copy-draft-link]');
+  if (copyDraftLink) {
+    void copyDraftRecoveryLink(copyDraftLink);
+    return;
+  }
   const openEdit = event.target.closest('[data-open-artist-edit]');
   if (openEdit) {
     openArtistEdit(openEdit.dataset.openArtistEdit);

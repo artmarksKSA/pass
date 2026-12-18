@@ -73,6 +73,12 @@ class MockRange {
     return this;
   }
 
+  clearContent() {
+    this.sheet.ensureRow(this.row);
+    this.sheet.rows[this.row - 1][this.column - 1] = '';
+    return this;
+  }
+
   setValues(values) {
     values.forEach((row, rowOffset) => {
       this.sheet.ensureRow(this.row + rowOffset);
@@ -377,6 +383,7 @@ assert.deepEqual(capabilities, {
   publicSocialsProtocol: 1,
   artistLogin: 1,
   artistEditSessions: 1,
+  applicationCompletion: 1,
   approvalProtocol: 1,
   applicationDrafts: 0
 });
@@ -390,7 +397,13 @@ assert.equal(post({ action: 'application-draft-start', draftId: disabledDraftId,
   'application-draft-service-unavailable', 'draft writes must stay disabled until the service is approved and explicitly enabled');
 assert.equal(getJsonp({ action: 'application-draft-status', draftId: disabledDraftId, token: disabledDraftToken }, 'disabledDraftCallback').error,
   'application-draft-service-unavailable', 'draft reads must stay disabled while the feature is off');
+assert.equal(getJsonp({ action: 'admin-drafts', key: 'wrong-admin-key' }, 'unauthorizedAdminDraftsCallback').error,
+  'admin-key-invalid', 'recovery links must never be returned without the administrator key');
+assert.equal(getJsonp({ action: 'admin-drafts', key: 'test-admin-key' }, 'disabledAdminDraftsCallback').error,
+  'application-draft-service-unavailable', 'the admin recovery list must respect the explicit draft-service switch');
 scriptProperties.set('APPLICATION_DRAFTS_ENABLED', '1');
+assert.deepEqual(getJsonp({ action: 'admin-drafts', key: 'test-admin-key' }, 'emptyAdminDraftsCallback').drafts, [],
+  'an authorized admin can query the active-drafts tab without exposing any unrelated records');
 assert.equal(getJsonp({ action: 'capabilities' }, 'enabledCapabilitiesCallback').applicationDrafts, 1,
   'the draft service should advertise itself only after explicit opt-in');
 for (let index = 0; index < 5; index += 1) {
@@ -425,7 +438,8 @@ assert.equal(getJsonp({ action: 'status', requestId: 'REQ-2026-MISSING00000001' 
 const legacyRequestsSheet = sheets.get('الطلبات');
 legacyRequestsSheet.rows[0] = legacyRequestsSheet.rows[0].slice(0, -1);
 getJsonp({ action: 'list', key: 'test-admin-key' }, 'legacyHeaderMigrationCallback');
-assert.equal(legacyRequestsSheet.rows[0][24], 'حالة الحساب', 'the new account-state header should append cleanly to existing request sheets');
+assert.equal(legacyRequestsSheet.rows[0][24], 'حالة الحساب', 'the account-state header should remain in its existing column');
+assert.equal(legacyRequestsSheet.rows[0][25], 'رسالة استكمال للفنان', 'the completion-message header should migrate onto an existing 25-column request sheet without moving earlier columns');
 assert.equal(context.requestAccountIsActive_({ 'حالة الحساب': '' }), true, 'legacy rows with an empty account-state cell remain active');
 
 const requestId = 'REQ-2026-TEST000000000001';
@@ -1157,6 +1171,21 @@ const invalidApplicationDraftEmail = post({
   data: { ...applicationDraftData, contact: { ...applicationDraftData.contact, email: 'not-an-email' } }
 });
 assert.equal(invalidApplicationDraftEmail.error, 'application-draft-email-invalid', 'drafts must have a valid email for sending the recovery link');
+const invalidApplicationDraftData = post({
+  action: 'application-draft-start', draftId: `DRAFT-${'7'.repeat(32)}`, token: '8'.repeat(64),
+  data: { ...applicationDraftData, works: null }
+});
+assert.equal(invalidApplicationDraftData.error, 'application-draft-data-invalid',
+  'invalid draft fields must not be mislabeled as an invalid email when the email is valid');
+const expandedEmailDraftId = `DRAFT-${'9'.repeat(32)}`;
+const expandedEmailDraftToken = 'C'.repeat(64);
+const expandedEmailDraft = post({
+  action: 'application-draft-start', draftId: expandedEmailDraftId, token: expandedEmailDraftToken,
+  data: { ...applicationDraftData, contact: { ...applicationDraftData.contact,
+    email: `${String.fromCharCode(0x061c, 0x200f)}o'connor+studio@example.org${String.fromCharCode(0x200f, 0x061c)}` } }
+});
+assert.equal(expandedEmailDraft.ok, true, 'email normalization should accept valid punctuation and discard hidden direction marks used by mobile keyboards');
+assert.equal(post({ action: 'application-draft-delete', draftId: expandedEmailDraftId, token: expandedEmailDraftToken }).status, 'deleted');
 const applicationDraftStart = post({
   action: 'application-draft-start', draftId: applicationDraftId, token: applicationDraftToken, data: applicationDraftData
 });
@@ -1216,6 +1245,38 @@ assert.deepEqual(loadedDraftFileBatch.files.map((file) => file.base64), ['iVBORw
 const applicationDraftSheet = sheets.get('مسودات الطلبات');
 const applicationDraftRow = applicationDraftSheet.rows.find((row) => row[0] === applicationDraftId);
 assert.ok(applicationDraftRow);
+const adminRecoveryLink = applicationDraftRow[14];
+assert.equal(adminRecoveryLink, `https://artmarksksa.github.io/pass/apply/#draftId=${applicationDraftId}&token=${applicationDraftToken}`,
+  'the private drafts sheet should keep an admin backup of the artist recovery link');
+const authorizedAdminDrafts = getJsonp({ action: 'admin-drafts', key: 'test-admin-key' }, 'authorizedAdminDraftsCallback');
+const listedAdminDraft = authorizedAdminDrafts.drafts.find((draft) => draft.id === applicationDraftId);
+assert.ok(listedAdminDraft, 'the admin-only endpoint should read active recovery links from the actual drafts sheet');
+assert.deepEqual(Object.keys(listedAdminDraft).sort(), ['createdAt', 'expiresAt', 'id', 'recoveryLink', 'status', 'updatedAt'].sort(),
+  'the admin recovery endpoint should return only the fields needed to restore a draft');
+assert.equal(listedAdminDraft.recoveryLink, adminRecoveryLink);
+assert.equal(listedAdminDraft.status, 'محفوظ');
+const savedDraftStatus = applicationDraftRow[6];
+applicationDraftRow[6] = 'حالة مخصصة';
+const adminDraftWithAlternateStatus = getJsonp({ action: 'admin-drafts', key: 'test-admin-key' }, 'adminDraftWithAlternateStatusCallback');
+assert.equal(adminDraftWithAlternateStatus.drafts.some((draft) => draft.id === applicationDraftId), true,
+  'the recovery tab should find links by the recovery-link column, not require a particular status label');
+const restorableDraftWithAlternateStatus = getJsonp({
+  action: 'application-draft-load', draftId: applicationDraftId, token: applicationDraftToken
+}, 'restorableDraftWithAlternateStatusCallback');
+assert.equal(restorableDraftWithAlternateStatus.status, 'saved',
+  'a valid recovery link and committed snapshot should restore even when the sheet uses a different status label');
+assert.equal(getJsonp({
+  action: 'application-draft-status', draftId: applicationDraftId, token: applicationDraftToken
+}, 'draftStatusWithAlternateStatusCallback').status, 'saved');
+const alternateStatusFiles = getJsonp({
+  action: 'application-draft-files', draftId: applicationDraftId, token: applicationDraftToken,
+  kind: 'works', indices: JSON.stringify([0])
+}, 'draftFilesWithAlternateStatusCallback');
+assert.equal(alternateStatusFiles.files[0].base64, 'iVBORw0KGgo=');
+applicationDraftRow[6] = savedDraftStatus;
+const regularAdminListing = getJsonp({ action: 'list', key: 'test-admin-key' }, 'regularAdminListingCallback');
+assert.equal(JSON.stringify(regularAdminListing).includes(applicationDraftToken), false,
+  'recovery tokens must not be added to the general requests listing');
 const firstSavedFolderId = applicationDraftRow[7];
 const draftStoredFiles = driveFiles.filter((file) => file.folderId === firstSavedFolderId);
 assert.equal(draftStoredFiles.length, 5, 'the saved draft folder should contain metadata and four private attachments');
@@ -1258,9 +1319,42 @@ const currentApplicationDraftRow = applicationDraftSheet.rows.find((row) => row[
 const currentSavedFolderId = currentApplicationDraftRow[7];
 assert.equal(post({ action: 'application-draft-delete', draftId: applicationDraftId, token: applicationDraftToken }).status, 'deleted');
 assert.equal(driveFolders.get(currentSavedFolderId).trashed, true, 'deleting a draft should remove its private Drive folder');
+assert.equal(currentApplicationDraftRow[14], '', 'deleting a draft should clear its secret recovery link from the sheet');
 assert.equal(getJsonp({
   action: 'application-draft-status', draftId: applicationDraftId, token: applicationDraftToken
 }, 'deletedDraftCallback').error, 'application-draft-link-invalid');
+
+const draftMailFailureId = `DRAFT-${'E'.repeat(32)}`;
+const draftMailFailureToken = 'F'.repeat(64);
+assert.equal(post({
+  action: 'application-draft-start', draftId: draftMailFailureId, token: draftMailFailureToken, data: applicationDraftData
+}).ok, true);
+failMailSend = true;
+const savedWithoutEmail = post({
+  action: 'application-draft-complete', draftId: draftMailFailureId, token: draftMailFailureToken
+});
+assert.equal(savedWithoutEmail.ok, true, 'a recovery-email failure must not undo the completed draft save');
+assert.equal(savedWithoutEmail.status, 'saved');
+assert.equal(savedWithoutEmail.emailSent, false, 'draft email delivery status must be tested separately from completion-request mail');
+const draftMailFailureRow = applicationDraftSheet.rows.find((row) => row[0] === draftMailFailureId);
+assert.equal(draftMailFailureRow[14], `https://artmarksksa.github.io/pass/apply/#draftId=${draftMailFailureId}&token=${draftMailFailureToken}`,
+  'admins should still have the recovery link when the artist email cannot be sent');
+const draftSavedDespiteEmailFailure = getJsonp({
+  action: 'application-draft-load', draftId: draftMailFailureId, token: draftMailFailureToken
+}, 'draftSavedDespiteEmailFailureCallback');
+assert.equal(draftSavedDespiteEmailFailure.status, 'saved');
+assert.equal(draftSavedDespiteEmailFailure.data.contact.email, 'draft@example.org');
+failMailSend = false;
+assert.equal(post({
+  action: 'application-draft-start', draftId: draftMailFailureId, token: draftMailFailureToken,
+  data: applicationDraftData
+}).ok, true, 'a saved draft may be updated to retry a failed recovery email');
+const retriedDraftEmail = post({
+  action: 'application-draft-complete', draftId: draftMailFailureId, token: draftMailFailureToken
+});
+assert.equal(retriedDraftEmail.emailSent, true, 'the independent draft recovery email should be retryable after MailApp recovers');
+assert.match(sentEmails.at(-1).body, new RegExp(`#draftId=${draftMailFailureId}&token=${draftMailFailureToken}`));
+assert.equal(post({ action: 'application-draft-delete', draftId: draftMailFailureId, token: draftMailFailureToken }).status, 'deleted');
 
 const expiredDraftId = `DRAFT-${'C'.repeat(32)}`;
 const expiredDraftToken = 'D'.repeat(64);
@@ -1271,10 +1365,143 @@ assert.equal(post({ action: 'application-draft-complete', draftId: expiredDraftI
 const expiredDraftRow = applicationDraftSheet.rows.find((row) => row[0] === expiredDraftId);
 const expiredFolderId = expiredDraftRow[7];
 expiredDraftRow[5] = new Date(Date.now() - 1000);
+expiredDraftRow[6] = 'استعادة متاحة';
 assert.equal(getJsonp({
   action: 'application-draft-status', draftId: expiredDraftId, token: expiredDraftToken
 }, 'expiredDraftCallback').error, 'application-draft-expired');
 assert.equal(expiredDraftRow[6], 'منتهي');
+assert.equal(expiredDraftRow[14], '', 'expired drafts should not retain usable recovery links in the sheet');
 assert.equal(driveFolders.get(expiredFolderId).trashed, true, 'expired drafts should be automatically removed from Drive');
+const adminDraftsAfterExpiry = getJsonp({ action: 'admin-drafts', key: 'test-admin-key' }, 'adminDraftsAfterExpiryCallback');
+assert.equal(adminDraftsAfterExpiry.drafts.some((draft) => draft.id === expiredDraftId), false,
+  'expired drafts must never be listed as usable admin recovery links');
 assert.equal(projectTriggers.length, 1, 'draft updates must not install duplicate cleanup triggers');
-console.log('OK Apps Script accepts portfolios beyond 500 works and certificates, protects and emails draft recovery links, restores staged drafts and files, enforces retention, and preserves existing approval, sign-in, and privacy behavior');
+
+const completionEmailCount = sentEmails.length;
+const completionMessage = 'يرجى إرفاق توضيح النقص.\nأرسل صورة واضحة للمستند.';
+const internalReviewNote = 'ملاحظة داخلية لا تُرسل للفنان.';
+const requestRowBeforeCompletionMail = sheets.get('الطلبات').rows.find((row) => row[0] === requestId);
+const missingCompletionMessage = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'بحاجة لاستكمال', note: internalReviewNote
+}, 'missingCompletionMessageCallback');
+assert.equal(missingCompletionMessage.ok, false, 'the admin must provide a public completion message before requesting more information');
+assert.equal(requestRowBeforeCompletionMail[2], 'معتمد', 'a rejected empty completion request must not change the saved status');
+assert.equal(sentEmails.length, completionEmailCount, 'an empty completion message must not send email');
+const completionNotice = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'بحاجة لاستكمال',
+  note: internalReviewNote, completionMessage
+}, 'completionNoticeCallback');
+assert.equal(completionNotice.ok, true);
+assert.equal(completionNotice.notificationSent, true, 'the admin response should report a successful MailApp send');
+assert.equal(completionNotice.notificationAlreadySent, undefined);
+assert.equal(sentEmails.length, completionEmailCount + 1, 'requesting completion should send one email to the artist');
+const completionEmail = sentEmails.at(-1);
+assert.equal(completionEmail.to, 'artist@example.invalid');
+const completionLinkText = completionEmail.body.split(/\r?\n/).find((line) => line.startsWith('https://'));
+const completionLink = new URL(completionLinkText);
+assert.equal(completionLink.protocol, 'https:');
+assert.equal(completionLink.searchParams.get('request'), requestId);
+const completionToken = completionLink.searchParams.get('requestToken');
+assert.match(completionToken || '', /^[A-Za-z0-9_-]{43}$/);
+const completionContext = getJsonp({ action: 'application-completion', requestId, requestToken: completionToken }, 'applicationCompletionContextCallback');
+assert.equal(completionContext.ok, true);
+assert.equal(completionContext.status, 'needs_info');
+assert.equal(completionContext.completionMessage, completionMessage);
+assert.equal(completionContext.data.contact.email, 'artist@example.invalid');
+assert.equal(completionContext.data.works.length, 501);
+assert.equal(completionContext.data.works[0].fileAvailable, true);
+assert.equal(Object.hasOwn(completionContext.data, 'reviewNote'), false, 'completion links must not expose private admin notes');
+assert.equal(getJsonp({ action: 'application-completion', requestId, requestToken: 'A'.repeat(43) }, 'invalidApplicationCompletionTokenCallback').error,
+  'application-completion-link-invalid');
+assert.equal(getJsonp({ action: 'application-completion', requestId }, 'missingApplicationCompletionTokenCallback').error,
+  'application-completion-link-invalid');
+assert.match(completionEmail.body, new RegExp(completionMessage.split('\\n')[0]));
+assert.match(completionEmail.body, new RegExp(`#?request=${requestId}`));
+assert.doesNotMatch(completionEmail.body, /ملاحظة داخلية لا تُرسل للفنان/,
+  'private admin notes must not leak into the artist-facing email');
+assert.match(completionEmail.htmlBody, /<a href="https:\/\/artmarksksa\.github\.io\/pass\/apply\/\?request=/,
+  'the email should link directly to the existing HTTPS application page');
+assert.equal(requestRowBeforeCompletionMail[25], completionMessage, 'the public completion message should be stored separately from internal notes');
+const unauthenticatedCompletionStart = post({
+  action: 'start', requestId, worksCount: 501, certificatesCount: 501, interviewsCount: 2, releasesCount: 2
+});
+assert.equal(unauthenticatedCompletionStart.ok, false, 'a request number alone must not authorize an application update');
+const reducedCompletionStart = post({
+  action: 'start', requestId, completionToken, worksCount: 500, certificatesCount: 501, interviewsCount: 2, releasesCount: 2
+});
+assert.equal(reducedCompletionStart.error, 'application-completion-cannot-remove-items', 'existing items must not be dropped during completion');
+const completionStarted = post({
+  action: 'start', requestId, completionToken,
+  profile: {
+    ...completionContext.data.profile,
+    displayName: { ar: 'فنانة اختبار محدثة', en: 'Updated Test Artist' },
+    city: { ar: 'وارسو', en: 'Warsaw' },
+    exhibitionCount: 401
+  },
+  contact: completionContext.data.contact,
+  worksCount: 502, certificatesCount: 501, interviewsCount: 2, releasesCount: 2, profileImage: null
+});
+assert.equal(completionStarted.ok, true);
+assert.equal(completionStarted.completion, true);
+assert.equal(requestRowBeforeCompletionMail[2], 'جارٍ استكمال');
+assert.equal(getJsonp({ action: 'status', requestId }, 'completionUploadStatusCallback').status, 'uploading');
+const oldCompletionWorkRow = sheets.get('الأعمال').rows.find((row) => row[0] === requestId && Number(row[1]) === 1);
+const preservedCompletionWorkUrl = oldCompletionWorkRow[9];
+const updatedCompletionWork = { ...makeWork(0), title: { ar: 'عمل مستكمل', en: 'Updated work' }, image: null };
+const addedCompletionWork = makeWork(501);
+assert.equal(post({
+  action: 'append', requestId, kind: 'works', items: [updatedCompletionWork]
+}).error, 'application-completion-link-invalid', 'completion uploads must revalidate the private link token');
+assert.equal(post({
+  action: 'append', requestId, kind: 'works', completionToken, items: [updatedCompletionWork, addedCompletionWork]
+}).ok, true);
+assert.equal(oldCompletionWorkRow[2], 'عمل مستكمل');
+assert.equal(oldCompletionWorkRow[9], preservedCompletionWorkUrl, 'an existing attachment should be preserved when no replacement is selected');
+assert.equal(post({
+  action: 'append', requestId, kind: 'certificates', completionToken,
+  items: [{ index: 0, title: { ar: 'شهادة محدثة', en: 'Updated certificate' }, issuer: { ar: 'جهة اختبار', en: 'Test body' }, year: '2024' }]
+}).ok, true);
+assert.equal(post({
+  action: 'append', requestId, kind: 'interviews', completionToken,
+  items: [{ ...makeInterview(0), title: { ar: 'ظهور محدث', en: 'Updated media appearance' } }]
+}).ok, true);
+assert.equal(post({
+  action: 'append', requestId, kind: 'releases', completionToken,
+  items: [{ ...makeRelease(0), title: { ar: 'إصدار محدث', en: 'Updated release' } }]
+}).ok, true);
+assert.equal(post({ action: 'complete', requestId }).error, 'application-completion-link-invalid', 'finalizing a completion must require the same private token');
+const finalizedCompletion = post({ action: 'complete', requestId, completionToken });
+assert.equal(finalizedCompletion.ok, true);
+assert.equal(requestRowBeforeCompletionMail[2], 'جديد', 'the completed update should return the same request to review');
+assert.equal(requestRowBeforeCompletionMail[3], 'فنانة اختبار محدثة');
+assert.equal(requestRowBeforeCompletionMail[17], internalReviewNote, 'the completion flow must preserve the private admin note');
+assert.equal(requestRowBeforeCompletionMail[25], completionMessage);
+const completedLinkContext = getJsonp({
+  action: 'application-completion', requestId, requestToken: completionToken
+}, 'completedApplicationLinkCallback');
+assert.equal(completedLinkContext.status, 'complete');
+assert.equal(completedLinkContext.data, undefined);
+const repeatedCompletionNotice = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'بحاجة لاستكمال',
+  note: internalReviewNote, completionMessage
+}, 'repeatedCompletionNoticeCallback');
+assert.equal(repeatedCompletionNotice.notificationSent, true);
+assert.equal(repeatedCompletionNotice.notificationAlreadySent, true, 'retrying the same successful request should not duplicate the email');
+assert.equal(sentEmails.length, completionEmailCount + 1);
+failMailSend = true;
+const failedCompletionNotice = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'بحاجة لاستكمال',
+  note: internalReviewNote, completionMessage: 'يرجى استكمال ملف آخر.'
+}, 'failedCompletionNoticeCallback');
+assert.equal(failedCompletionNotice.ok, true, 'a mail failure must not undo the saved review status');
+assert.equal(failedCompletionNotice.notificationSent, false);
+assert.equal(failedCompletionNotice.notificationError, 'email-send-failed');
+assert.equal(requestRowBeforeCompletionMail[2], 'بحاجة لاستكمال');
+failMailSend = false;
+const retriedCompletionNotice = getJsonp({
+  action: 'update', key: 'test-admin-key', requestId, status: 'بحاجة لاستكمال',
+  note: internalReviewNote, completionMessage: 'يرجى استكمال ملف آخر.'
+}, 'retriedCompletionNoticeCallback');
+assert.equal(retriedCompletionNotice.notificationSent, true, 'an unsuccessful mail send should remain retryable');
+assert.equal(sentEmails.length, completionEmailCount + 2);
+console.log('OK Apps Script accepts large portfolios, sends safe completion notices with admin-visible mail status, protects draft recovery links, restores staged drafts/files, enforces retention, and preserves approval, sign-in, and privacy behavior');

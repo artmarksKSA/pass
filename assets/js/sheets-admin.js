@@ -93,6 +93,11 @@ export function readSheet({ key }) {
   return sheetRequest({ action: 'list', key });
 }
 
+export function readApplicationDrafts({ key }) {
+  if (!window.SHEETS_WEB_APP_URL) return Promise.resolve({ ok: true, mode: 'local', drafts: [] });
+  return sheetRequest({ action: 'admin-drafts', key });
+}
+
 async function approveSheetRequest({ key, requestId, note, cardNumber, publishInterviewSelection, onProgress }) {
   const validate = (payload) => {
     if (!payload?.ok) throw new Error(payload?.error || 'تعذر بدء اعتماد الطلب.');
@@ -113,7 +118,7 @@ async function approveSheetRequest({ key, requestId, note, cardNumber, publishIn
   return result;
 }
 
-export function writeSheet({ key, requestId, status, note, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false, saveInterviewPublication = false, onProgress = null }) {
+export function writeSheet({ key, requestId, status, note, completionMessage, cardNumber, publishWorkIds = [], publishCertificateIds = [], publishInterviewIds = [], publishInterviewSelection = '', saveNote = false, saveInterviewPublication = false, onProgress = null }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/applications/${encodeURIComponent(requestId)}`, {
       method: 'PATCH',
@@ -121,6 +126,7 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
       body: JSON.stringify({
         action: saveNote ? 'save_note' : saveInterviewPublication ? 'publish_interviews' : status,
         reviewNote: note,
+        completionMessage: status === 'needs_info' ? completionMessage : undefined,
         cardNumber,
         publishWorkIds,
         publishCertificateIds,
@@ -143,6 +149,7 @@ export function writeSheet({ key, requestId, status, note, cardNumber, publishWo
     requestId,
     status: toSheetStatus(status),
     note,
+    completionMessage: status === 'needs_info' ? completionMessage : undefined,
     cardNumber,
     publishInterviews: false,
     publishInterviewSelection
@@ -415,6 +422,7 @@ export function mapSheetData(data) {
       interviews: interviewItems,
       releases: releaseItems,
       reviewNote: row['ملاحظات الإدارة'] || '',
+      completionMessage: row['رسالة استكمال للفنان'] || '',
       cardNumber: row['رقم البطاقة'] || '',
       accountActive: String(row['حالة الحساب'] || '').trim() !== 'معطل'
     };

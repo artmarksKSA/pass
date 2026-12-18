@@ -87,6 +87,7 @@ export async function loadSubmissionCapabilities() {
     interviewProtocol: Number(payload.interviewProtocol) || 0,
     releaseProtocol: Number(payload.releaseProtocol) || 0,
     publicSocialsProtocol: Number(payload.publicSocialsProtocol) || 0,
+    applicationCompletion: Number(payload.applicationCompletion) || 0,
     applicationDrafts: Number(payload.applicationDrafts) || 0
   };
 }
@@ -94,6 +95,21 @@ export async function loadSubmissionCapabilities() {
 export async function loadSubmissionStatus(requestId) {
   const payload = await publicRequest({ action: 'status', requestId });
   if (payload?.ok !== true || payload.requestId !== requestId) throw new Error('sheets-status-unavailable');
+  return payload;
+}
+
+export async function loadApplicationCompletion(requestId, requestToken) {
+  const capabilities = await loadSubmissionCapabilities();
+  if (Number(capabilities.applicationCompletion) !== 1) throw new Error('application-completion-outdated');
+  const payload = await publicRequest({ action: 'application-completion', requestId, requestToken });
+  if (payload?.ok !== true || payload.requestId !== requestId
+    || !['needs_info', 'uploading', 'complete'].includes(payload.status)) {
+    throw new Error(payload?.error || 'application-completion-link-invalid');
+  }
+  if (payload.status !== 'complete'
+    && (!payload.data || typeof payload.completionMessage !== 'string')) {
+    throw new Error('application-completion-outdated');
+  }
   return payload;
 }
 

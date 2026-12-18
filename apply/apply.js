@@ -1,5 +1,5 @@
-import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cd';
-import { loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209cd';
+import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ce';
+import { loadApplicationCompletion, loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209ce';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
 const form = document.querySelector('#application-form');
@@ -16,12 +16,19 @@ const submitButton = document.querySelector('#submit-button');
 const draftTools = document.querySelector('#application-draft-tools');
 const draftPrivacyNote = document.querySelector('#draft-privacy-note');
 const saveDraftButton = document.querySelector('#save-draft-button');
+const draftProgressRow = document.querySelector('#draft-progress-row');
+const draftSaveProgress = document.querySelector('#draft-save-progress');
+const draftSaveProgressPercent = document.querySelector('#draft-save-progress-percent');
 const copyDraftLinkButton = document.querySelector('#copy-draft-link-button');
 const deleteDraftButton = document.querySelector('#delete-draft-button');
 const draftLinkField = document.querySelector('#draft-link-field');
 const draftResumeLinkInput = document.querySelector('#draft-resume-link');
 const formStatus = document.querySelector('#form-status');
 const successPanel = document.querySelector('#success-panel');
+const completionReturnContext = document.querySelector('#request-completion-context');
+const completionRequestReference = document.querySelector('#request-completion-reference');
+const completionRequestMessage = document.querySelector('#request-completion-message');
+const completionLinkStatus = document.querySelector('#completion-link-status');
 const editBanner = document.querySelector('#artist-edit-banner');
 const editLockMessage = document.querySelector('#artist-edit-lock-message');
 const editCapacity = document.querySelector('#artist-edit-capacity');
@@ -53,6 +60,31 @@ const artistEditToken = editParamsProvided
   ? (editParams.get('token') || '')
   : (hasEditSessionMarker ? String(storedArtistEditContext.token || '') : '');
 const isArtistEditMode = editParamsProvided || hasEditSessionMarker;
+const completionSessionMarker = 'applicationCompletionSession';
+const applicationCompletionSessionKey = 'basamat.application-completion-session.v1';
+const isRequestCompletionMode = !isArtistEditMode
+  && (editParams.has('request') || editParams.get(completionSessionMarker) === '1');
+let savedApplicationCompletion = {};
+try {
+  savedApplicationCompletion = JSON.parse(sessionStorage.getItem(applicationCompletionSessionKey) || '{}') || {};
+} catch {
+  savedApplicationCompletion = {};
+}
+let completionRequestId = editParams.get('request') || (editParams.get(completionSessionMarker) === '1'
+  ? String(savedApplicationCompletion.requestId || '') : '');
+let completionRequestToken = editParams.get('requestToken') || (editParams.get(completionSessionMarker) === '1'
+  ? String(savedApplicationCompletion.requestToken || '') : '');
+let completionRequestLoaded = false;
+let completionUploadStarted = false;
+let completionExistingProfileImageAvailable = false;
+let completionMessageText = '';
+if (isRequestCompletionMode) {
+  completionReturnContext.hidden = false;
+  if (completionRequestId) completionRequestReference.textContent = completionRequestId;
+  form.hidden = true;
+  draftTools.hidden = true;
+  submitButton.disabled = true;
+}
 if (editParamsProvided) {
   const validContext = Boolean(artistEditRequestId && artistEditToken);
   if (validContext) {
@@ -73,6 +105,32 @@ function clearArtistEditSession() {
   try {
     const cleanUrl = new URL(location.href);
     cleanUrl.searchParams.delete(editSessionMarker);
+    history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+  } catch { /* Nothing to clean. */ }
+}
+
+function cleanApplicationCompletionAddress() {
+  try {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('request');
+    cleanUrl.searchParams.delete('requestToken');
+    const hasValidContext = /^REQ-[A-Za-z0-9-]{1,76}$/.test(completionRequestId)
+      && /^[A-Za-z0-9_-]{43}$/.test(completionRequestToken);
+    if (hasValidContext) cleanUrl.searchParams.set(completionSessionMarker, '1');
+    else cleanUrl.searchParams.delete(completionSessionMarker);
+    history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+  } catch { /* Keep the original email link usable if browser history cannot be updated. */ }
+}
+
+function clearApplicationCompletionSession() {
+  try { sessionStorage.removeItem(applicationCompletionSessionKey); } catch { /* Nothing to clear. */ }
+  completionRequestId = '';
+  completionRequestToken = '';
+  try {
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('request');
+    cleanUrl.searchParams.delete('requestToken');
+    cleanUrl.searchParams.delete(completionSessionMarker);
     history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
   } catch { /* Nothing to clean. */ }
 }
@@ -99,6 +157,7 @@ let applicationDraftResumeUrl = '';
 let applicationDraftIsSaved = false;
 let applicationDraftRestoring = false;
 let applicationDraftRestoreFailed = false;
+const applicationDraftMissingInputs = new Set();
 let applicationDraftServiceEnabled = !window.SHEETS_WEB_APP_URL;
 let artistEditProfile = null;
 let artistEditInterviewsAvailable = true;
@@ -142,6 +201,24 @@ const strings = {
     translationNotice: 'تُترجم الحقول العامة الناقصة عبر خدمة Google عند تبديل اللغة. راجع الترجمة؛ الاسم الفني يحتاج تهجئة إنجليزية يكتبها الفنان، ولا تُرسل بيانات التواصل.',
     translationReview: 'أُضيفت ترجمة آلية؛ راجعها وصححها قبل الإرسال.',
     translationUnavailable: 'تعذر إكمال بعض الترجمات؛ يمكنك كتابتها يدويًا أو المحاولة لاحقًا.',
+    completionReturnTitle: 'استكمال الطلب',
+    completionReturnText: 'هذا الرابط مرتبط بطلبك؛ راجع المطلوب أدناه وحدّث البيانات أو الملفات اللازمة. ستبقى بقية بيانات الطلب كما هي.',
+    completionReturnReference: 'رقم الطلب المرجعي:',
+    completionMessageLabel: 'رسالة فريق المراجعة',
+    completionKeepFile: 'المرفق الحالي محفوظ. اختر ملفًا فقط إذا أردت استبداله.',
+    completionSubmit: 'إرسال الاستكمال للمراجعة',
+    completionLoading: 'جارٍ التحقق من رابط الاستكمال وتحميل بيانات الطلب…',
+    completionLoaded: 'حُمّلت بيانات الطلب. عدّل المطلوب ثم أرسل الاستكمال.',
+    completionUploading: 'توقّف رفع سابق قبل اكتماله. تحقّق من الملفات ثم أعد إرسال الطلب نفسه.',
+    completionSuccessEyebrow: 'وصل الاستكمال',
+    completionSuccessTitle: 'شكرًا، أُرسل تحديث الطلب',
+    completionSuccessText: 'حُفظت التحديثات في الطلب نفسه وأُعيد إلى فريق المراجعة. احتفظ برقم الطلب للمتابعة.',
+    completionLinkInvalid: 'رابط الاستكمال غير صالح أو لم يعد متاحًا. افتح أحدث رسالة وصلتك من بصمات فن أو تواصل مع فريق المراجعة.',
+    completionUnavailable: 'تعذر تحميل طلب الاستكمال. تحقق من اتصالك ثم أعد فتح رابط البريد الرسمي.',
+    completionBackendOutdated: 'خدمة استكمال الطلب غير منشورة بعد. لم تُرسل أي بيانات. حدّث Code.gs وانشر النسخة التي تدعم استكمال الطلبات.',
+    completionNotAvailable: 'لم يعد هذا الطلب بانتظار الاستكمال. تواصل مع فريق المراجعة إذا كنت تحتاج إلى مساعدة.',
+    completionCannotRemoveItems: 'للحفاظ على بيانات الطلب، لا يمكن حذف عناصره أثناء الاستكمال. أبقِ العناصر الحالية وأضف أو حدّث ما طُلب.',
+    completionEmailInvalid: 'أدخل بريد الطلب الصحيح قبل إرسال الاستكمال.',
     eyebrow: 'خطوة واحدة لبداية ملفك الفني',
     title: 'قدّم أعمالك<br /><em>بثقة واحترافية</em>',
     intro: 'أدخل معلوماتك، أضف أعمالك وشهاداتك وإصداراتك إن رغبت، وراجع كل ملف قبل الإرسال. لن يظهر ملفك للعامة قبل مراجعته واعتماده.',
@@ -231,7 +308,7 @@ const strings = {
     interviewNumber: (number) => `الظهور الإعلامي ${number}`,
     consent: 'أؤكد أن المعلومات والملفات تخصني أو أملك حق مشاركتها، وأوافق على مراجعتها ونشر ما تعتمده الإدارة. إذا أضفت بريدًا عامًا أو رابط واتساب، أوافق على ظهورهما للزوار بعد اعتماد الطلب؛ ويبقى بريد الطلب والجوال الخاصان بالإدارة مخفيين.',
     draftToolsTitle: 'تنبيه',
-    draftPrivacy: 'خدمة المسودات معتمدة لكنها غير منشورة أو مفعّلة بعد. لن تُرسل بيانات المسودة أو مرفقاتها حتى نشر Apps Script وتفعيل الخدمة والتحقق منها.',
+    draftPrivacy: 'تعذّر التحقق من جاهزية خدمة المسودات عبر الشيت. لن تُرسل بيانات المسودة أو مرفقاتها قبل التحقق من الاتصال بالخدمة.',
     draftPrivacyEnabled: 'تظل المسودة غير المعتمدة قابلة للاستعادة لمدة 30 يومًا من آخر حفظ مكتمل.',
     draftPrivacyLocal: 'معاينة محلية فقط: المسودات مؤقتة في ذاكرة خادم المعاينة، ولا تُرسل إلى Google، وقد تُفقد عند إعادة تشغيل الخادم. لا تستخدم بيانات حقيقية أو ملفات حساسة؛ هذه المعاينة لا توفر حفظًا دائمًا أو استعادة موثوقة عبر الأجهزة.',
     saveDraft: 'حفظ المسودة وإرسال رابط العودة',
@@ -239,17 +316,21 @@ const strings = {
     copyDraftLink: 'نسخ رابط الاستعادة',
     draftLinkLabel: 'رابط استعادة خاص — لا تشاركه',
     deleteDraft: 'حذف المسودة المحفوظة',
-    draftSaving: (completed, total) => total ? `جارٍ حفظ المرفقات ${completed} من ${total}…` : 'جارٍ حفظ بيانات المسودة…',
+    draftSaving: (completed, total) => total ? `جارٍ رفع ${completed} من ${total} ملفًا (${Math.round(completed / total * 100)}٪)…` : 'جارٍ حفظ بيانات المسودة…',
+    draftProgressLabel: 'تقدم حفظ المسودة ورفع المرفقات',
+    draftProgressWorking: 'جارٍ حفظ المسودة ورفع المرفقات…',
     draftSavedEmail: 'حُفظت المسودة وأُرسل رابط الاستعادة إلى بريدك. يمكنك نسخ الرابط أيضًا.',
     draftSavedCopy: 'حُفظت المسودة، لكن تعذر إرسال البريد. انسخ رابط الاستعادة واحفظه في مكان آمن.',
     draftRestoring: (completed, total) => total ? `جارٍ استعادة المرفقات ${completed} من ${total}…` : 'جارٍ استعادة بيانات المسودة…',
     draftRestoringButton: 'جارٍ استعادة المسودة…',
     retryDraftRestore: 'إعادة محاولة استعادة المسودة',
     draftRestored: 'استُعيدت المسودة. يمكنك متابعة العمل ثم حفظها مجددًا.',
-    draftRestorePartial: 'استُعيدت البيانات، لكن تعذر تنزيل بعض المرفقات. أعد اختيار الملفات الناقصة قبل الإرسال.',
-    draftEmailRequired: 'أدخل بريدًا إلكترونيًا صالحًا لإرسال رابط الاستعادة.',
+    draftRestorePartial: 'استُعيدت البيانات، لكن تعذّر تنزيل بعض المرفقات. احتفظ بالرابط، ثم أعد محاولة الاستعادة أو اختر الملفات الناقصة يدويًا. لن تتمكن من الحفظ أو الإرسال قبل اكتمال المرفقات.',
+    draftAttachmentsReady: 'اكتملت المرفقات الناقصة يدويًا. يمكنك الآن متابعة الطلب أو تحديث المسودة.',
+    draftEmailRequired: 'تعذّر التحقق من بريد الطلب. راجع خانة «البريد الإلكتروني» ضمن بيانات التواصل الخاصة بالإدارة، واكتبه دون فراغات أو رموز إضافية (مثل name@example.com)؛ البريد العام لا يُستخدم لرابط الاستعادة.',
+    draftDataInvalid: 'تعذر التحقق من بعض بيانات المسودة أو روابطها. راجع الحقول والروابط ثم حاول الحفظ مجددًا.',
     draftNothingToSave: 'أدخل بعض البيانات أو أضف ملفًا قبل حفظ المسودة.',
-    draftBackendOutdated: 'خدمة المسودات معتمدة لكنها غير منشورة أو مفعّلة بعد. لن تُرسل بياناتك حتى نشر Apps Script وتفعيل الخدمة والتحقق منها.',
+    draftBackendOutdated: 'اتصال Apps Script لا يعلن حاليًا أن خدمة المسودات متاحة. لم تُرسل بياناتك؛ تحقّق من استجابة خدمة الشيت.',
     draftStorageUnavailable: 'لا تتوفر خدمة حفظ المسودات الآن. حاول مرة أخرى لاحقًا.',
     draftSaveFailed: 'تعذر حفظ المسودة. تحقق من اتصالك ومساحة تخزين الملفات ثم حاول مجددًا.',
     draftSaveUnverified: 'تعذر التحقق من اكتمال الحفظ. افتح رابط البريد أو حاول مجددًا.',
@@ -344,6 +425,24 @@ const strings = {
     translationNotice: 'Missing public fields are translated through Google when you switch languages. Review the result; the artist name needs a preferred English spelling, and contact details are not sent.',
     translationReview: 'Automatic translations are ready; review and correct them before sending.',
     translationUnavailable: 'Some translations could not be completed; enter them manually or try again later.',
+    completionReturnTitle: 'Complete your application',
+    completionReturnText: 'This secure link is connected to your request. Review the message below and update the requested details or files. The rest of your request will be kept.',
+    completionReturnReference: 'Application reference:',
+    completionMessageLabel: 'Review team message',
+    completionKeepFile: 'The current attachment will be kept. Choose a file only if you want to replace it.',
+    completionSubmit: 'Send updated application for review',
+    completionLoading: 'Verifying the completion link and loading your application…',
+    completionLoaded: 'Your application is loaded. Make the requested changes, then send the update.',
+    completionUploading: 'A previous update stopped before finishing. Check the files and resubmit the same application.',
+    completionSuccessEyebrow: 'Update received',
+    completionSuccessTitle: 'Thank you, your application was updated',
+    completionSuccessText: 'Your updates were saved to the same application and sent back to the review team. Keep the reference number.',
+    completionLinkInvalid: 'This completion link is invalid or no longer available. Open the latest email from Basamat Fann or contact the review team.',
+    completionUnavailable: 'The completion request could not be loaded. Check your connection and reopen the official email link.',
+    completionBackendOutdated: 'The request-completion service is not deployed yet. No data was sent. Update and deploy Code.gs with request completion support.',
+    completionNotAvailable: 'This application is no longer awaiting completion. Contact the review team if you need help.',
+    completionCannotRemoveItems: 'To protect your application data, existing items cannot be deleted during completion. Keep them and add or update what was requested.',
+    completionEmailInvalid: 'Enter a valid application email before sending the update.',
     eyebrow: 'One step to start your artist profile',
     title: 'Share your work<br /><em>with confidence</em>',
     intro: 'Enter your details, add your works, certificates, and any releases, and review every file before sending. Your profile will not be public until it has been reviewed and approved.',
@@ -433,7 +532,7 @@ const strings = {
     interviewNumber: (number) => `Media appearance ${number}`,
     consent: 'I confirm that the information and files are mine or I have the right to share them. I agree to review and publication of approved material. If I add a public email or WhatsApp link, I consent to showing it to visitors after approval; my application email and private mobile number stay hidden.',
     draftToolsTitle: 'Notice',
-    draftPrivacy: 'The draft service is approved but not yet deployed or enabled. No draft details or attachments will be sent until Apps Script is deployed, the feature is activated, and its capabilities are verified.',
+    draftPrivacy: 'We could not verify that draft recovery is available through Sheets. Draft details and attachments will not be sent until the service connection can be confirmed.',
     draftPrivacyEnabled: 'Unapproved drafts can be restored for 30 days after the last completed save.',
     draftPrivacyLocal: 'Local preview only: drafts are temporary in the preview server memory, are not sent to Google, and may be lost when the server restarts. Do not enter real personal data or sensitive files; this preview does not provide durable storage or reliable cross-device recovery.',
     saveDraft: 'Save draft and email recovery link',
@@ -441,17 +540,21 @@ const strings = {
     copyDraftLink: 'Copy recovery link',
     draftLinkLabel: 'Private recovery link — do not share it',
     deleteDraft: 'Delete saved draft',
-    draftSaving: (completed, total) => total ? `Saving attachments ${completed} of ${total}…` : 'Saving your draft details…',
+    draftSaving: (completed, total) => total ? `Uploading ${completed} of ${total} files (${Math.round(completed / total * 100)}%)…` : 'Saving your draft details…',
+    draftProgressLabel: 'Draft saving and attachment upload progress',
+    draftProgressWorking: 'Saving the draft and uploading attachments…',
     draftSavedEmail: 'Draft saved and a recovery link was emailed to you. You can copy the link too.',
     draftSavedCopy: 'Draft saved, but the email could not be sent. Copy the recovery link and keep it somewhere safe.',
     draftRestoring: (completed, total) => total ? `Restoring attachments ${completed} of ${total}…` : 'Restoring your draft details…',
     draftRestoringButton: 'Restoring draft…',
     retryDraftRestore: 'Retry draft recovery',
     draftRestored: 'Draft restored. Continue editing and save again when you are ready.',
-    draftRestorePartial: 'Your details were restored, but some attachments could not be downloaded. Select the missing files again before submitting.',
-    draftEmailRequired: 'Enter a valid email address so we can send your recovery link.',
+    draftRestorePartial: 'Your details were restored, but some attachments could not be downloaded. Keep the recovery link, retry recovery, or choose the missing files manually. Saving or submitting stays disabled until every attachment is available.',
+    draftAttachmentsReady: 'The missing attachments are now available. You can continue or update the saved draft.',
+    draftEmailRequired: 'We could not verify the private application email. Check the Email field under Contact details and enter it without spaces or extra symbols (for example, name@example.com); the public email is not used for draft recovery.',
+    draftDataInvalid: 'Some draft fields or links could not be validated. Review them and try saving again.',
     draftNothingToSave: 'Enter some details or add a file before saving a draft.',
-    draftBackendOutdated: 'The draft service is approved but not yet deployed or enabled. No draft data will be sent until Apps Script is deployed, the feature is activated, and its capabilities are verified.',
+    draftBackendOutdated: 'The connected Apps Script endpoint does not currently report draft recovery as available. No draft data was sent; check the Sheets service response.',
     draftStorageUnavailable: 'Draft saving is unavailable right now. Please try again later.',
     draftSaveFailed: 'Could not save the draft. Check your connection and available file storage, then try again.',
     draftSaveUnverified: 'Could not verify that the draft finished saving. Open the email link or try again.',
@@ -539,6 +642,38 @@ function announce(message, isError = false) {
   formStatus.classList.toggle('is-error', isError);
 }
 
+function setDraftProgress(active, progress = null) {
+  if (!draftSaveProgress) return;
+  draftProgressRow.hidden = !active;
+  draftSaveProgress.hidden = !active;
+  draftSaveProgressPercent.hidden = !active;
+  draftSaveProgress.setAttribute('aria-label', t('draftProgressLabel'));
+  if (!active) {
+    draftSaveProgress.style.setProperty('--draft-progress-value', '0%');
+    draftSaveProgress.dataset.indeterminate = 'false';
+    draftSaveProgress.removeAttribute('aria-valuenow');
+    draftSaveProgress.removeAttribute('aria-valuetext');
+    draftSaveProgressPercent.textContent = '0%';
+    return;
+  }
+  const total = Math.max(0, Math.floor(Number(progress?.total) || 0));
+  const completed = Math.max(0, Math.min(total, Math.floor(Number(progress?.completed) || 0)));
+  const determinate = total > 0 && progress !== null;
+  draftSaveProgress.dataset.indeterminate = String(!determinate);
+  if (!determinate) {
+    draftSaveProgress.style.setProperty('--draft-progress-value', '0%');
+    draftSaveProgress.removeAttribute('aria-valuenow');
+    draftSaveProgress.setAttribute('aria-valuetext', t('draftProgressWorking'));
+    draftSaveProgressPercent.textContent = '…';
+    return;
+  }
+  const percentage = Math.round((completed / total) * 100);
+  draftSaveProgress.style.setProperty('--draft-progress-value', `${percentage}%`);
+  draftSaveProgress.setAttribute('aria-valuenow', String(percentage));
+  draftSaveProgress.setAttribute('aria-valuetext', t('draftSaving', completed, total));
+  draftSaveProgressPercent.textContent = `${percentage}%`;
+}
+
 function updateDraftControls() {
   if (!saveDraftButton) return;
   const labelKey = applicationDraftRestoring ? 'draftRestoringButton'
@@ -550,7 +685,7 @@ function updateDraftControls() {
   saveDraftButton.disabled = applicationDraftRestoring
     || Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled && !applicationDraftRestoreFailed);
   copyDraftLinkButton.hidden = !recoveryLinkAvailable || !applicationDraftResumeUrl;
-  deleteDraftButton.hidden = !applicationDraftIsSaved;
+  deleteDraftButton.hidden = !applicationDraftIsSaved || applicationDraftRestoreFailed || applicationDraftRestoring;
   draftLinkField.hidden = !recoveryLinkAvailable || !applicationDraftResumeUrl;
   if (applicationDraftResumeUrl) draftResumeLinkInput.value = applicationDraftResumeUrl;
 }
@@ -704,6 +839,79 @@ function updateArtistEditCopy() {
   }
 }
 
+function updateRequestCompletionCopy() {
+  if (!isRequestCompletionMode) return;
+  const submitLabel = submitButton.querySelector('[data-i18n]');
+  if (submitLabel) {
+    submitLabel.dataset.i18n = 'completionSubmit';
+    submitLabel.textContent = t('completionSubmit');
+  }
+  document.title = `${t('completionReturnTitle')} | ${currentLang === 'ar' ? 'بصمات فن' : 'Basamat Fann'}`;
+  document.querySelector('#success-panel .eyebrow').textContent = t('completionSuccessEyebrow');
+  document.querySelector('#success-title').textContent = t('completionSuccessTitle');
+  document.querySelector('#success-panel [data-i18n="successText"]').textContent = t('completionSuccessText');
+}
+
+function completionLinkErrorCopy(error) {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'application-completion-link-invalid') return t('completionLinkInvalid');
+  if (message === 'application-completion-not-available') return t('completionNotAvailable');
+  if (message === 'application-completion-outdated' || message === 'sheets-upload-protocol-outdated') {
+    return t('completionBackendOutdated');
+  }
+  return t('completionUnavailable');
+}
+
+async function initializeApplicationCompletion() {
+  if (!isRequestCompletionMode) return;
+  completionReturnContext.hidden = false;
+  updateRequestCompletionCopy();
+  cleanApplicationCompletionAddress();
+  if (!/^REQ-[A-Za-z0-9-]{1,76}$/.test(completionRequestId)
+    || !/^[A-Za-z0-9_-]{43}$/.test(completionRequestToken)) {
+    completionLinkStatus.hidden = false;
+    completionLinkStatus.textContent = t('completionLinkInvalid');
+    return;
+  }
+  try {
+    sessionStorage.setItem(applicationCompletionSessionKey, JSON.stringify({
+      requestId: completionRequestId,
+      requestToken: completionRequestToken
+    }));
+  } catch { /* The current email-link view remains usable even if session storage is blocked. */ }
+  completionLinkStatus.hidden = false;
+  completionLinkStatus.textContent = t('completionLoading');
+  try {
+    const result = await loadApplicationCompletion(completionRequestId, completionRequestToken);
+    if (result.status === 'complete') {
+      document.querySelector('#reference-number').textContent = completionRequestId;
+      form.hidden = true;
+      successPanel.hidden = false;
+      clearApplicationCompletionSession();
+      updateRequestCompletionCopy();
+      successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      completionLinkStatus.hidden = true;
+      return;
+    }
+    completionMessageText = String(result.completionMessage || '');
+    completionRequestMessage.textContent = completionMessageText;
+    completionRequestMessage.parentElement.hidden = !completionMessageText;
+    fillApplicationDraftForm(result.data, { completionMode: true, preserveLanguage: true });
+    completionUploadStarted = result.status === 'uploading';
+    completionRequestLoaded = true;
+    form.hidden = false;
+    submitButton.disabled = false;
+    updateRepeatControls();
+    completionLinkStatus.hidden = true;
+    announce(completionUploadStarted ? t('completionUploading') : t('completionLoaded'));
+  } catch (error) {
+    form.hidden = true;
+    submitButton.disabled = true;
+    completionLinkStatus.hidden = false;
+    completionLinkStatus.textContent = completionLinkErrorCopy(error);
+  }
+}
+
 function setUploadError(element, key) {
   element.dataset.errorKey = key;
   element.textContent = t(key);
@@ -731,6 +939,7 @@ function setLanguage(lang, { syncDrafts = true, translateDrafts = true } = {}) {
   applyTranslations(document);
   updateDraftPrivacyNote();
   updateArtistEditCopy();
+  updateRequestCompletionCopy();
   applyDraftsToDom();
   const sourceLang = previousLang === lang ? (lang === 'ar' ? 'en' : 'ar') : previousLang;
   if (translateDrafts) draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
@@ -1027,7 +1236,8 @@ function updateRepeatControls() {
   addReleaseButton.disabled = releaseCards.length >= releaseLimit;
   workCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', formatItemNumber(index + 1));
-    card.querySelector('[data-remove]').disabled = !isArtistEditMode && workCards.length <= 1;
+    card.querySelector('[data-remove]').disabled = card.dataset.completionExisting === 'true'
+      || (!isArtistEditMode && workCards.length <= 1);
   });
   certificateCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('certificateNumber', formatItemNumber(index + 1));
@@ -1038,6 +1248,14 @@ function updateRepeatControls() {
   releaseCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('releaseNumber', formatItemNumber(index + 1));
   });
+  if (isRequestCompletionMode) {
+    [...workCards, ...certificateCards, ...interviewCards, ...releaseCards].forEach((card) => {
+      const removeButton = card.querySelector('[data-remove]');
+      if (removeButton && (completionUploadStarted || card.dataset.completionExisting === 'true')) {
+        removeButton.disabled = true;
+      }
+    });
+  }
 }
 
 function revealCard(card) {
@@ -1127,12 +1345,24 @@ form.addEventListener('input', () => {
   if (isArtistEditMode) retryableEditId = '';
   else retryableRequestId = '';
 });
-form.addEventListener('change', () => {
+form.addEventListener('change', (event) => {
   if (isArtistEditMode) retryableEditId = '';
   else retryableRequestId = '';
+  const input = event.target;
+  if (applicationDraftRestoreFailed && !applicationDraftRestoring && input?.matches?.('input[type="file"]')
+    && applicationDraftMissingInputs.has(input) && input.files?.length && input.checkValidity()) {
+    applicationDraftMissingInputs.delete(input);
+    if (!applicationDraftMissingInputs.size) {
+      applicationDraftRestoreFailed = false;
+      applicationDraftIsSaved = true;
+      updateDraftControls();
+      submitButton.disabled = false;
+      announce(t('draftAttachmentsReady'));
+    }
+  }
 });
 document.addEventListener('input', (event) => {
-  if (event.target.matches('[data-lang-field]')) event.target.removeAttribute('aria-invalid');
+  if (event.target.matches('[data-lang-field], input[name="email"]')) event.target.removeAttribute('aria-invalid');
   if (event.target.matches('input[name="displayNameAr"], input[name="displayNameEn"]')) {
     clearTranslationCacheForText(event.target.value);
   }
@@ -1247,6 +1477,8 @@ function clearApplicationDraftForm() {
   releasesList.replaceChildren();
   contentDrafts.ar.clear();
   contentDrafts.en.clear();
+  completionExistingProfileImageAvailable = false;
+  artistImageField.querySelector('.completion-existing-file')?.remove();
   form.querySelectorAll('input[type="file"]').forEach((input) => {
     input.value = '';
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1254,7 +1486,7 @@ function clearApplicationDraftForm() {
   form.querySelector('input[name="consent"]').checked = false;
 }
 
-function fillApplicationDraftForm(data) {
+function fillApplicationDraftForm(data, { completionMode = false, preserveLanguage = false } = {}) {
   if (!data || !data.profile || !data.contact || !Array.isArray(data.works)
     || !Array.isArray(data.certificates) || !Array.isArray(data.interviews) || !Array.isArray(data.releases)) {
     throw new Error('application-draft-invalid');
@@ -1275,6 +1507,14 @@ function fillApplicationDraftForm(data) {
   form.elements.namedItem('publicEmail').value = String(socials.get('email') || '').replace(/^mailto:/i, '');
   socialPlatforms.forEach((platform) => { form.elements.namedItem(`social-${platform}`).value = String(socials.get(platform) || ''); });
 
+  completionExistingProfileImageAvailable = completionMode && Boolean(profile.imageAvailable);
+  if (completionExistingProfileImageAvailable) {
+    const note = document.createElement('small');
+    note.className = 'completion-existing-file';
+    note.dataset.i18n = 'completionKeepFile';
+    note.textContent = t('completionKeepFile');
+    artistImageField.append(note);
+  }
   const populateCards = (items, list, createCard, localizedFields, scalarFields = []) => items.forEach((item) => {
     const card = createCard();
     list.append(card);
@@ -1284,12 +1524,28 @@ function fillApplicationDraftForm(data) {
       const input = card.querySelector(`[data-field="${field}"]`);
       if (input) input.value = String(item[field] || '');
     });
+    if (completionMode) {
+      card.dataset.completionExisting = 'true';
+      const removeButton = card.querySelector('[data-remove]');
+      if (removeButton) removeButton.disabled = true;
+      const fileInput = card.querySelector('input[type="file"]');
+      const fileAvailable = Boolean(item.fileAvailable);
+      if (fileAvailable) card.dataset.completionExistingFileAvailable = 'true';
+      if (fileInput && card.classList.contains('work-card-form')) fileInput.required = !fileAvailable;
+      if (fileInput && fileAvailable) {
+        const note = document.createElement('small');
+        note.className = 'completion-existing-file';
+        note.dataset.i18n = 'completionKeepFile';
+        note.textContent = t('completionKeepFile');
+        card.querySelector('.upload-field')?.append(note);
+      }
+    }
   });
   populateCards(data.works, worksList, createWorkCard, ['title', 'medium', 'description'], ['year']);
   populateCards(data.certificates, certificatesList, createCertificateCard, ['title', 'issuer'], ['year']);
   populateCards(data.interviews, interviewsList, createInterviewCard, ['title'], ['url']);
   populateCards(data.releases, releasesList, createReleaseCard, ['type', 'title', 'description'], ['url']);
-  setLanguage(data.language === 'en' ? 'en' : 'ar', { syncDrafts: false, translateDrafts: false });
+  setLanguage(preserveLanguage ? currentLang : data.language === 'en' ? 'en' : 'ar', { syncDrafts: false, translateDrafts: false });
   updateRepeatControls();
   updateBioCount();
 }
@@ -1388,12 +1644,24 @@ async function restoreApplicationDraftFiles(draft) {
           const encoded = byIndex.get(index);
           const input = draftInputForFile(batch.kind, index);
           try {
-            if (!encoded?.base64 || !assignDraftFile(input, fileFromDraft(encoded))) failed += 1;
-            else restored += 1;
-          } catch { failed += 1; }
+            if (!encoded?.base64 || !assignDraftFile(input, fileFromDraft(encoded))) {
+              failed += 1;
+              if (input) applicationDraftMissingInputs.add(input);
+            } else {
+              restored += 1;
+              if (input) applicationDraftMissingInputs.delete(input);
+            }
+          } catch {
+            failed += 1;
+            if (input) applicationDraftMissingInputs.add(input);
+          }
         });
       } catch {
-        failed += batch.items.length;
+        batch.items.forEach(({ index }) => {
+          failed += 1;
+          const input = draftInputForFile(batch.kind, index);
+          if (input) applicationDraftMissingInputs.add(input);
+        });
       }
       processed += batch.items.length;
       announce(t('draftRestoring', processed, total));
@@ -1411,16 +1679,37 @@ function draftErrorMessage(error, fallback = 'draftSaveFailed') {
     return t('draftStorageUnavailable');
   }
   if (message === 'application-draft-email-invalid') return t('draftEmailRequired');
+  if (message === 'application-draft-data-invalid') return t('draftDataInvalid');
   if (message === 'application-draft-expired') return t('draftExpired');
   if (message === 'application-draft-link-invalid' || message === 'application-draft-not-ready') return t('draftLinkInvalid');
   if (message === 'application-draft-save-unverified') return t('draftSaveUnverified');
   return t(fallback);
 }
 
+function normalizeApplicationDraftEmail(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function isValidApplicationDraftEmail(value) {
+  const email = normalizeApplicationDraftEmail(value);
+  const parts = email.split('@');
+  if (parts.length !== 2 || email.length > 140) return false;
+  const [local, domain] = parts;
+  if (!local || local.length > 64 || !/^[a-z0-9.!#$%&'*+\/?=^_`{|}~%-]+$/.test(local)
+    || /\s/.test(local) || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  const labels = domain.split('.');
+  return labels.length >= 2 && labels.every((label) => label.length <= 63
+    && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+}
+
 async function initializeApplicationDraft() {
   const foundLink = readApplicationDraftLink();
   if (!applicationDraftId || !applicationDraftToken || (!foundLink && !applicationDraftRestoreFailed)) return;
   applicationDraftRestoreFailed = false;
+  applicationDraftMissingInputs.clear();
   applicationDraftRestoring = true;
   submitButton.disabled = true;
   updateDraftControls();
@@ -1433,7 +1722,7 @@ async function initializeApplicationDraft() {
     const filesResult = await restoreApplicationDraftFiles(draft);
     applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
     applicationDraftIsSaved = true;
-    applicationDraftRestoreFailed = false;
+    applicationDraftRestoreFailed = filesResult.failed > 0;
     if (!filesResult.failed) clearApplicationDraftLinkFromAddress();
     updateDraftControls();
     announce(filesResult.failed ? t('draftRestorePartial') : t('draftRestored'), filesResult.failed > 0);
@@ -1465,8 +1754,10 @@ async function saveApplicationDraft() {
     return;
   }
   const emailInput = form.elements.namedItem('email');
-  emailInput.value = emailInput.value.trim();
-  if (!emailInput.value || !emailInput.checkValidity()) {
+  emailInput.value = normalizeApplicationDraftEmail(emailInput.value);
+  emailInput.removeAttribute('aria-invalid');
+  if (!isValidApplicationDraftEmail(emailInput.value)) {
+    emailInput.setAttribute('aria-invalid', 'true');
     announce(t('draftEmailRequired'), true);
     emailInput.focus();
     return;
@@ -1491,6 +1782,7 @@ async function saveApplicationDraft() {
   copyDraftLinkButton.disabled = true;
   deleteDraftButton.disabled = true;
   submitButton.disabled = true;
+  setDraftProgress(true, { completed: 0, total: totalFiles });
   announce(t('draftSaving', 0, totalFiles));
   try {
     const result = await saveApplicationDraftInChunks(window.SHEETS_WEB_APP_URL || '', {
@@ -1500,15 +1792,21 @@ async function saveApplicationDraft() {
       profileImage: snapshot.profileImage,
       workFiles: snapshot.workFiles,
       certificateFiles: snapshot.certificateFiles,
-      onProgress: ({ completed, total }) => announce(t('draftSaving', completed, total))
+      onProgress: ({ completed, total }) => {
+        setDraftProgress(true, { completed, total });
+        announce(t('draftSaving', completed, total));
+      }
     });
     applicationDraftIsSaved = true;
+    applicationDraftRestoreFailed = false;
+    applicationDraftMissingInputs.clear();
     applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
     updateDraftControls();
     announce(result.emailSent ? t('draftSavedEmail') : t('draftSavedCopy'));
   } catch (error) {
     announce(draftErrorMessage(error), true);
   } finally {
+    setDraftProgress(false);
     saveDraftButton.disabled = Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled);
     copyDraftLinkButton.disabled = false;
     deleteDraftButton.disabled = false;
@@ -1537,12 +1835,15 @@ function clearApplicationDraftState() {
   applicationDraftToken = '';
   applicationDraftResumeUrl = '';
   applicationDraftIsSaved = false;
+  applicationDraftRestoreFailed = false;
+  applicationDraftMissingInputs.clear();
+  submitButton.disabled = false;
   draftResumeLinkInput.value = '';
   updateDraftControls();
 }
 
 async function removeApplicationDraft() {
-  if (!applicationDraftId || !applicationDraftToken || !applicationDraftIsSaved) return;
+  if (!applicationDraftId || !applicationDraftToken || !applicationDraftIsSaved || applicationDraftRestoreFailed) return;
   if (!window.confirm(t('draftDeleteConfirm'))) return;
   saveDraftButton.disabled = true;
   copyDraftLinkButton.disabled = true;
@@ -1771,6 +2072,9 @@ form.addEventListener('submit', async (event) => {
   announce('');
   syncDraftsFromDom();
   validatePublicWhatsappLink();
+  const privateEmailInput = form.elements.namedItem('email');
+  privateEmailInput.value = normalizeApplicationDraftEmail(privateEmailInput.value);
+  privateEmailInput.removeAttribute('aria-invalid');
   if (!form.reportValidity()) return;
   if (!validateBilingualFields()) return;
   if (isArtistEditMode) {
@@ -1795,7 +2099,9 @@ form.addEventListener('submit', async (event) => {
   const invalidProfileImage = Boolean(artistImageFile) && !artistImageInput.checkValidity();
   const invalidFile = invalidProfileImage || [...workCards, ...certificateCards].some((card) => {
     const input = card.querySelector('input[type=file]');
-    return !input.files?.[0] || !input.checkValidity();
+    const savedFileAvailable = isRequestCompletionMode
+      && card.dataset.completionExistingFileAvailable === 'true';
+    return (!input.files?.[0] && !savedFileAvailable) || !input.checkValidity();
   });
   if (invalidFile) {
     announce(t('completeFiles'), true);
@@ -1849,19 +2155,27 @@ form.addEventListener('submit', async (event) => {
   try {
     let applicationId = '';
     if (sheetsUrl) {
-      const requestId = retryableRequestId || createRequestId();
-      retryableRequestId = requestId;
+      const requestId = isRequestCompletionMode ? completionRequestId : (retryableRequestId || createRequestId());
+      retryableRequestId = isRequestCompletionMode ? '' : requestId;
       const result = await submitApplicationInChunks(sheetsUrl, {
         requestId,
         payload,
         profileImage: artistImageFile,
         workFiles,
         certificateFiles,
+        completion: isRequestCompletionMode ? { requestId, token: completionRequestToken } : null,
+        onStarted: () => {
+          if (isRequestCompletionMode) {
+            completionUploadStarted = true;
+            updateRepeatControls();
+          }
+        },
         onProgress: ({ completed, total }) => announce(t('uploadProgress', completed, total))
       });
       applicationId = result.applicationId || requestId;
       retryableRequestId = '';
     } else {
+      if (isRequestCompletionMode) throw new Error('application-completion-unavailable');
       const data = new FormData();
       data.append('payload', JSON.stringify(payload));
       workFiles.forEach((file, index) => data.append(`work-${index}`, file, file.name));
@@ -1877,6 +2191,7 @@ form.addEventListener('submit', async (event) => {
       clearApplicationDraftState();
     }
     document.querySelector('#reference-number').textContent = applicationId;
+    if (isRequestCompletionMode) clearApplicationCompletionSession();
     form.hidden = true;
     successPanel.hidden = false;
     successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1889,6 +2204,12 @@ form.addEventListener('submit', async (event) => {
     if (message === 'application-files-missing') message = t('uploadFilesMissing');
     if (message === 'sheets-upload-unverified') message = t('uploadUnverified');
     if (message === 'sheets-upload-incomplete') message = t('uploadIncomplete');
+    if (message === 'application-completion-link-invalid') message = t('completionLinkInvalid');
+    if (message === 'application-completion-not-available') message = t('completionNotAvailable');
+    if (message === 'application-completion-cannot-remove-items') message = t('completionCannotRemoveItems');
+    if (message === 'application-completion-email-invalid') message = t('completionEmailInvalid');
+    if (message === 'application-completion-outdated') message = t('completionBackendOutdated');
+    if (message === 'application-completion-unavailable') message = t('completionUnavailable');
     announce(message, true);
     formStatus.focus();
   } finally {
@@ -1901,6 +2222,7 @@ if (isArtistEditMode) prepareArtistEditShell();
 setLanguage(currentLang);
 updateBioCount();
 if (isArtistEditMode) void initializeArtistEdit();
+else if (isRequestCompletionMode) void initializeApplicationCompletion();
 else {
   void initializeApplicationDraftService();
   void initializeApplicationDraft();

@@ -333,10 +333,10 @@ try {
     assert.match(html, /qr-platform\.svg\?v=20261209be/, 'all footers should use the recolored platform QR');
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
-  assert.match(applyHtml, /apply\.css\?v=20261209ck/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ci/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cp/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cp/);
   assert.match(accessHtml, /access\.css\?v=20261209i/);
-  assert.match(adminHtml, /admin\.css\?v=20261209ap/, 'the admin page should load the refreshed forest-palette stylesheet');
+  assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
@@ -361,8 +361,8 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209ck/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ci/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cp/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cp/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -385,9 +385,10 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209cd/, 'the application must bypass stale cached submission code');
-  assert.match(applyScript, /sheets-public\.js\?v=20261209cd/, 'the application must load current Sheets capabilities');
-  assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209cd/, 'submission code must use the current capability mapper');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209ce/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load the request-completion endpoint');
+  assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load current Sheets capabilities');
+  assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ce/, 'submission code must use the current capability mapper');
   assert.match(applyHtml, /href="\.\.\/artist-access\/"/);
   assert.match(applyScript, /artistAccess: 'Already approved\? Return to your profile'/);
   assert.match(accessHtml, /name="email" type="email"/);
@@ -405,9 +406,28 @@ try {
   assert.match(accessStyles, /\.access-profile/);
   assert.match(accessStyles, /\.access-card \{[^}]*background-image: linear-gradient/, 'the artist access card should keep only its soft color highlight without texture');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209ck/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cp/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209bc/);
+  assert.match(adminHtml, /admin\.js\?v=20261209bf/);
+  assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
+    'draft recovery links should have their own admin tab');
+  assert.match(adminHtml, /id="drafts-view"[^>]*role="tabpanel"/);
+  assert.match(adminHtml, /كل رابط يمنح حامله وصولًا إلى مسودة الفنان ومرفقاتها/,
+    'the recovery tab should warn admins that these links are private credentials');
+  assert.match(adminStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.dashboard-tabs \{ display: grid; grid-template-columns: minmax\(0, 1fr\); width: 100%;/,
+    'the recovery tab should remain clearly visible as a full-width option on phones');
+  assert.match(adminScript, /return Number\.isFinite\(expiry\) && expiry > now && Boolean\(safeDraftRecoveryUrl\(draft\)\)/,
+    'the recovery tab should filter by a valid unexpired link, not by a presumed status label');
+  assert.doesNotMatch(adminScript, /draft\.status === 'محفوظ'/,
+    'draft status labels should remain data-driven instead of assuming a saved-state name');
+  assert.match(adminScript, /readApplicationDrafts\(\{ key \}\)/);
+  assert.match(adminScript, /url\.origin !== window\.location\.origin/,
+    'admin recovery links should not render external URLs that could expose tokens');
+  assert.match(sheetsAdminScript, /action: 'admin-drafts'/);
+  assert.match(appsScript, /function listApplicationDraftsForAdmin_\(params\)/);
+  assert.match(appsScript, /String\(params\.key \|\| ''\) !== expected/);
+  assert.match(appsScript, /sheet_\(TABS\.drafts, HEADERS\.drafts\)/,
+    'admin recovery links must come from the actual drafts sheet');
   assert.match(applyScript, /translateMissingDrafts/);
   assert.match(applyScript, /artistEditSession/);
   assert.match(applyScript, /form\.querySelector\('\.contact-section'\)\?\.setAttribute\('hidden', ''\)/, 'artist edit mode should not show irrelevant contact inputs');
@@ -418,7 +438,7 @@ try {
   assert.match(applyStyles, /\.translation-disclosure/);
   assert.match(applyStyles, /\.artist-edit-banner,[\s\S]*?\.success-panel \{[\s\S]*?background-image: linear-gradient/, 'application sheets should keep their soft highlight without added texture');
   assert.match(profileScript, /translateProfileContent/);
-  assert.match(adminHtml, /admin\.css\?v=20261209ap/, 'the admin page should load the refreshed forest-palette stylesheet');
+  assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(adminStyles, /\.artist-card-actions \.button \{ min-height: 44px;/);
   assert.match(adminStyles, /\.gate-card,[\s\S]*?\.artist-card \{[\s\S]*?background-image: linear-gradient/, 'admin panels should keep their soft highlight without added texture');
   assert.match(adminStyles, /\.qr-code \{[^}]*background: transparent;/, 'admin QR containers should not add a white tile');
@@ -434,6 +454,23 @@ try {
   assert.match(sheetsAdminScript, /action: 'approval-start'/, 'the Sheets adapter should initiate progressive approvals');
   assert.match(sheetsAdminScript, /action: 'approval-step'/, 'the Sheets adapter should process approvals in bounded steps');
   const requestReviewHandler = adminScript.slice(adminScript.indexOf('async function reviewApplication'), adminScript.indexOf('async function saveReviewNote'));
+  assert.match(requestReviewHandler, /data-completion-message/);
+  assert.match(requestReviewHandler, /notificationSent/, 'the admin should report whether the artist-facing email was sent');
+  assert.match(adminScript, /تفاصيل الاستكمال المرسلة للفنان/, 'the completion message must be distinct from internal admin notes');
+  assert.match(sheetsAdminScript, /completionMessage: status === 'needs_info'/, 'the Sheets adapter should send only the artist-facing completion message for this action');
+  assert.match(appsScript, /function sendApplicationCompletionEmail_\(/, 'Apps Script should send completion instructions through MailApp');
+  assert.match(appsScript, /notificationAlreadySent/, 'successful completion email retries should be idempotent');
+  assert.match(applyHtml, /id="request-completion-context"/);
+  assert.match(applyHtml, /id="request-completion-message"/);
+  assert.match(applyScript, /editParams\.has\('request'\)/, 'the artist page should enter request-completion mode from the email link');
+  assert.match(applyScript, /async function initializeApplicationCompletion\(/);
+  assert.match(applyScript, /loadApplicationCompletion\(completionRequestId, completionRequestToken\)/);
+  assert.match(applyScript, /completion: isRequestCompletionMode \? \{ requestId, token: completionRequestToken \} : null/,
+    'the artist update should be submitted to the same request with its private link token');
+  assert.match(sheetsPublic, /action: 'application-completion'/);
+  assert.match(appsScript, /function applicationCompletion_\(/);
+  assert.match(appsScript, /REQUEST_COMPLETION_IN_PROGRESS_STATUS/);
+  assert.match(appsScript, /validApplicationCompletionToken_\(/, 'request completion reads and writes should be scoped to the artist email token');
   assert.doesNotMatch(requestReviewHandler, /loadDashboard/, 'request review should update the current dashboard instead of reloading every sheet');
   assert.match(adminScript, /إعادة محاولة الاعتماد/, 'an interrupted approval should have an explicit retry action');
   assert.match(adminScript, /اعتماد غير مكتمل/, 'the admin UI should disclose an interrupted approval state');
@@ -610,6 +647,43 @@ try {
   assert.match(applyHtml, /name="exhibitionCount" type="number" min="0"/, 'the application form should collect an independent exhibition count');
   assert.match(applyHtml, /id="application-draft-tools"/, 'the application form should expose draft actions');
   assert.match(applyHtml, /id="save-draft-button"/);
+  assert.match(applyHtml, /id="draft-save-progress"[^>]*role="progressbar"[^>]*hidden/,
+    'the draft action should have a hidden, accessible progress bar under its save button');
+  assert.match(applyHtml, /id="draft-save-progress-percent"/,
+    'the upload progress should include a visible numeric percentage');
+  assert.match(applyScript, /draftSaveProgressPercent\.textContent = `\$\{percentage\}%`/);
+  assert.match(applyScript, /setDraftProgress\(true, \{ completed: 0, total: totalFiles \}\)/,
+    'the progress bar should start at zero and then advance as upload batches finish');
+  assert.match(applyScript, /function setDraftProgress\(active, progress = null\)/);
+  assert.match(applyScript, /function normalizeApplicationDraftEmail\(value\)/);
+  assert.match(applyScript, /function isValidApplicationDraftEmail\(value\)/);
+  assert.match(applyScript, /emailInput\.value = normalizeApplicationDraftEmail\(emailInput\.value\)/,
+    'draft saving should normalize the email before applying server-compatible validation instead of browser-specific validity checks');
+  assert.match(applyScript, /privateEmailInput\.value = normalizeApplicationDraftEmail\(privateEmailInput\.value\)/,
+    'initial and continuation submissions should also remove invisible mobile direction marks before native validation');
+  assert.ok(applyScript.includes('\\u061C') && appsScript.includes('\\u061C'),
+    'the client and Apps Script should remove Arabic direction marks that mobile keyboards can include in pasted email');
+  const draftEmailHelpersSource = applyScript.slice(
+    applyScript.indexOf('function normalizeApplicationDraftEmail(value)'),
+    applyScript.indexOf('async function initializeApplicationDraft()')
+  );
+  const draftEmailHelpers = new Function(`${draftEmailHelpersSource}; return { normalizeApplicationDraftEmail, isValidApplicationDraftEmail };`)();
+  const mobileEmail = `${String.fromCharCode(0x061c, 0x200f)}O'Connor+studio@example.com${String.fromCharCode(0x200f, 0x061c)}`;
+  assert.equal(draftEmailHelpers.normalizeApplicationDraftEmail(mobileEmail), "o'connor+studio@example.com");
+  assert.equal(draftEmailHelpers.isValidApplicationDraftEmail(mobileEmail), true,
+    'a valid email with mobile direction marks and supported plus/apostrophe characters should pass client validation');
+  assert.equal(draftEmailHelpers.isValidApplicationDraftEmail('not-an-email'), false,
+    'the client validator should still reject malformed addresses');
+  assert.match(applyScript, /onProgress: \(\{ completed, total \}\) => \{\s+setDraftProgress\(true, \{ completed, total \}\)/,
+    'attachment upload progress should update the visible progress bar');
+  assert.match(applyStyles, /\.draft-upload-progress\[data-indeterminate="true"\] > span/);
+  assert.match(applyStyles, /\.draft-upload-progress::after[^}]*animation: draft-progress-runner/,
+    'a separate moving highlight should remain visible even when determinate progress is only a small fraction');
+  assert.match(applyStyles, /@keyframes draft-progress-indeterminate/);
+  assert.match(applyStyles, /@keyframes draft-progress-runner/);
+  assert.match(applyStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.draft-save-control \{ width: 100%; \}/,
+    'the draft progress control should expand to full width on mobile');
+  assert.match(applyStyles, /prefers-reduced-motion: reduce/);
   assert.match(applyHtml, /id="copy-draft-link-button"/);
   assert.match(applyHtml, /id="delete-draft-button"/);
   assert.match(applyScript, /saveDraftButton\.addEventListener/);
@@ -626,6 +700,12 @@ try {
   assert.doesNotMatch(failedDraftRestore, /applicationDraftId\s*=\s*''|applicationDraftToken\s*=\s*''/, 'a temporary restore failure must retain the emailed recovery credentials');
   assert.match(failedDraftRestore, /applicationDraftRestoreFailed = true/);
   assert.match(failedDraftRestore, /applicationDraftResumeUrl = buildApplicationDraftResumeUrl\(\)/);
+  assert.match(applyScript, /applicationDraftRestoreFailed = filesResult\.failed > 0/,
+    'a partial attachment restore must remain blocked instead of being treated as a complete recovery');
+  assert.match(applyScript, /applicationDraftMissingInputs/);
+  assert.match(applyScript, /applicationDraftMissingInputs\.delete\(input\)/,
+    'artists may manually restore a missing file without losing the stored draft');
+  assert.match(applyScript, /Saving or submitting stays disabled/);
   assert.match(applyScript, /if \(applicationDraftRestoreFailed\) \{\s+await initializeApplicationDraft\(\);/, 'the draft action should retry recovery instead of overwriting a blank draft');
   assert.match(applyScript, /retryDraftRestore: 'إعادة محاولة استعادة المسودة'/);
   assert.match(applyScript, /retryDraftRestore: 'Retry draft recovery'/);
@@ -636,11 +716,25 @@ try {
   assert.match(sheetsSubmit, /sheets-public-socials-outdated/);
   assert.match(appsScript, /publicSocialsProtocol: 1/);
   assert.match(appsScript, /APPLICATION_DRAFT_TTL_DAYS = 30/);
-  assert.match(applyScript, /The draft service is approved but not yet deployed or enabled/);
+  assert.match(applyScript, /The connected Apps Script endpoint does not currently report draft recovery as available/);
+  assert.doesNotMatch(applyScript, /draft service is approved but not yet deployed or enabled/,
+    'the recovery flow should not tell admins to enable or publish a feature that is already configured');
   assert.match(applyScript, /draftPrivacyEnabled: 'تظل المسودة غير المعتمدة قابلة للاستعادة لمدة 30 يومًا من آخر حفظ مكتمل\.'/);
   assert.match(applyScript, /draftPrivacyEnabled: 'Unapproved drafts can be restored for 30 days after the last completed save\.'/);
   assert.match(appsScript, /APPLICATION_DRAFTS_ENABLED_PROPERTY = 'APPLICATION_DRAFTS_ENABLED'/);
   assert.match(appsScript, /applicationDrafts: applicationDraftsEnabled_\(\) \? 1 : 0/);
+  assert.match(applyScript, /draftDataInvalid: 'تعذر التحقق من بعض بيانات المسودة أو روابطها/,
+    'invalid non-email draft data should have a separate error message');
+  assert.match(applyScript, /application-draft-data-invalid/,
+    'server-side draft validation errors should not be mislabeled as email errors');
+  assert.match(appsScript, /'رابط الاستعادة \(سري\)'/);
+  assert.match(appsScript, /applicationDraftRecoveryLink_\(draftId, token\)/,
+    'the private drafts sheet and recovery email should use the same recovery link');
+  assert.match(applyHtml, /id="bio-count">0<\/span> \/ 900/);
+  assert.match(applyScript, /bioCount\.textContent = String\(bioField\.value\.length\)/,
+    'the artist bio character counter should reflect the live field length');
+  assert.match(applyScript, /bioField\.addEventListener\('input', updateBioCount\)/,
+    'the bio counter should update whenever the artist types');
   assert.match(applyScript, /exhibitionCount: Number\(form\.elements\.namedItem\('exhibitionCount'\)\.value\)/, 'the exhibition count should be included in the application payload');
   assert.ok(profileScript.indexOf('class="profile-stats"') < profileScript.indexOf('class="profile-thanks"'), 'the profile summary should appear before the thank-you note');
   assert.match(profileScript, /const certificatesCount = certificates\.length;/, 'the certificate counter should match the certificates displayed on the page');
@@ -708,6 +802,12 @@ try {
   })[0];
   assert.equal(interruptedSheetApproval.status, 'approving', 'the admin should recognize an interrupted request approval');
   assert.deepEqual(interruptedSheetApproval.approvalProgress, { processedFiles: 4, totalFiles: 9, failedFiles: 1 });
+  const completionSheetRequest = mapSheetData({ requests: [{
+    'رقم الطلب': 'REQ-TEST-COMPLETION', 'الحالة': 'بحاجة لاستكمال',
+    'رسالة استكمال للفنان': 'يرجى إرفاق صورة أوضح.'
+  }] })[0];
+  assert.equal(completionSheetRequest.completionMessage, 'يرجى إرفاق صورة أوضح.',
+    'the admin should load artist-facing completion instructions separately from internal notes');
   const approvedSheetRequest = mapSheetData({
     requests: [{
       'رقم الطلب': 'REQ-TEST-001', 'الحالة': 'معتمد', 'رقم البطاقة': 'BM-2026-0001', 'عدد المعارض': '6', 'حالة الحساب': 'نشط'
@@ -804,7 +904,7 @@ try {
       city: { ar: 'وارسو', en: 'Warsaw' }, specialty: { ar: 'رسم', en: 'Drawing' },
       bio: { ar: 'مسودة للاختبار', en: 'A draft for testing' }, exhibitionCount: 3, socials: []
     },
-    contact: { email: 'draft@example.invalid', phone: '' },
+    contact: { email: `${String.fromCharCode(0x061c, 0x200f)}draft@example.invalid${String.fromCharCode(0x200f, 0x061c)}`, phone: '' },
     works: Array.from({ length: 6 }, (_, index) => ({ title: { ar: `عمل ${index + 1}`, en: `Work ${index + 1}` } })),
     certificates: Array.from({ length: 5 }, (_, index) => ({ title: { ar: `شهادة ${index + 1}`, en: `Certificate ${index + 1}` } })),
     interviews: [], releases: []
@@ -827,6 +927,12 @@ try {
   });
   assert.equal(invalidDraft.response.status, 400);
   assert.equal(invalidDraft.body.error, 'application-draft-email-invalid');
+  const invalidDraftFields = await postDraftAction('application-draft-start', {
+    data: { ...draftData, works: null }
+  });
+  assert.equal(invalidDraftFields.response.status, 400);
+  assert.equal(invalidDraftFields.body.error, 'application-draft-data-invalid',
+    'invalid draft data should not be reported as an email error');
   const draftStart = await postDraftAction('application-draft-start', { data: draftData });
   assert.equal(draftStart.response.status, 200);
   assert.equal(draftStart.body.status, 'saving');
@@ -857,6 +963,8 @@ try {
   const savedDraft = await getDraftAction('/api/application-drafts', { draftId, token: draftToken, action: 'load' });
   assert.equal(savedDraft.body.data.works.length, 6, 'drafts should support a long artwork list');
   assert.equal(savedDraft.body.data.certificates.length, 5, 'drafts should support a long certificate list');
+  assert.equal(savedDraft.body.data.contact.email, 'draft@example.invalid',
+    'the local draft service should discard hidden direction marks copied from a mobile keyboard');
   assert.equal(savedDraft.body.files.works[5].name, 'work-6.png');
   const restoredDraftFiles = await getDraftAction('/api/application-draft-files', {
     draftId, token: draftToken, kind: 'works', indices: JSON.stringify([0, 5])

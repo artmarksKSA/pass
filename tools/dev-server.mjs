@@ -566,6 +566,10 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
           && publishInterviewIds.some((itemId) => !application.interviews?.some((interview) => interview.id === itemId))) {
           throw new HttpError(400, 'إحدى المقابلات المحددة لا تتبع هذا الطلب.');
         }
+        const completionMessage = safeText(body.completionMessage || '', 'رسالة الاستكمال', 600, { required: false });
+        if (action === 'needs_info' && !completionMessage) {
+          throw new HttpError(400, 'اكتب للفنان ما يحتاج إلى استكماله قبل إرسال الطلب.');
+        }
         let requestedCardNumber = '';
         if (action === 'approve') {
           if (!publishWorkIds.some((itemId) => application.works.some((work) => work.id === itemId))) throw new HttpError(400, 'اختر عملًا فنيًا واحدًا على الأقل لنشره في الملف.');
@@ -578,6 +582,7 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
         const result = store.reviewApplication(id, {
           action,
           reviewNote: safeText(body.reviewNote || '', 'الملاحظة', 600, { required: false }),
+          completionMessage,
           cardNumber: requestedCardNumber,
           publishWorkIds,
           publishCertificateIds,

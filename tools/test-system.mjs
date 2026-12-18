@@ -334,7 +334,7 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209ck/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ch/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ci/);
   assert.match(accessHtml, /access\.css\?v=20261209i/);
   assert.match(adminHtml, /admin\.css\?v=20261209ap/, 'the admin page should load the refreshed forest-palette stylesheet');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -362,7 +362,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209ck/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ch/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ci/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -616,7 +616,19 @@ try {
   assert.match(applyScript, /copyDraftLinkButton\.addEventListener/);
   assert.match(applyScript, /deleteDraftButton\.addEventListener/);
   assert.match(applyScript, /else \{\s+void initializeApplicationDraftService\(\);\s+void initializeApplicationDraft\(\);/, 'new application forms should check the draft service and restore a draft from a recovery link');
-  assert.match(applyScript, /cleanUrl\.hash = ''/, 'the recovery token must be removed from the address bar before the request');
+  assert.match(applyScript, /url\.hash = new URLSearchParams\(\{ draftId: applicationDraftId, token: applicationDraftToken \}\)\.toString\(\)/, 'the existing recovery-link format should remain unchanged');
+  const draftLinkReader = applyScript.slice(applyScript.indexOf('function readApplicationDraftLink('), applyScript.indexOf('function draftInputForFile('));
+  const validDraftLinkBranch = draftLinkReader.slice(draftLinkReader.indexOf('applicationDraftId = draftId'));
+  assert.doesNotMatch(validDraftLinkBranch, /clearApplicationDraftLinkFromAddress/, 'keep the original recovery token in the URL until the data is restored');
+  assert.match(applyScript, /if \(!filesResult\.failed\) clearApplicationDraftLinkFromAddress\(\)/, 'remove the recovery token only after all draft files are restored');
+  const draftRestoreHandler = applyScript.slice(applyScript.indexOf('async function initializeApplicationDraft()'), applyScript.indexOf('async function saveApplicationDraft()'));
+  const failedDraftRestore = draftRestoreHandler.slice(draftRestoreHandler.indexOf('} catch (error) {'), draftRestoreHandler.indexOf('} finally {'));
+  assert.doesNotMatch(failedDraftRestore, /applicationDraftId\s*=\s*''|applicationDraftToken\s*=\s*''/, 'a temporary restore failure must retain the emailed recovery credentials');
+  assert.match(failedDraftRestore, /applicationDraftRestoreFailed = true/);
+  assert.match(failedDraftRestore, /applicationDraftResumeUrl = buildApplicationDraftResumeUrl\(\)/);
+  assert.match(applyScript, /if \(applicationDraftRestoreFailed\) \{\s+await initializeApplicationDraft\(\);/, 'the draft action should retry recovery instead of overwriting a blank draft');
+  assert.match(applyScript, /retryDraftRestore: 'إعادة محاولة استعادة المسودة'/);
+  assert.match(applyScript, /retryDraftRestore: 'Retry draft recovery'/);
   assert.match(applyScript, /name="consent"|querySelector\('input\[name="consent"\]'\)\.checked = false/);
   assert.match(sheetsSubmit, /application-draft-append/);
   assert.match(sheetsPublic, /application-draft-load/);

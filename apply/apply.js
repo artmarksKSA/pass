@@ -98,6 +98,7 @@ let applicationDraftToken = '';
 let applicationDraftResumeUrl = '';
 let applicationDraftIsSaved = false;
 let applicationDraftRestoring = false;
+let applicationDraftRestoreFailed = false;
 let applicationDraftServiceEnabled = !window.SHEETS_WEB_APP_URL;
 let artistEditProfile = null;
 let artistEditInterviewsAvailable = true;
@@ -242,6 +243,8 @@ const strings = {
     draftSavedEmail: 'حُفظت المسودة وأُرسل رابط الاستعادة إلى بريدك. يمكنك نسخ الرابط أيضًا.',
     draftSavedCopy: 'حُفظت المسودة، لكن تعذر إرسال البريد. انسخ رابط الاستعادة واحفظه في مكان آمن.',
     draftRestoring: (completed, total) => total ? `جارٍ استعادة المرفقات ${completed} من ${total}…` : 'جارٍ استعادة بيانات المسودة…',
+    draftRestoringButton: 'جارٍ استعادة المسودة…',
+    retryDraftRestore: 'إعادة محاولة استعادة المسودة',
     draftRestored: 'استُعيدت المسودة. يمكنك متابعة العمل ثم حفظها مجددًا.',
     draftRestorePartial: 'استُعيدت البيانات، لكن تعذر تنزيل بعض المرفقات. أعد اختيار الملفات الناقصة قبل الإرسال.',
     draftEmailRequired: 'أدخل بريدًا إلكترونيًا صالحًا لإرسال رابط الاستعادة.',
@@ -256,7 +259,7 @@ const strings = {
     draftDeleted: 'حُذفت المسودة من الخدمة؛ وقد تحتفظ بها مهملات التخزين وفق سياسة الحساب.',
     draftLinkInvalid: 'رابط الاستعادة غير صالح أو لم يعد متاحًا.',
     draftExpired: 'انتهت صلاحية رابط المسودة ولم تعد متاحة. يمكنك بدء طلب جديد.',
-    draftRestoreFailed: 'تعذر استعادة المسودة. تحقق من الرابط والاتصال وحاول مجددًا.',
+    draftRestoreFailed: 'تعذرت استعادة المسودة الآن. بقي رابطك محفوظًا؛ اضغط «إعادة محاولة استعادة المسودة» ولا تحفظ نموذجًا فارغًا.',
     submit: 'إرسال الطلب',
     submitArrow: '←',
     successEyebrow: 'وصل طلبك',
@@ -442,6 +445,8 @@ const strings = {
     draftSavedEmail: 'Draft saved and a recovery link was emailed to you. You can copy the link too.',
     draftSavedCopy: 'Draft saved, but the email could not be sent. Copy the recovery link and keep it somewhere safe.',
     draftRestoring: (completed, total) => total ? `Restoring attachments ${completed} of ${total}…` : 'Restoring your draft details…',
+    draftRestoringButton: 'Restoring draft…',
+    retryDraftRestore: 'Retry draft recovery',
     draftRestored: 'Draft restored. Continue editing and save again when you are ready.',
     draftRestorePartial: 'Your details were restored, but some attachments could not be downloaded. Select the missing files again before submitting.',
     draftEmailRequired: 'Enter a valid email address so we can send your recovery link.',
@@ -456,7 +461,7 @@ const strings = {
     draftDeleted: 'The draft was removed; the storage service may retain it in trash according to account policy.',
     draftLinkInvalid: 'This recovery link is invalid or no longer available.',
     draftExpired: 'This draft link has expired and is no longer available. You can start a new application.',
-    draftRestoreFailed: 'Could not restore the draft. Check the link and connection, then try again.',
+    draftRestoreFailed: 'The draft could not be restored yet. Your recovery link is retained; retry recovery and do not save a blank form.',
     submit: 'Send application',
     submitArrow: '→',
     successEyebrow: 'Application received',
@@ -536,13 +541,17 @@ function announce(message, isError = false) {
 
 function updateDraftControls() {
   if (!saveDraftButton) return;
-  const labelKey = applicationDraftIsSaved ? 'updateDraft' : 'saveDraft';
+  const labelKey = applicationDraftRestoring ? 'draftRestoringButton'
+    : applicationDraftRestoreFailed ? 'retryDraftRestore'
+      : applicationDraftIsSaved ? 'updateDraft' : 'saveDraft';
+  const recoveryLinkAvailable = applicationDraftIsSaved || applicationDraftRestoreFailed;
   saveDraftButton.dataset.i18n = labelKey;
   saveDraftButton.textContent = t(labelKey);
-  if (window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled) saveDraftButton.disabled = true;
-  copyDraftLinkButton.hidden = !applicationDraftIsSaved || !applicationDraftResumeUrl;
+  saveDraftButton.disabled = applicationDraftRestoring
+    || Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled && !applicationDraftRestoreFailed);
+  copyDraftLinkButton.hidden = !recoveryLinkAvailable || !applicationDraftResumeUrl;
   deleteDraftButton.hidden = !applicationDraftIsSaved;
-  draftLinkField.hidden = !applicationDraftIsSaved || !applicationDraftResumeUrl;
+  draftLinkField.hidden = !recoveryLinkAvailable || !applicationDraftResumeUrl;
   if (applicationDraftResumeUrl) draftResumeLinkInput.value = applicationDraftResumeUrl;
 }
 
@@ -568,7 +577,7 @@ async function initializeApplicationDraftService() {
     applicationDraftServiceEnabled = Number(capabilities.applicationDrafts) === 1;
   } catch { /* Keep draft actions disabled until the service explicitly advertises support. */ }
   updateDraftPrivacyNote();
-  if (!applicationDraftRestoring) saveDraftButton.disabled = !applicationDraftServiceEnabled;
+  if (!applicationDraftRestoring) saveDraftButton.disabled = !applicationDraftServiceEnabled && !applicationDraftRestoreFailed;
 }
 
 function bytesLabel(size) {
@@ -1292,18 +1301,31 @@ function buildApplicationDraftResumeUrl() {
   return url.toString();
 }
 
-function readApplicationDraftLink() {
-  const fragment = new URLSearchParams(location.hash.replace(/^#/, ''));
-  const draftId = fragment.get('draftId') || '';
-  const token = fragment.get('token') || '';
-  if (!draftId && !token) return false;
+function clearApplicationDraftLinkFromAddress() {
   try {
     const cleanUrl = new URL(location.href);
     cleanUrl.hash = '';
     history.replaceState(history.state, '', `${cleanUrl.pathname}${cleanUrl.search}`);
-  } catch { /* The recovery token still works for this page view. */ }
+  } catch { /* Keep the recovery link usable if the browser blocks history updates. */ }
+}
+
+function readApplicationDraftLink() {
+  const rawFragment = location.hash.replace(/^#/, '').replace(/&amp;/gi, '&');
+  let fragment = new URLSearchParams(rawFragment);
+  let draftId = fragment.get('draftId') || '';
+  let token = fragment.get('token') || '';
+  if ((!draftId || !token) && rawFragment.includes('%')) {
+    try {
+      fragment = new URLSearchParams(decodeURIComponent(rawFragment));
+      draftId = fragment.get('draftId') || draftId;
+      token = fragment.get('token') || token;
+    } catch { /* Continue with the original fragment and show a clear invalid-link message. */ }
+  }
+  if (!draftId && !token) return false;
   if (!/^DRAFT-[A-F0-9]{32}$/.test(draftId) || !/^[A-Fa-f0-9]{64}$/.test(token)) {
+    clearApplicationDraftLinkFromAddress();
     announce(t('draftLinkInvalid'), true);
+    formStatus.focus();
     return true;
   }
   applicationDraftId = draftId;
@@ -1396,11 +1418,14 @@ function draftErrorMessage(error, fallback = 'draftSaveFailed') {
 }
 
 async function initializeApplicationDraft() {
-  if (!readApplicationDraftLink() || !applicationDraftId || !applicationDraftToken) return;
+  const foundLink = readApplicationDraftLink();
+  if (!applicationDraftId || !applicationDraftToken || (!foundLink && !applicationDraftRestoreFailed)) return;
+  applicationDraftRestoreFailed = false;
   applicationDraftRestoring = true;
-  saveDraftButton.disabled = true;
   submitButton.disabled = true;
+  updateDraftControls();
   announce(t('draftRestoring', 0, 0));
+  formStatus.focus();
   try {
     const draft = await loadApplicationDraft(applicationDraftId, applicationDraftToken);
     if (draft.status !== 'saved') throw new Error('application-draft-not-ready');
@@ -1408,24 +1433,33 @@ async function initializeApplicationDraft() {
     const filesResult = await restoreApplicationDraftFiles(draft);
     applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
     applicationDraftIsSaved = true;
+    applicationDraftRestoreFailed = false;
+    if (!filesResult.failed) clearApplicationDraftLinkFromAddress();
     updateDraftControls();
     announce(filesResult.failed ? t('draftRestorePartial') : t('draftRestored'), filesResult.failed > 0);
+    formStatus.focus();
   } catch (error) {
-    applicationDraftId = '';
-    applicationDraftToken = '';
-    applicationDraftResumeUrl = '';
+    applicationDraftRestoreFailed = true;
     applicationDraftIsSaved = false;
+    applicationDraftResumeUrl = buildApplicationDraftResumeUrl();
     updateDraftControls();
     announce(draftErrorMessage(error, 'draftRestoreFailed'), true);
+    formStatus.focus();
   } finally {
     applicationDraftRestoring = false;
-    saveDraftButton.disabled = Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled);
-    submitButton.disabled = false;
+    updateDraftControls();
+    saveDraftButton.disabled = Boolean(window.SHEETS_WEB_APP_URL
+      && !applicationDraftServiceEnabled && !applicationDraftRestoreFailed);
+    submitButton.disabled = applicationDraftRestoreFailed;
   }
 }
 
 async function saveApplicationDraft() {
   if (applicationDraftRestoring) return;
+  if (applicationDraftRestoreFailed) {
+    await initializeApplicationDraft();
+    return;
+  }
   if (window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled) {
     announce(t('draftBackendOutdated'), true);
     return;

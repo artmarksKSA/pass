@@ -30,4 +30,4 @@ window.fetch = async (input, init) => {
   return nativeFetch(input, init);
 };
 
-await import('../profile/profile.js?v=20261209bn');
+await import('../profile/profile.js?v=20261209bp');

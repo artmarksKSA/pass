@@ -9,11 +9,11 @@
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css?v=20261209bl" />
-    <link rel="stylesheet" href="../apply/apply.css?v=20261209cp" />
+    <link rel="stylesheet" href="../apply/apply.css?v=20261209cq" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="../apply/apply.js?v=20261209cp"></script>
+    <script type="module" src="../apply/apply.js?v=20261209cq"></script>
     <script type="module" src="../assets/js/footer-year.js"></script>
     <script src="../assets/js/static-api.js?v=20261209ce"></script>
   </head>
@@ -131,7 +131,13 @@
           <div class="draft-action-row">
             <div class="draft-save-control">
               <button id="save-draft-button" class="button button-secondary" type="button" data-i18n="saveDraft">حفظ المسودة وإرسال رابط العودة</button>
-              <div id="draft-progress-row" class="draft-progress-row" hidden><div id="draft-save-progress" class="draft-upload-progress" role="progressbar" aria-label="تقدم حفظ المسودة ورفع المرفقات" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div><span id="draft-save-progress-percent" class="draft-save-progress-percent" aria-hidden="true" hidden>0%</span></div>
+              <div id="draft-progress-row" class="draft-progress-row" hidden>
+                <p id="draft-save-progress-status" class="draft-progress-status" role="status" aria-live="polite" aria-atomic="true"></p>
+                <div class="draft-progress-meter">
+                  <div id="draft-save-progress" class="draft-upload-progress" role="progressbar" aria-label="تقدم حفظ المسودة ورفع المرفقات" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div>
+                  <span id="draft-save-progress-percent" class="draft-save-progress-percent" aria-hidden="true" hidden>0%</span>
+                </div>
+              </div>
             </div>
             <button id="copy-draft-link-button" class="button button-secondary" type="button" hidden data-i18n="copyDraftLink">نسخ رابط الاستعادة</button>
             <button id="delete-draft-button" class="draft-delete-button" type="button" hidden data-i18n="deleteDraft">حذف المسودة</button>

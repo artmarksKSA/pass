@@ -17,6 +17,7 @@ const draftTools = document.querySelector('#application-draft-tools');
 const draftPrivacyNote = document.querySelector('#draft-privacy-note');
 const saveDraftButton = document.querySelector('#save-draft-button');
 const draftProgressRow = document.querySelector('#draft-progress-row');
+const draftSaveProgressStatus = document.querySelector('#draft-save-progress-status');
 const draftSaveProgress = document.querySelector('#draft-save-progress');
 const draftSaveProgressPercent = document.querySelector('#draft-save-progress-percent');
 const copyDraftLinkButton = document.querySelector('#copy-draft-link-button');
@@ -317,8 +318,10 @@ const strings = {
     draftLinkLabel: 'رابط استعادة خاص — لا تشاركه',
     deleteDraft: 'حذف المسودة المحفوظة',
     draftSaving: (completed, total) => total ? `جارٍ رفع ${completed} من ${total} ملفًا (${Math.round(completed / total * 100)}٪)…` : 'جارٍ حفظ بيانات المسودة…',
+    draftProgressStatus: (completed, total, percentage) => `جارٍ حفظ المسودة — تم رفع ${completed} من ${total} ${total === 1 ? 'ملف' : 'ملفات'} (${percentage}٪)`,
+    draftProgressFinalizing: (total) => `اكتمل رفع ${total === 1 ? 'الملف' : 'كل الملفات'} (${total}/${total}) — جارٍ إنهاء الحفظ…`,
     draftProgressLabel: 'تقدم حفظ المسودة ورفع المرفقات',
-    draftProgressWorking: 'جارٍ حفظ المسودة ورفع المرفقات…',
+    draftProgressWorking: 'جارٍ حفظ بيانات المسودة…',
     draftSavedEmail: 'حُفظت المسودة وأُرسل رابط الاستعادة إلى بريدك. يمكنك نسخ الرابط أيضًا.',
     draftSavedCopy: 'حُفظت المسودة، لكن تعذر إرسال البريد. انسخ رابط الاستعادة واحفظه في مكان آمن.',
     draftRestoring: (completed, total) => total ? `جارٍ استعادة المرفقات ${completed} من ${total}…` : 'جارٍ استعادة بيانات المسودة…',
@@ -541,8 +544,10 @@ const strings = {
     draftLinkLabel: 'Private recovery link — do not share it',
     deleteDraft: 'Delete saved draft',
     draftSaving: (completed, total) => total ? `Uploading ${completed} of ${total} files (${Math.round(completed / total * 100)}%)…` : 'Saving your draft details…',
+    draftProgressStatus: (completed, total, percentage) => `Saving draft — ${completed} of ${total} file${total === 1 ? '' : 's'} uploaded (${percentage}%)`,
+    draftProgressFinalizing: (total) => `All ${total} file${total === 1 ? '' : 's'} uploaded (${total}/${total}) — finishing save…`,
     draftProgressLabel: 'Draft saving and attachment upload progress',
-    draftProgressWorking: 'Saving the draft and uploading attachments…',
+    draftProgressWorking: 'Saving your draft details…',
     draftSavedEmail: 'Draft saved and a recovery link was emailed to you. You can copy the link too.',
     draftSavedCopy: 'Draft saved, but the email could not be sent. Copy the recovery link and keep it somewhere safe.',
     draftRestoring: (completed, total) => total ? `Restoring attachments ${completed} of ${total}…` : 'Restoring your draft details…',
@@ -654,6 +659,7 @@ function setDraftProgress(active, progress = null) {
     draftSaveProgress.removeAttribute('aria-valuenow');
     draftSaveProgress.removeAttribute('aria-valuetext');
     draftSaveProgressPercent.textContent = '0%';
+    if (draftSaveProgressStatus) draftSaveProgressStatus.textContent = '';
     return;
   }
   const total = Math.max(0, Math.floor(Number(progress?.total) || 0));
@@ -665,13 +671,18 @@ function setDraftProgress(active, progress = null) {
     draftSaveProgress.removeAttribute('aria-valuenow');
     draftSaveProgress.setAttribute('aria-valuetext', t('draftProgressWorking'));
     draftSaveProgressPercent.textContent = '…';
+    if (draftSaveProgressStatus) draftSaveProgressStatus.textContent = t('draftProgressWorking');
     return;
   }
   const percentage = Math.round((completed / total) * 100);
+  const statusText = completed >= total
+    ? t('draftProgressFinalizing', total)
+    : t('draftProgressStatus', completed, total, percentage);
   draftSaveProgress.style.setProperty('--draft-progress-value', `${percentage}%`);
   draftSaveProgress.setAttribute('aria-valuenow', String(percentage));
-  draftSaveProgress.setAttribute('aria-valuetext', t('draftSaving', completed, total));
+  draftSaveProgress.setAttribute('aria-valuetext', statusText);
   draftSaveProgressPercent.textContent = `${percentage}%`;
+  if (draftSaveProgressStatus) draftSaveProgressStatus.textContent = statusText;
 }
 
 function updateDraftControls() {
@@ -1794,7 +1805,6 @@ async function saveApplicationDraft() {
       certificateFiles: snapshot.certificateFiles,
       onProgress: ({ completed, total }) => {
         setDraftProgress(true, { completed, total });
-        announce(t('draftSaving', completed, total));
       }
     });
     applicationDraftIsSaved = true;

@@ -333,8 +333,8 @@ try {
     assert.match(html, /qr-platform\.svg\?v=20261209be/, 'all footers should use the recolored platform QR');
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
-  assert.match(applyHtml, /apply\.css\?v=20261209cp/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cp/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cq/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cq/);
   assert.match(accessHtml, /access\.css\?v=20261209i/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -361,8 +361,8 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cp/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cp/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cq/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cq/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -406,7 +406,7 @@ try {
   assert.match(accessStyles, /\.access-profile/);
   assert.match(accessStyles, /\.access-card \{[^}]*background-image: linear-gradient/, 'the artist access card should keep only its soft color highlight without texture');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cp/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cq/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209bf/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
@@ -651,10 +651,58 @@ try {
     'the draft action should have a hidden, accessible progress bar under its save button');
   assert.match(applyHtml, /id="draft-save-progress-percent"/,
     'the upload progress should include a visible numeric percentage');
+  assert.match(applyHtml, /id="draft-save-progress-status"[^>]*role="status"[^>]*aria-live="polite"/,
+    'a prominent live status should explain how many attachments have uploaded');
   assert.match(applyScript, /draftSaveProgressPercent\.textContent = `\$\{percentage\}%`/);
+  assert.match(applyScript, /draftSaveProgressStatus\.textContent = statusText/);
+  assert.match(applyScript, /t\('draftProgressStatus', completed, total, percentage\)/);
+  assert.match(applyScript, /t\('draftProgressFinalizing', total\)/,
+    'the progress label should explain that the save is finishing after uploads reach 100 percent');
   assert.match(applyScript, /setDraftProgress\(true, \{ completed: 0, total: totalFiles \}\)/,
     'the progress bar should start at zero and then advance as upload batches finish');
   assert.match(applyScript, /function setDraftProgress\(active, progress = null\)/);
+  const draftProgressFunctionSource = applyScript.slice(
+    applyScript.indexOf('function setDraftProgress('),
+    applyScript.indexOf('function updateDraftControls()')
+  );
+  const progressStyleValues = new Map();
+  const progressAttributes = new Map();
+  const progressRow = { hidden: true };
+  const progressStatus = { textContent: '' };
+  const progressBar = {
+    hidden: true,
+    dataset: {},
+    style: { setProperty: (key, value) => progressStyleValues.set(key, value) },
+    setAttribute: (key, value) => progressAttributes.set(key, String(value)),
+    removeAttribute: (key) => progressAttributes.delete(key)
+  };
+  const progressPercent = { hidden: true, textContent: '' };
+  const progressText = (key, ...args) => {
+    const progressStrings = {
+      draftProgressLabel: 'Progress',
+      draftProgressWorking: 'Saving draft details…',
+      draftProgressStatus: (completed, total, percentage) => `Uploaded ${completed} of ${total} (${percentage}%)`,
+      draftProgressFinalizing: (total) => `All ${total} uploaded — finishing save…`
+    };
+    const value = progressStrings[key];
+    return typeof value === 'function' ? value(...args) : value;
+  };
+  const setDraftProgressForTest = new Function(
+    'draftProgressRow', 'draftSaveProgressStatus', 'draftSaveProgress', 'draftSaveProgressPercent', 't',
+    `${draftProgressFunctionSource}; return setDraftProgress;`
+  )(progressRow, progressStatus, progressBar, progressPercent, progressText);
+  setDraftProgressForTest(true, { completed: 2, total: 5 });
+  assert.equal(progressRow.hidden, false, 'the mobile progress panel should appear as soon as saving starts');
+  assert.equal(progressBar.hidden, false);
+  assert.equal(progressStyleValues.get('--draft-progress-value'), '40%');
+  assert.equal(progressPercent.textContent, '40%');
+  assert.equal(progressStatus.textContent, 'Uploaded 2 of 5 (40%)',
+    'the prominent progress label should count completed files, not merely say that saving is underway');
+  setDraftProgressForTest(true, { completed: 5, total: 5 });
+  assert.equal(progressStatus.textContent, 'All 5 uploaded — finishing save…');
+  setDraftProgressForTest(false);
+  assert.equal(progressRow.hidden, true);
+  assert.equal(progressStatus.textContent, '');
   assert.match(applyScript, /function normalizeApplicationDraftEmail\(value\)/);
   assert.match(applyScript, /function isValidApplicationDraftEmail\(value\)/);
   assert.match(applyScript, /emailInput\.value = normalizeApplicationDraftEmail\(emailInput\.value\)/,
@@ -677,12 +725,14 @@ try {
   assert.match(applyScript, /onProgress: \(\{ completed, total \}\) => \{\s+setDraftProgress\(true, \{ completed, total \}\)/,
     'attachment upload progress should update the visible progress bar');
   assert.match(applyStyles, /\.draft-upload-progress\[data-indeterminate="true"\] > span/);
+  assert.match(applyStyles, /\.draft-progress-row \{[^}]*border: 1px solid var\(--petrol\)/,
+    'the progress should appear in a contrasting panel instead of a faint hairline');
   assert.match(applyStyles, /\.draft-upload-progress::after[^}]*animation: draft-progress-runner/,
     'a separate moving highlight should remain visible even when determinate progress is only a small fraction');
   assert.match(applyStyles, /@keyframes draft-progress-indeterminate/);
   assert.match(applyStyles, /@keyframes draft-progress-runner/);
-  assert.match(applyStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.draft-save-control \{ width: 100%; \}/,
-    'the draft progress control should expand to full width on mobile');
+  assert.match(applyStyles, /@media \(max-width: 560px\) \{[\s\S]*?\.draft-save-control \{ display: grid; grid-template-columns: minmax\(0, 1fr\); width: 100%; min-width: 0; \}[\s\S]*?\.draft-progress-row \{ gap: 10px; padding: 11px; \}[\s\S]*?\.draft-upload-progress \{ height: 16px; \}/,
+    'the draft progress panel and track should be full-width and finger-visible on mobile');
   assert.match(applyStyles, /prefers-reduced-motion: reduce/);
   assert.match(applyHtml, /id="copy-draft-link-button"/);
   assert.match(applyHtml, /id="delete-draft-button"/);

@@ -386,6 +386,7 @@
       return { application: clone(application), artist: clone(artist) };
     }
     application.reviewNote = String(body.reviewNote || '').slice(0, 600);
+    if (action === 'needs_info') application.completionMessage = String(body.completionMessage || '').slice(0, 600);
     if (action === 'save_note') return { application: clone(application), artist: null };
     if (['in_review', 'needs_info', 'rejected'].includes(action)) {
       application.status = action;

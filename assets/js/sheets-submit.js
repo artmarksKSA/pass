@@ -4,7 +4,7 @@
  * cleanly if an upload is interrupted.
  */
 
-import { loadApplicationDraftStatus, loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209cd';
+import { loadApplicationCompletion, loadApplicationDraftStatus, loadArtistEditStatus, loadSubmissionCapabilities, loadSubmissionStatus } from './sheets-public.js?v=20261209ce';
 
 const MAX_IMAGE_EDGE = 1600;
 const IMAGE_QUALITY = 0.82;
@@ -394,7 +394,9 @@ export async function submitApplicationInChunks(url, {
   profileImage,
   workFiles,
   certificateFiles,
-  onProgress
+  completion = null,
+  onProgress,
+  onStarted
 }) {
   const works = Array.isArray(payload?.works) ? payload.works : [];
   const certificates = Array.isArray(payload?.certificates) ? payload.certificates : [];
@@ -408,11 +410,15 @@ export async function submitApplicationInChunks(url, {
     || !Array.isArray(certificateFiles) || certificateFiles.length !== certificates.length) {
     throw new Error('application-files-missing');
   }
+  if (completion && (completion.requestId !== requestId || !completion.token)) {
+    throw new Error('application-completion-link-invalid');
+  }
 
   let capabilities;
   try {
     capabilities = await loadSubmissionCapabilities();
   } catch {
+    if (completion) throw new Error('application-completion-outdated');
     if (hasPublicContactLinks(payload?.profile)) throw new Error('sheets-public-socials-outdated');
     if (releases.length) throw new Error('sheets-releases-outdated');
     if (interviews.length) throw new Error('sheets-interviews-outdated');
@@ -429,8 +435,17 @@ export async function submitApplicationInChunks(url, {
   if (releases.length && Number(capabilities.releaseProtocol) !== 1) {
     throw new Error('sheets-releases-outdated');
   }
+  if (completion && Number(capabilities.applicationCompletion) !== 1) {
+    throw new Error('application-completion-outdated');
+  }
+  if (completion) {
+    const completionStatus = await loadApplicationCompletion(requestId, completion.token);
+    if (completionStatus.status === 'complete') {
+      return { ok: true, applicationId: requestId, verified: true, duplicate: true };
+    }
+  }
 
-  const existingStatus = await loadSubmissionStatus(requestId).catch(() => null);
+  const existingStatus = completion ? null : await loadSubmissionStatus(requestId).catch(() => null);
   if (existingStatus?.status === 'complete') {
     if (Number(existingStatus.expectedWorks) !== works.length
       || Number(existingStatus.expectedCertificates) !== certificates.length
@@ -456,9 +471,12 @@ export async function submitApplicationInChunks(url, {
     certificatesCount: certificates.length,
     interviewsCount: interviews.length,
     releasesCount: releases.length,
-    profileImage: await filePart(profileImage, 'portrait')
+    profileImage: await filePart(profileImage, completion ? 'portrait-completion' : 'portrait'),
+    ...(completion ? { completionToken: completion.token } : {})
   });
   if (!startResult?.ok) throw new Error(startResult?.error || 'sheets-error');
+  if (startResult.complete) return { ok: true, applicationId: requestId, verified: true, duplicate: true };
+  onStarted?.(startResult);
 
   const totalItems = works.length + certificates.length + interviews.length + releases.length + (profileImage ? 1 : 0);
   let uploadedItems = profileImage ? 1 : 0;
@@ -466,12 +484,13 @@ export async function submitApplicationInChunks(url, {
     uploadedItems += count;
     onProgress?.({ completed: uploadedItems, total: totalItems, kind });
   };
-  await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded);
-  await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded);
-  await uploadInterviewBatches(url, requestId, interviews, batchSize, onBatchUploaded);
-  await uploadReleaseBatches(url, requestId, releases, batchSize, onBatchUploaded);
+  const completionContext = completion ? { completionToken: completion.token } : {};
+  await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, submitToSheets, completionContext);
+  await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded, submitToSheets, completionContext);
+  await uploadInterviewBatches(url, requestId, interviews, batchSize, onBatchUploaded, submitToSheets, completionContext);
+  await uploadReleaseBatches(url, requestId, releases, batchSize, onBatchUploaded, submitToSheets, completionContext);
 
-  const result = await submitToSheets(url, { action: 'complete', requestId });
+  const result = await submitToSheets(url, { action: 'complete', requestId, ...completionContext });
   if (!result?.ok) throw new Error(result?.error || 'sheets-error');
   let status;
   try {

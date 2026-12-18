@@ -9,11 +9,11 @@
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css?v=20261209bl" />
-    <link rel="stylesheet" href="../apply/apply.css?v=20261209ck" />
+    <link rel="stylesheet" href="../apply/apply.css?v=20261209cp" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="../apply/apply.js?v=20261209ci"></script>
+    <script type="module" src="../apply/apply.js?v=20261209cp"></script>
     <script type="module" src="../assets/js/footer-year.js"></script>
     <script src="../assets/js/static-api.js?v=20261209ce"></script>
   </head>
@@ -45,6 +45,13 @@
       <aside class="privacy-callout"><p><strong data-i18n="privacyStrong">الخصوصية واعتماد النشر.</strong> <span data-i18n="privacyText">تراجع الإدارة المعلومات والملفات قبل نشرها. لا تظهر بيانات التواصل الخاصة بالفنان عند المسح، ولا تُنشر ملفات الشهادات المرفقة تلقائيًا؛ يظهر للزائر فقط ما تعتمده الإدارة للنشر.</span></p><p class="translation-disclosure" data-i18n="translationNotice">تُترجم الحقول العامة الناقصة عبر خدمة Google عند تبديل اللغة. راجع الترجمة؛ لا تُرسل بيانات التواصل.</p><a class="artist-access-link" href="../artist-access/" data-i18n="artistAccess">لديك ملف معتمد؟ عُد لتعديله</a></aside>
       </div>
       <div class="apply-form-column">
+      <aside id="request-completion-context" class="artist-edit-banner" hidden aria-live="polite">
+        <span class="eyebrow" data-i18n="completionReturnTitle">رابط استكمال الطلب</span>
+        <p data-i18n="completionReturnText">هذا الرابط مرتبط بطلبك؛ راجع المطلوب أدناه وحدّث البيانات أو الملفات اللازمة. ستبقى بقية بيانات الطلب كما هي.</p>
+        <p><span data-i18n="completionReturnReference">رقم الطلب المرجعي:</span> <strong id="request-completion-reference" dir="ltr"></strong></p>
+        <p class="completion-request-message" hidden><strong data-i18n="completionMessageLabel">رسالة فريق المراجعة</strong><span id="request-completion-message"></span></p>
+        <p id="completion-link-status" role="status" aria-live="polite" tabindex="-1" hidden></p>
+      </aside>
       <section id="artist-edit-banner" class="artist-edit-banner" hidden aria-live="polite">
         <span class="eyebrow" id="artist-edit-eyebrow">تعديل ملف فنان معتمد</span>
         <h1 id="artist-edit-title">تعديل بيانات الملف</h1>
@@ -120,9 +127,12 @@
 
         <section id="application-draft-tools" class="application-draft-tools" aria-labelledby="draft-tools-title">
           <h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه</h2>
-          <p id="draft-privacy-note" class="draft-privacy-note" data-i18n="draftPrivacy">خدمة المسودات معتمدة لكنها غير منشورة أو مفعّلة بعد. لن تُرسل بيانات المسودة أو مرفقاتها حتى نشر Apps Script وتفعيل الخدمة والتحقق منها.</p>
+          <p id="draft-privacy-note" class="draft-privacy-note" data-i18n="draftPrivacy">تعذّر التحقق من جاهزية خدمة المسودات عبر الشيت. لن تُرسل بيانات المسودة أو مرفقاتها قبل التحقق من الاتصال بالخدمة.</p>
           <div class="draft-action-row">
-            <button id="save-draft-button" class="button button-secondary" type="button" data-i18n="saveDraft">حفظ المسودة وإرسال رابط العودة</button>
+            <div class="draft-save-control">
+              <button id="save-draft-button" class="button button-secondary" type="button" data-i18n="saveDraft">حفظ المسودة وإرسال رابط العودة</button>
+              <div id="draft-progress-row" class="draft-progress-row" hidden><div id="draft-save-progress" class="draft-upload-progress" role="progressbar" aria-label="تقدم حفظ المسودة ورفع المرفقات" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div><span id="draft-save-progress-percent" class="draft-save-progress-percent" aria-hidden="true" hidden>0%</span></div>
+            </div>
             <button id="copy-draft-link-button" class="button button-secondary" type="button" hidden data-i18n="copyDraftLink">نسخ رابط الاستعادة</button>
             <button id="delete-draft-button" class="draft-delete-button" type="button" hidden data-i18n="deleteDraft">حذف المسودة</button>
           </div>

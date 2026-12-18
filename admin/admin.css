@@ -120,6 +120,7 @@
 .card-number-field { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
 .card-number-field input, .card-number-field textarea { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink); background: var(--surface); font-size: 15px; }
 .card-number-field textarea { min-height: 78px; resize: vertical; font-size: 14px; font-weight: 400; }
+.review-field-hint { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.6; }
 .review-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .review-actions .button { min-height: 47px; padding-inline: 16px; font-size: 14px; }
 .issued-card-panel { display: grid; grid-template-columns: minmax(0, 1fr) 156px; align-items: center; gap: 18px; padding: 20px; border-radius: var(--r-md); background: var(--paper-deep); }
@@ -141,6 +142,27 @@
 .card-state { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 5px; color: var(--success); font-size: 13px; font-weight: 700; }
 .card-state.is-inactive { color: var(--danger); }
 .cards-view .panel-heading { margin-block-end: 22px; }
+.draft-recovery-panel { display: grid; gap: 15px; min-width: 0; padding: 22px; border-radius: var(--r-lg); background: var(--surface); }
+.draft-recovery-panel .panel-heading { align-items: flex-start; margin-block-end: 0; }
+.draft-recovery-panel .panel-heading .button { flex: none; min-height: 42px; padding-inline: 13px; font-size: 12px; }
+.draft-recovery-warning { margin: 0; padding: 12px 14px; border-block-start: 3px solid var(--terracotta-deep); color: var(--ink-soft); background: var(--paper-deep); font-size: 13px; line-height: 1.8; }
+.draft-recovery-status { min-height: 22px; margin: 0; color: var(--muted); font-size: 13px; }
+.draft-recovery-status.is-error { color: var(--danger); }
+.draft-recovery-list { display: grid; gap: 12px; }
+.draft-recovery-card { display: grid; gap: 13px; min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-soft); }
+.draft-recovery-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.draft-recovery-card-heading > div { display: grid; gap: 3px; }
+.draft-recovery-card-heading > div span, .draft-recovery-link-field > span { color: var(--muted); font-size: 12px; }
+.draft-recovery-card-heading strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.draft-recovery-dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.draft-recovery-dates > div { display: grid; gap: 3px; min-width: 0; padding: 9px 11px; border-radius: 3px; background: var(--surface); }
+.draft-recovery-dates dt { color: var(--muted); font-size: 11px; }
+.draft-recovery-dates dd { margin: 0; color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.draft-recovery-link-field { display: grid; gap: 5px; min-width: 0; }
+.draft-recovery-link-field input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; color: var(--ink-soft); background: var(--surface); font-size: 11px; }
+.draft-recovery-link-field input:focus-visible { outline: 3px solid rgba(2, 46, 36, .14); }
+.draft-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.draft-recovery-actions .button { min-height: 40px; padding-inline: 12px; font-size: 12px; }
 .dashboard-status { min-height: 28px; margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 .dashboard-status.is-error { color: var(--danger); }
 .empty-review { margin: 0; padding: 18px; border-radius: 3px; color: var(--muted); background: var(--surface-soft); font-size: 14px; text-align: center; }
@@ -202,6 +224,8 @@
   .detail-panel { min-height: 360px; }
   .detail-empty { min-height: 300px; }
   .artist-cards-grid { grid-template-columns: 1fr; }
+  .draft-recovery-panel .panel-heading { flex-direction: column; align-items: stretch; }
+  .draft-recovery-panel .panel-heading .button { width: 100%; }
   .artist-edit-notice-item { align-items: flex-start; }
 }
 @media (max-width: 560px) {
@@ -218,9 +242,14 @@
   .stat-card { padding: 15px; }
   .stat-card span { font-size: 13px; }
   .stat-card strong { font-size: 34px; }
-  .application-list-panel, .detail-panel, .cards-view { padding: 15px; border-radius: 3px; }
-  .dashboard-tabs { width: 100%; }
-  .dashboard-tab { flex: 1; gap: 6px; padding-inline: 8px; font-size: 13px; }
+  .application-list-panel, .detail-panel, .cards-view, .draft-recovery-panel { padding: 15px; border-radius: 3px; }
+  .dashboard-tabs { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 6px; overflow: visible; border-bottom: 0; }
+  .dashboard-tab { flex: none; justify-content: space-between; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; font-size: 13px; text-align: start; white-space: normal; }
+  .dashboard-tab.is-active { border-color: var(--petrol); color: var(--petrol-deep); background: var(--surface-soft); }
+  .dashboard-tab.is-active::after { inset-inline: 12px; bottom: 0; height: 2px; }
+  .draft-recovery-dates { grid-template-columns: minmax(0, 1fr); }
+  .draft-recovery-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .draft-recovery-actions .button { width: 100%; }
   .application-list-top { flex-direction: column; }
   .detail-grid { grid-template-columns: 1fr; }
   .review-item { grid-template-columns: 60px minmax(0, 1fr); }
@@ -250,6 +279,7 @@
 .application-list-panel,
 .detail-panel,
 .cards-view,
+.draft-recovery-panel,
 .artist-edits-notice,
 .artist-edit-review,
 .artist-card {

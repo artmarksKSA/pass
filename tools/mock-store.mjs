@@ -161,14 +161,26 @@ export function createMockStore(seed = seedData) {
     if (!/^DRAFT-[A-F0-9]{32}$/.test(id) || !/^[A-Fa-f0-9]{64}$/.test(secret)) {
       return { ok: false, error: 'application-draft-link-invalid' };
     }
-    if (!data || !data.contact || !/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(String(data.contact.email || '').trim())) {
-      return { ok: false, error: 'application-draft-email-invalid' };
-    }
+    const email = String(data?.contact?.email || '')
+      .replace(/[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+      .trim().toLowerCase();
+    const emailParts = email.split('@');
+    const local = emailParts.length === 2 ? emailParts[0] : '';
+    const domain = emailParts.length === 2 ? emailParts[1] : '';
+    const validEmail = email.length <= 140 && local.length > 0 && local.length <= 64
+      && /^[a-z0-9.!#$%&'*+\/?=^_`{|}~%-]+$/.test(local)
+      && !local.startsWith('.') && !local.endsWith('.') && !local.includes('..')
+      && domain.split('.').length >= 2
+      && domain.split('.').every((label) => label.length <= 63
+        && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+    if (!validEmail) return { ok: false, error: 'application-draft-email-invalid' };
     if (!Array.isArray(data.works) || !Array.isArray(data.certificates)
       || !Array.isArray(data.interviews) || !Array.isArray(data.releases)
       || data.interviews.length > MAX_OPTIONAL_ITEMS_PER_TYPE || data.releases.length > MAX_OPTIONAL_ITEMS_PER_TYPE) {
-      return { ok: false, error: 'application-draft-invalid' };
+      return { ok: false, error: 'application-draft-data-invalid' };
     }
+    const cleanData = clone(data);
+    cleanData.contact.email = email;
     const existing = applicationDrafts.get(id);
     if (existing && existing.token !== secret) return { ok: false, error: 'application-draft-link-invalid' };
     if (existing && Date.parse(existing.expiresAt || '') <= Date.now()) {
@@ -180,7 +192,7 @@ export function createMockStore(seed = seedData) {
     applicationDrafts.set(id, {
       token: secret,
       status: 'saving',
-      data: clone(data),
+      data: cleanData,
       files: {
         profile: null,
         works: Array(data.works.length).fill(null),
@@ -365,7 +377,7 @@ export function createMockStore(seed = seedData) {
     return clone(application);
   }
 
-  function reviewApplication(id, { action, reviewNote = '', cardNumber = '', publishWorkIds = [], publishCertificateIds = [], publishInterviewIds } = {}) {
+  function reviewApplication(id, { action, reviewNote = '', completionMessage = '', cardNumber = '', publishWorkIds = [], publishCertificateIds = [], publishInterviewIds } = {}) {
     const application = state.applications.find((entry) => entry.id === id);
     if (!application) return null;
     if (action === 'publish_interviews') {
@@ -382,6 +394,7 @@ export function createMockStore(seed = seedData) {
       return { application: clone(application), artist: clone(artist) };
     }
     application.reviewNote = String(reviewNote).slice(0, 600);
+    if (action === 'needs_info') application.completionMessage = String(completionMessage).slice(0, 600);
 
     if (action === 'save_note') return { application: clone(application), artist: null };
     if (reviewStatuses.has(action)) {

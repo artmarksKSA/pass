@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+
+const source = await readFile(new URL('../profile/archive.js', import.meta.url), 'utf8');
+const css = await readFile(new URL('../profile/archive.css', import.meta.url), 'utf8');
+const previewCss = await readFile(new URL('../local-archive-preview/preview.css', import.meta.url), 'utf8');
+assert.ok(css.includes(previewCss.slice(previewCss.indexOf('/* Dark archival cover')).replaceAll('.local-archive-preview-page', '.artist-profile-page')),
+  'the production profile should use the approved preview styling');
+assert.doesNotMatch(source, /demoArtist|SHEETS_WEB_APP_URL|window\.fetch|history\.replaceState/,
+  'the presentation layer must not inject fictional data or change artist URLs');
+
+class Node {
+  constructor(className = '') { this.className = className; this.children = []; this.dataset = {}; this.attributes = {}; this.hidden = false; this.textContent = ''; }
+  get classList() { return { contains: (name) => this.className.split(' ').includes(name) }; }
+  append(...children) { this.children.push(...children); }
+  prepend(child) { this.children.unshift(child); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  querySelector(selector) {
+    const name = selector.replace(/^:scope > /, '').replace(/^\./, '');
+    return this.children.find((child) => child.classList.contains(name)) || null;
+  }
+  replaceChildren(...children) { this.children = children; }
+}
+const document = { documentElement: { lang: 'ar' }, createElement: () => new Node(), querySelector: () => null };
+const { arrangeHorizontalArchive } = runInNewContext(source.replaceAll('import.meta.url', "'https://example.test/profile/archive.js'") + '\n({ arrangeHorizontalArchive });', { document, URL });
+
+for (const language of ['ar', 'en']) {
+  document.documentElement.lang = language;
+  for (const kinds of [['works'], ['certificates', 'releases'], ['works', 'certificates', 'interviews', 'releases']]) {
+    for (const selected of [null, kinds.at(-1)]) {
+      const layout = new Node('profile-archive-layout');
+      const tabs = new Node('profile-tabs');
+      layout.append(tabs);
+      tabs.closest = () => layout;
+      tabs.after = (node) => layout.append(node);
+      const original = kinds.map((kind, index) => {
+        const folder = new Node('profile-folder');
+        const button = new Node('profile-tab');
+        button.dataset.profileTab = kind;
+        button.setAttribute('aria-expanded', String(kind === selected));
+        button.setAttribute('aria-controls', `profile-panel-${kind}`);
+        const label = new Node('profile-tab-label'); label.textContent = `real title ${index}`;
+        button.append(label);
+        const panel = new Node('profile-tab-panel');
+        panel.hidden = kind !== selected;
+        panel.textContent = `real public content ${index}`;
+        folder.append(button, panel);
+        tabs.append(folder);
+        return { button, panel };
+      });
+      arrangeHorizontalArchive(tabs);
+      const dock = layout.querySelector(':scope > .local-archive-panels');
+      assert.ok(dock);
+      assert.equal(dock.hidden, selected === null);
+      assert.equal(tabs.children.length, kinds.length);
+      assert.equal(dock.children.length, kinds.length);
+      original.forEach(({ button, panel }, index) => {
+        assert.equal(tabs.children[index], button);
+        assert.equal(dock.children[index], panel);
+        assert.equal(button.attributes['aria-controls'], `profile-panel-${kinds[index]}`);
+        assert.equal(button.attributes['aria-expanded'], String(kinds[index] === selected));
+        assert.equal(panel.textContent, `real public content ${index}`);
+        assert.equal(panel.hidden, kinds[index] !== selected);
+        assert.ok(button.querySelector('.local-folder-art'));
+        assert.ok(button.attributes['aria-label']);
+      });
+      arrangeHorizontalArchive(tabs);
+      assert.equal(tabs.children.length, kinds.length, 'repeated enhancement must be idempotent');
+    }
+  }
+}
+console.log('OK production archive preserves real content, visibility, accessibility links and folder subsets in both languages');

@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261220b', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261220b', '/local-archive-preview/preview.js?v=20261210b', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261220c', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261220c', '/local-archive-preview/preview.js?v=20261210b', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261220b/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261220c/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261209c/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261220b/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261220c/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261210b/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -426,9 +426,9 @@ try {
     'the local preview should adapt the supplied model without adding a framework or dependencies');
   assert.match(localArchivePreviewCss, /\.local-preview-note \{/,
     'the local-only notice should remain in place');
-  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.artist-hero \{[^}]*background-color: #123b30;[\s\S]*?linear-gradient\(135deg/,
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.artist-hero \{[^}]*background-color: #e7f1ec;[\s\S]*?linear-gradient\(135deg/,
     'the local artist cover should use a dark textured archival finish');
-  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-name \{ color: #fffdf2; \}/,
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-name \{ color: #022e24; \}/,
     'the artist name should be legible on the dark cover');
   assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-tabs \{[^}]*--folder-overlap: 1vw;[^}]*flex-direction: row;[^}]*width: 100%;/,
     'the folder row should span the screen without obscuring adjacent labels');

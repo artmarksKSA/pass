@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261209c', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261210b', '/local-archive-preview/preview.js?v=20261210b', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261210a', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261210c', '/local-archive-preview/preview.js?v=20261210b', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261209c/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261210a/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261209c/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261210b/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261210c/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261210b/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -442,12 +442,14 @@ try {
     'the closed works cover should be wider and reveal its art');
   assert.match(localArchivePreviewCss, /\.profile-tab \.profile-tab-index \{[^}]*bottom: 62px;[^}]*width: 48px;/,
     'the folder number should sit above its barcode');
-  assert.match(localArchivePreviewCss, /repeating-linear-gradient\(3deg,[\s\S]*?repeating-linear-gradient\(88deg,[\s\S]*?repeating-radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?linear-gradient\(145deg,[\s\S]*?background-blend-mode: soft-light, multiply, soft-light, screen, multiply, normal;/,
-    'the folder face should use the requested layered pressed-cardboard texture');
-  assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[\s\S]*?feTurbulence[\s\S]*?baseFrequency='\.65'[\s\S]*?numOctaves='5'[\s\S]*?mix-blend-mode: soft-light;[\s\S]*?opacity: \.48;/,
-    'paper grain should follow the supplied texture');
-  assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[\s\S]*?repeating-linear-gradient\(12deg,[\s\S]*?repeating-linear-gradient\(103deg,[\s\S]*?opacity: \.55;/,
-    'fine surface fibers should follow the supplied texture');
+  assert.match(localArchivePreviewCss, /repeating-linear-gradient\(4deg,[\s\S]*?repeating-linear-gradient\(89deg,[\s\S]*?radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?linear-gradient\(145deg,[\s\S]*?background-blend-mode: soft-light, multiply, screen, multiply, normal;/,
+    'the cardboard surface should retain the requested colored gradients');
+  assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*cardboard-fiber\.png\?v=20261210a[^}]*background-size: 512px 512px;[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.72;/,
+    'real seamless fibers should cover the colored surface without obscuring the photo');
+  assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[^}]*repeating-linear-gradient\(13deg,[\s\S]*?repeating-linear-gradient\(97deg,[\s\S]*?feTurbulence[\s\S]*?opacity: \.65;/,
+    'surface fibers and grain should add restrained detail');
+  assert.match(localArchivePreviewCss, /filter: drop-shadow\(5px 9px 7px rgba\(0, 0, 0, \.16\)\)/,
+    'folder edges should cast a shaped drop shadow');
   assert.doesNotMatch(localArchivePreviewScript, /local-folder-subtitle|local-folder-secondary-title/,
     'the open folder should not add an English line above the barcode or duplicate the title');
   assert.doesNotMatch(localArchivePreviewCss, /\.profile-tab-label \{[^}]*writing-mode: horizontal-tb/,
@@ -482,8 +484,8 @@ try {
     'each cover should have a subtle physical edge highlight');
   assert.match(localArchivePreviewCss, /@media \(max-width: 760px\) \{[\s\S]*?--folder-height: clamp\(380px, 110vw, 560px\);/,
     'the horizontal folders should adapt to phone screens');
-  assert.doesNotMatch(localArchivePreviewCss, /cardboard-fiber\.png|paper-grain-rough\.png/,
-    'the preview should use bundled demo artwork and self-contained texture rather than missing image files');
+  assert.doesNotMatch(localArchivePreviewCss, /paper-grain-rough\.png/,
+    'the preview should not reference the previously missing texture file');
   assert.doesNotMatch(localArchivePreviewCss, /\.archive-folder|\.preview-footer|\.ticket-photo/,
     'the restyled section should not reintroduce the rejected ticket or custom footer');
   assert.match(localArchivePreviewHtml, /footer-year\.js/,

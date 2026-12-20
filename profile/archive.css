@@ -146,10 +146,10 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   margin-inline-start: calc(-1 * var(--folder-overlap));
 }
 
-.artist-profile-page .profile-tabs > .profile-tab:nth-child(1) { z-index: 10; }
-.artist-profile-page .profile-tabs > .profile-tab:nth-child(2) { z-index: 9; }
-.artist-profile-page .profile-tabs > .profile-tab:nth-child(3) { z-index: 8; }
-.artist-profile-page .profile-tabs > .profile-tab:nth-child(4) { z-index: 7; }
+.artist-profile-page .profile-tabs > .profile-tab:nth-child(1) { z-index: 7; }
+.artist-profile-page .profile-tabs > .profile-tab:nth-child(2) { z-index: 8; }
+.artist-profile-page .profile-tabs > .profile-tab:nth-child(3) { z-index: 9; }
+.artist-profile-page .profile-tabs > .profile-tab:nth-child(4) { z-index: 10; }
 
 /* Give the closed works cover extra presence without widening every folder. */
 .artist-profile-page .profile-tabs > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
@@ -295,17 +295,19 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   content: none;
 }
 
-/* Accentuate the existing clipped tab without altering the SVG silhouette. */
+/* Opaque cardboard on the leading tab, clipped to the existing SVG silhouette. */
 .artist-profile-page .profile-tabs > .profile-tab::after {
   content: "";
   position: absolute;
   z-index: 12;
-  inset-inline-end: 0;
-  top: 24%;
-  height: 23%;
-  width: clamp(7px, 1.2vw, 14px);
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(0, 0, 0, .14), rgba(255, 255, 255, .24), rgba(0, 0, 0, .12));
+  inset-inline-start: 0;
+  top: 20.5%;
+  height: 25%;
+  width: clamp(9px, 1.4vw, 18px);
+  background-color: var(--folder-start, var(--profile-forest));
+  background-image: url("../assets/textures/cardboard-fiber.png?v=20261210a"), linear-gradient(90deg, rgba(0, 0, 0, .22), rgba(255, 255, 255, .16), rgba(0, 0, 0, .12));
+  background-size: 512px 512px, 100% 100%;
+  background-blend-mode: soft-light, normal;
   box-shadow: inset -2px 0 3px rgba(255, 255, 255, .18), inset 2px 0 3px rgba(0, 0, 0, .18);
   pointer-events: none;
 }

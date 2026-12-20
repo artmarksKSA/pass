@@ -6,13 +6,14 @@
   color: #022e24;
   background-color: #e7f1ec;
   background-image:
+    linear-gradient(rgba(244, 249, 243, .5), rgba(244, 249, 243, .5)),
     url("../assets/textures/cardboard-fiber.png?v=20261210a"),
     repeating-linear-gradient(2deg, transparent 0 3px, rgba(255, 255, 255, .025) 4px, rgba(0, 0, 0, .035) 5px, transparent 7px),
     radial-gradient(ellipse at 18% 10%, rgba(111, 159, 128, .16), transparent 56%),
     linear-gradient(135deg, #f4f8f0, #d8e8df 85%);
-  background-size: 512px 512px, auto, 100% 100%, 100% 100%;
-  background-repeat: repeat, repeat, no-repeat, no-repeat;
-  background-blend-mode: soft-light, normal, normal, normal;
+  background-size: 100% 100%, 512px 512px, auto, 100% 100%, 100% 100%;
+  background-repeat: no-repeat, repeat, repeat, no-repeat, no-repeat;
+  background-blend-mode: normal, multiply, normal, normal, normal;
   box-shadow: 0 20px 44px rgba(2, 36, 27, .2), inset 0 1px rgba(255, 255, 255, .1);
 }
 
@@ -36,7 +37,7 @@
 .artist-profile-page .profile-bio { color: #163c32; }
 .artist-profile-page .profile-specialty { color: #1f4d3a; }
 .artist-profile-page .profile-meta { border-color: rgba(31, 77, 58, .3); color: #1f4d3a; }
-.artist-profile-page .profile-meta strong { color: #fffdf2; }
+.artist-profile-page .profile-meta strong { color: #022e24; }
 .artist-profile-page .profile-meta span + span::before { color: #4f8f75; }
 .artist-profile-page .artist-hero .read-more { color: #1f4d3a; }
 .artist-profile-page .artist-hero .read-more:hover { color: #022e24; }
@@ -96,6 +97,8 @@
   margin: 26px auto 0;
   padding: 0;
   overflow: visible;
+  border-radius: 10px;
+  background: #204b3b;
 }
 
 .artist-profile-page .profile-tabs > .profile-tab {
@@ -295,22 +298,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   content: none;
 }
 
-/* Opaque cardboard on the leading tab, clipped to the existing SVG silhouette. */
-.artist-profile-page .profile-tabs > .profile-tab::after {
-  content: "";
-  position: absolute;
-  z-index: 12;
-  inset-inline-start: 0;
-  top: 20.5%;
-  height: 25%;
-  width: clamp(9px, 1.4vw, 18px);
-  background-color: var(--folder-start, var(--profile-forest));
-  background-image: url("../assets/textures/cardboard-fiber.png?v=20261210a"), linear-gradient(90deg, rgba(0, 0, 0, .22), rgba(255, 255, 255, .16), rgba(0, 0, 0, .12));
-  background-size: 512px 512px, 100% 100%;
-  background-blend-mode: soft-light, normal;
-  box-shadow: inset -2px 0 3px rgba(255, 255, 255, .18), inset 2px 0 3px rgba(0, 0, 0, .18);
-  pointer-events: none;
-}
+/* The tab is part of the clipped cover itself, not a separate painted stripe. */
 
 .local-folder-edge {
   position: absolute;

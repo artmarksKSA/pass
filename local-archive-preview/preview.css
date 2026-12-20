@@ -368,17 +368,17 @@ html[dir="rtl"] .local-folder-edge {
 .local-folder-code {
   position: absolute;
   z-index: 10;
-  top: 20px;
-  left: 14px;
+  top: 16px;
+  left: 10px;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  color: rgba(255, 255, 255, .76);
+  gap: 3px;
+  color: currentColor;
   font-size: 7px;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: .2em;
+  letter-spacing: .12em;
   writing-mode: vertical-rl;
   white-space: nowrap;
   direction: ltr;
@@ -386,15 +386,39 @@ html[dir="rtl"] .local-folder-edge {
 }
 
 html[dir="rtl"] .local-folder-code {
-  right: 14px;
+  right: 10px;
   left: auto;
 }
 
 .local-folder-classification {
-  color: rgba(255, 255, 255, .55);
+  color: currentColor;
+  opacity: .75;
   font-size: 6px;
   font-weight: 500;
+  letter-spacing: .08em;
+}
+
+/* A restrained catalogue mark, separate from the title and bottom barcode. */
+.local-folder-detail {
+  position: absolute;
+  z-index: 9;
+  top: 32%;
+  left: calc(10% + 8px);
+  color: currentColor;
+  opacity: .65;
+  font-size: 6px;
+  font-weight: 700;
   letter-spacing: .12em;
+  line-height: 1;
+  writing-mode: vertical-rl;
+  direction: ltr;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .local-folder-detail {
+  right: calc(10% + 8px);
+  left: auto;
 }
 
 .local-folder-bottom-mark {
@@ -630,14 +654,24 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
   }
 
   .local-folder-code {
-    top: 12px;
+    top: 10px;
     left: 8px;
-    gap: 5px;
+    gap: 2px;
     font-size: 5px;
   }
 
   .local-folder-classification {
     font-size: 5px;
+  }
+
+  /* Keep narrow closed covers uncluttered on phones. */
+  .local-folder-detail {
+    display: none;
+    font-size: 5px;
+  }
+  .local-archive-preview-page .profile-tab[data-profile-tab="releases"] .local-folder-detail,
+  .local-archive-preview-page .profile-tab[aria-expanded="true"] .local-folder-detail {
+    display: block;
   }
 
   .local-archive-preview-page .profile-tabs > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {

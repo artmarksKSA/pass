@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261220k', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261220k', '/local-archive-preview/preview.js?v=20261210b', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261220l', '/profile/archive.js?v=20261220l', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261220l', '/local-archive-preview/preview.js?v=20261220l', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,8 +307,8 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261220k/);
-  assert.match(profileHtml, /profile\/archive\.js\?v=20261209c/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261220l/);
+  assert.match(profileHtml, /profile\/archive\.js\?v=20261220l/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
   assert.match(profileHtml, /profile\.js\?v=20261209br/);
@@ -379,8 +379,8 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261220k/);
-  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261210b/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261220l/);
+  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261220l/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
   assert.match(localArchivePreviewHtml, /class="profile-footer"[\s\S]*?profile-footer-socials[\s\S]*?data-profile-barcode[\s\S]*?basamat-mark-black\.png[\s\S]*?C\.R\.1010867661[\s\S]*?qr-platform\.svg/,
@@ -496,6 +496,12 @@ try {
     'folder cutouts should show the overlapping cover, not an artificial dark backing');
   assert.match(localArchivePreviewCss, /\.profile-tab:nth-child\(1\) \{ z-index: 7; \}[\s\S]*?\.profile-tab:nth-child\(4\) \{ z-index: 10; \}/,
     'later folders should stack above earlier neighbors so their leading tabs remain visible');
+  assert.match(localArchivePreviewCss, /\.local-folder-code \{[^}]*flex-direction: column;[^}]*writing-mode: vertical-rl;/,
+    'tab text should be arranged as two short vertical lines');
+  assert.match(localArchivePreviewScript, /classification\.textContent = 'ART MARKS'/,
+    'the preview should use the same short catalogue line as the profile');
+  assert.match(localArchivePreviewCss, /\.local-folder-detail \{[^}]*top: 32%;[^}]*writing-mode: vertical-rl;/,
+    'the subtle extra catalogue mark should stay away from the bottom barcode');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*cardboard-fiber\.png\?v=20261210a[^}]*background-size: 512px 512px;[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.72;/,
     'real seamless fibers should cover the colored surface without obscuring the photo');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[^}]*repeating-linear-gradient\(13deg,[\s\S]*?repeating-linear-gradient\(97deg,[\s\S]*?feTurbulence[\s\S]*?opacity: \.65;/,

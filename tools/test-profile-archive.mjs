@@ -63,6 +63,14 @@ for (const language of ['ar', 'en']) {
         assert.equal(panel.textContent, `real public content ${index}`);
         assert.equal(panel.hidden, kinds[index] !== selected);
         assert.ok(button.querySelector('.local-folder-art'));
+        const code = button.querySelector('.local-folder-code');
+        assert.equal(code.children.length, 2, 'the tab code should use two short lines');
+        assert.match(code.children[0].textContent, /^ARCHIVE 0[1-4]$/);
+        assert.equal(code.children[1].textContent, 'ART MARKS');
+        assert.equal(code.attributes.translate, 'no');
+        assert.match(button.querySelector('.local-folder-detail').textContent, /^FILE \/ 0[1-4]$/);
+        assert.equal(button.querySelector('.local-folder-detail').attributes['aria-hidden'], 'true');
+        assert.equal(button.querySelector('.local-folder-bottom-mark').attributes.translate, 'no');
         assert.ok(button.attributes['aria-label']);
       });
       arrangeHorizontalArchive(tabs);

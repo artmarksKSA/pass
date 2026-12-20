@@ -44,17 +44,17 @@
   color: var(--profile-forest);
 }
 
-/* Dark archival cover, using the paper-and-forest palette of the folders. */
+/* Light textured artist card with readable forest-green text. */
 .local-archive-preview-page .artist-hero {
-  border: 1px solid rgba(169, 200, 179, .25);
+  border: 1px solid rgba(31, 77, 58, .25);
   border-radius: 12px;
-  color: #f2f3e9;
-  background-color: #123b30;
+  color: #022e24;
+  background-color: #e7f1ec;
   background-image:
     url("../assets/textures/cardboard-fiber.png?v=20261210a"),
     repeating-linear-gradient(2deg, transparent 0 3px, rgba(255, 255, 255, .025) 4px, rgba(0, 0, 0, .035) 5px, transparent 7px),
-    radial-gradient(ellipse at 18% 10%, rgba(111, 159, 128, .22), transparent 56%),
-    linear-gradient(135deg, #204e3d, #0b2e26 85%);
+    radial-gradient(ellipse at 18% 10%, rgba(111, 159, 128, .16), transparent 56%),
+    linear-gradient(135deg, #f4f8f0, #d8e8df 85%);
   background-size: 512px 512px, auto, 100% 100%, 100% 100%;
   background-repeat: repeat, repeat, no-repeat, no-repeat;
   background-blend-mode: soft-light, normal, normal, normal;
@@ -65,7 +65,7 @@
   position: absolute;
   z-index: -1;
   inset: 10px;
-  border: 1px solid rgba(233, 241, 224, .12);
+  border: 1px solid rgba(31, 77, 58, .14);
   border-radius: 6px;
   content: "";
   pointer-events: none;
@@ -77,26 +77,26 @@
   box-shadow: 0 16px 32px rgba(0, 0, 0, .24);
 }
 
-.local-archive-preview-page .profile-name { color: #fffdf2; }
-.local-archive-preview-page .profile-bio { color: #e0e9de; }
-.local-archive-preview-page .profile-specialty { color: #bfd5bd; }
-.local-archive-preview-page .profile-meta { border-color: rgba(225, 237, 219, .3); color: #d3e2d2; }
+.local-archive-preview-page .profile-name { color: #022e24; }
+.local-archive-preview-page .profile-bio { color: #163c32; }
+.local-archive-preview-page .profile-specialty { color: #1f4d3a; }
+.local-archive-preview-page .profile-meta { border-color: rgba(31, 77, 58, .3); color: #1f4d3a; }
 .local-archive-preview-page .profile-meta strong { color: #fffdf2; }
-.local-archive-preview-page .profile-meta span + span::before { color: #a8c3ae; }
-.local-archive-preview-page .artist-hero .read-more { color: #e8f2dd; }
-.local-archive-preview-page .artist-hero .read-more:hover { color: #fff; }
+.local-archive-preview-page .profile-meta span + span::before { color: #4f8f75; }
+.local-archive-preview-page .artist-hero .read-more { color: #1f4d3a; }
+.local-archive-preview-page .artist-hero .read-more:hover { color: #022e24; }
 .local-archive-preview-page .profile-actions .button-primary {
-  border-color: #e5eddf;
-  color: #103b2d;
-  background: #e5eddf;
+  border-color: #1f4d3a;
+  color: #fff;
+  background: #1f4d3a;
 }
 .local-archive-preview-page .profile-actions .button-primary:hover:not(:disabled) {
-  border-color: #fffdf2;
-  color: #09291f;
-  background: #fffdf2;
+  border-color: #022e24;
+  color: #fff;
+  background: #022e24;
 }
 .local-archive-preview-page .artist-hero :is(button, a):focus-visible {
-  outline: 3px solid #fffdf2;
+  outline: 3px solid #1f4d3a;
   outline-offset: 3px;
 }
 

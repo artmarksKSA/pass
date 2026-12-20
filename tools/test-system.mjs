@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261210a', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261210c', '/local-archive-preview/preview.js?v=20261210b', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261220a', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261220a', '/local-archive-preview/preview.js?v=20261210b', '/assets/textures/cardboard-fiber.png?v=20261210a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261210a/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261220a/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261209c/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261210c/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261220a/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261210b/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -444,6 +444,10 @@ try {
     'the folder number should sit above its barcode');
   assert.match(localArchivePreviewCss, /repeating-linear-gradient\(4deg,[\s\S]*?repeating-linear-gradient\(89deg,[\s\S]*?radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?linear-gradient\(145deg,[\s\S]*?background-blend-mode: soft-light, multiply, screen, multiply, normal;/,
     'the cardboard surface should retain the requested colored gradients');
+  assert.match(localArchivePreviewCss, /\.artist-hero \{[^}]*cardboard-fiber\.png\?v=20261210a[^}]*background-blend-mode: soft-light/,
+    'the artist card should share the real cardboard texture');
+  assert.match(localArchivePreviewCss, /\.profile-tab::after \{[^}]*inset-inline-end: 0;[^}]*top: 24%;[^}]*height: 23%;[^}]*pointer-events: none;/,
+    'the clipped folder tab should have a non-interactive edge highlight');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*cardboard-fiber\.png\?v=20261210a[^}]*background-size: 512px 512px;[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.72;/,
     'real seamless fibers should cover the colored surface without obscuring the photo');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[^}]*repeating-linear-gradient\(13deg,[\s\S]*?repeating-linear-gradient\(97deg,[\s\S]*?feTurbulence[\s\S]*?opacity: \.65;/,
@@ -468,7 +472,7 @@ try {
     'photo shading should stay restrained and affect only the image panel');
   assert.match(localArchivePreviewCss, /\.local-folder-barcode \{[\s\S]*?repeating-linear-gradient\(90deg/,
     'the folder face should carry a printed barcode');
-  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab::after \{\s*content: none;/,
+  assert.doesNotMatch(localArchivePreviewCss, /\.profile-tabs > \.profile-tab::after \{[^}]*\bborder\s*:/,
     'the colored cover should not be divided by an inset frame');
   assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-tab \.profile-tab-label \{[\s\S]*?writing-mode: vertical-rl;/,
     'folder headings should be printed vertically on the cover');

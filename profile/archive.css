@@ -148,13 +148,13 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 .artist-profile-page .profile-tabs > .profile-tab:nth-child(3) { z-index: 9; }
 .artist-profile-page .profile-tabs > .profile-tab:nth-child(4) { z-index: 10; }
 
-/* Give the closed works cover extra presence without widening every folder. */
-.artist-profile-page .profile-tabs > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+/* Show the releases cover in front when every folder is closed. */
+.artist-profile-page .profile-tabs > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
   flex-grow: 2.3;
   --folder-photo-width: max(0px, calc(100% - 64px));
 }
 
-.artist-profile-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+.artist-profile-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
   flex-grow: 1;
   --folder-photo-width: max(0px, calc(100% - 64px));
 }
@@ -538,12 +538,12 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
     font-size: 5px;
   }
 
-  .artist-profile-page .profile-tabs > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+  .artist-profile-page .profile-tabs > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
     flex-grow: 2.5;
     --folder-photo-width: max(0px, calc(100% - 56px));
   }
 
-  .artist-profile-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+  .artist-profile-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
     flex-grow: 1;
     --folder-photo-width: 0px;
   }

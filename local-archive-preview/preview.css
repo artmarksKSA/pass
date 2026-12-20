@@ -51,9 +51,13 @@
   color: #f2f3e9;
   background-color: #123b30;
   background-image:
+    url("../assets/textures/cardboard-fiber.png?v=20261210a"),
     repeating-linear-gradient(2deg, transparent 0 3px, rgba(255, 255, 255, .025) 4px, rgba(0, 0, 0, .035) 5px, transparent 7px),
     radial-gradient(ellipse at 18% 10%, rgba(111, 159, 128, .22), transparent 56%),
     linear-gradient(135deg, #204e3d, #0b2e26 85%);
+  background-size: 512px 512px, auto, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, no-repeat, no-repeat;
+  background-blend-mode: soft-light, normal, normal, normal;
   box-shadow: 0 20px 44px rgba(2, 36, 27, .2), inset 0 1px rgba(255, 255, 255, .1);
 }
 
@@ -336,8 +340,19 @@ html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab {
   content: none;
 }
 
+/* Accentuate the existing clipped tab without altering the SVG silhouette. */
 .local-archive-preview-page .profile-tabs > .profile-tab::after {
-  content: none;
+  content: "";
+  position: absolute;
+  z-index: 12;
+  inset-inline-end: 0;
+  top: 24%;
+  height: 23%;
+  width: clamp(7px, 1.2vw, 14px);
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .14), rgba(255, 255, 255, .24), rgba(0, 0, 0, .12));
+  box-shadow: inset -2px 0 3px rgba(255, 255, 255, .18), inset 2px 0 3px rgba(0, 0, 0, .18);
+  pointer-events: none;
 }
 
 .local-folder-edge {

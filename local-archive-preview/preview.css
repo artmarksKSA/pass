@@ -533,6 +533,46 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     overflow-x: clip;
   }
 
+  /* Bound the row to the content grid instead of stretching across the monitor. */
+  .local-archive-preview-page .profile-tabs {
+    width: min(1200px, calc(100vw - 64px));
+    --folder-overlap: min(6vw, 72px);
+    --folder-height: clamp(380px, 38vw, 460px);
+  }
+
+  /* Leave room for the tab cut-out, title and barcode next to the photo. */
+  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"],
+  .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] {
+    --folder-photo-width: max(0px, calc(100% - clamp(120px, 12vw, 180px)));
+  }
+
+  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"] .profile-tab-label {
+    padding-inline-start: 10%;
+  }
+
+  .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] .profile-tab-label {
+    left: calc(10% + 12px);
+    right: auto;
+    width: 48px;
+    padding: 0;
+  }
+  html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] .profile-tab-label {
+    right: calc(10% + 12px);
+    left: auto;
+  }
+
+  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"] :is(.local-folder-bottom-mark, .profile-tab-index),
+  .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] :is(.local-folder-bottom-mark, .profile-tab-index) {
+    inset-inline: auto;
+    left: calc(10% + 12px);
+    right: auto;
+  }
+  html[dir="rtl"] .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"] :is(.local-folder-bottom-mark, .profile-tab-index),
+  html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] :is(.local-folder-bottom-mark, .profile-tab-index) {
+    right: calc(10% + 12px);
+    left: auto;
+  }
+
   .local-archive-preview-page .profile-tabs > .profile-tab:not([data-profile-tab="releases"]):not([aria-expanded="true"]),
   .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
     --folder-photo-width: 0px;

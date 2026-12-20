@@ -184,9 +184,9 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="works"] {
-  --folder-start: #FFF5E1;
-  --folder-end: #F7ECD4;
-  --folder-ink: #1B3025;
+  --folder-start: #163C32;
+  --folder-end: #1B4338;
+  --folder-ink: #F7F6F0;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="works"] .local-folder-art {
@@ -194,9 +194,9 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="certificates"] {
-  --folder-start: #E6D7B9;
-  --folder-end: #DAC8A3;
-  --folder-ink: #1B3025;
+  --folder-start: #456B52;
+  --folder-end: #4D7459;
+  --folder-ink: #F7F6F0;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="certificates"] .local-folder-art {
@@ -204,9 +204,9 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="interviews"] {
-  --folder-start: #F7ECD4;
-  --folder-end: #EFE2C6;
-  --folder-ink: #1B3025;
+  --folder-start: #2C3A2E;
+  --folder-end: #3E513B;
+  --folder-ink: #F7F6F0;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="interviews"] .local-folder-art {
@@ -214,9 +214,9 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="releases"] {
-  --folder-start: #CDBA93;
-  --folder-end: #DAC8A3;
-  --folder-ink: #1B3025;
+  --folder-start: #8FA07D;
+  --folder-end: #A3B18A;
+  --folder-ink: #10261C;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="releases"] .local-folder-art {
@@ -224,12 +224,12 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 }
 
 
-/* Forest-green printing on beige covers; barcodes stay white. */
-.artist-profile-page .profile-tabs > .profile-tab .profile-tab-label {
+/* Keep printing readable on the light sage cover; its barcode stays white. */
+.artist-profile-page .profile-tab[data-profile-tab="releases"] .profile-tab-label {
   text-shadow: none;
 }
-.artist-profile-page .profile-tabs > .profile-tab :is(.profile-tab-index, .local-folder-code, .local-folder-classification, .local-folder-serial) {
-  color: #1B3025;
+.artist-profile-page .profile-tab[data-profile-tab="releases"] :is(.profile-tab-index, .local-folder-code, .local-folder-classification, .local-folder-serial) {
+  color: #10261C;
   text-shadow: none;
 }
 

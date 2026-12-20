@@ -1,0 +1,654 @@
+/* Local-only artist cover and archive styling; the published profile stays unchanged. */
+.local-preview-main {
+  padding-block-end: 0;
+}
+
+.local-preview-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+  margin-block: 4px 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(79, 143, 117, .3);
+  border-inline-start: 3px solid var(--profile-olive);
+  color: var(--profile-forest);
+  background: rgba(249, 252, 250, .72);
+}
+
+.local-preview-note-tag {
+  color: var(--profile-olive);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  white-space: nowrap;
+  direction: ltr;
+}
+
+.local-preview-note p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.local-preview-note strong {
+  color: var(--profile-ink);
+  font-weight: 800;
+}
+
+.local-preview-note span[data-preview-copy="demoDescription"] {
+  color: var(--profile-forest);
+}
+
+/* Dark archival cover, using the paper-and-forest palette of the folders. */
+.local-archive-preview-page .artist-hero {
+  border: 1px solid rgba(169, 200, 179, .25);
+  border-radius: 12px;
+  color: #f2f3e9;
+  background-color: #123b30;
+  background-image:
+    repeating-linear-gradient(2deg, transparent 0 3px, rgba(255, 255, 255, .025) 4px, rgba(0, 0, 0, .035) 5px, transparent 7px),
+    radial-gradient(ellipse at 18% 10%, rgba(111, 159, 128, .22), transparent 56%),
+    linear-gradient(135deg, #204e3d, #0b2e26 85%);
+  box-shadow: 0 20px 44px rgba(2, 36, 27, .2), inset 0 1px rgba(255, 255, 255, .1);
+}
+
+.local-archive-preview-page .artist-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 10px;
+  border: 1px solid rgba(233, 241, 224, .12);
+  border-radius: 6px;
+  content: "";
+  pointer-events: none;
+}
+
+.local-archive-preview-page .artist-portrait {
+  border: 5px solid rgba(233, 238, 223, .85);
+  background: #d7e4d7;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, .24);
+}
+
+.local-archive-preview-page .profile-name { color: #fffdf2; }
+.local-archive-preview-page .profile-bio { color: #e0e9de; }
+.local-archive-preview-page .profile-specialty { color: #bfd5bd; }
+.local-archive-preview-page .profile-meta { border-color: rgba(225, 237, 219, .3); color: #d3e2d2; }
+.local-archive-preview-page .profile-meta strong { color: #fffdf2; }
+.local-archive-preview-page .profile-meta span + span::before { color: #a8c3ae; }
+.local-archive-preview-page .artist-hero .read-more { color: #e8f2dd; }
+.local-archive-preview-page .artist-hero .read-more:hover { color: #fff; }
+.local-archive-preview-page .profile-actions .button-primary {
+  border-color: #e5eddf;
+  color: #103b2d;
+  background: #e5eddf;
+}
+.local-archive-preview-page .profile-actions .button-primary:hover:not(:disabled) {
+  border-color: #fffdf2;
+  color: #09291f;
+  background: #fffdf2;
+}
+.local-archive-preview-page .artist-hero :is(button, a):focus-visible {
+  outline: 3px solid #fffdf2;
+  outline-offset: 3px;
+}
+
+/* Standalone horizontal archive folders, scoped to this preview only. */
+.local-archive-preview-page .profile-archive {
+  width: 100vw;
+  min-width: 0;
+  margin-block-start: clamp(28px, 4vw, 52px);
+  margin-inline: calc(50% - 50vw);
+  padding-block: clamp(24px, 4vw, 46px);
+  border-block: 1px solid rgba(79, 143, 117, .14);
+  background: var(--profile-stone);
+}
+
+.local-archive-preview-page .profile-archive-heading {
+  width: min(1200px, calc(100vw - 64px));
+  margin: 0 auto 20px;
+}
+
+.local-archive-preview-page .profile-archive-layout {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.6vw, 26px);
+  width: 100%;
+}
+
+.local-archive-preview-page .profile-tabs {
+  --folder-overlap: 1vw;
+  --folder-height: 510px;
+  position: relative;
+  isolation: isolate;
+  perspective: 1200px;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  direction: inherit;
+  width: 100%;
+  height: var(--folder-height);
+  min-width: 0;
+  margin: 26px auto 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab {
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
+  display: block;
+  flex: 1 1 0;
+  width: 0;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: url(#archive-folder-shape-ltr);
+  --folder-photo-width: max(0px, calc(100% - 64px));
+  border: 1px solid rgba(20, 45, 32, .32);
+  border-radius: 10px;
+  color: var(--folder-ink, #F7F6F0);
+  background-color: var(--folder-start, var(--profile-forest));
+  background-image:
+    repeating-linear-gradient(3deg, transparent 0px, rgba(255,255,255,.10) 1px, rgba(0,0,0,.10) 2px, transparent 3px, transparent 5px, rgba(255,255,255,.05) 6px, transparent 8px),
+    repeating-linear-gradient(88deg, transparent 0px, rgba(255,255,255,.10) 1px, rgba(0,0,0,.08) 2px, transparent 3px, transparent 6px),
+    repeating-radial-gradient(ellipse at 35% 45%, rgba(255,255,255,.045) 0px, rgba(0,0,0,.035) 1px, transparent 2px, transparent 4px),
+    radial-gradient(ellipse at 20% 15%, rgba(255,255,255,.15), transparent 55%),
+    radial-gradient(ellipse at 85% 80%, rgba(0,0,0,.13), transparent 60%),
+    linear-gradient(145deg, var(--folder-start), var(--folder-end));
+  background-blend-mode: soft-light, multiply, soft-light, screen, multiply, normal;
+  box-shadow:
+    0 15px 28px rgba(0,0,0,.18),
+    0 4px 8px rgba(0,0,0,.10),
+    inset 0 1px 2px rgba(255,255,255,.28),
+    inset 0 -3px 5px rgba(0,0,0,.16),
+    inset 1px 0 2px rgba(255,255,255,.10);
+  background-size: auto, auto, 13px 13px, 100% 100%, 100% 100%, 100% 100%;
+  cursor: pointer;
+  text-align: start;
+  transform-origin: center bottom;
+  transition: flex-grow .65s cubic-bezier(.22, 1, .36, 1), transform .45s ease, box-shadow .4s ease, filter .18s ease;
+}
+
+html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab {
+  clip-path: url(#archive-folder-shape-rtl);
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab:not(:first-child) {
+  margin-inline-start: calc(-1 * var(--folder-overlap));
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab:nth-child(1) { z-index: 10; }
+.local-archive-preview-page .profile-tabs > .profile-tab:nth-child(2) { z-index: 9; }
+.local-archive-preview-page .profile-tabs > .profile-tab:nth-child(3) { z-index: 8; }
+.local-archive-preview-page .profile-tabs > .profile-tab:nth-child(4) { z-index: 7; }
+
+/* Give the closed works cover extra presence without widening every folder. */
+.local-archive-preview-page .profile-tabs > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+  flex-grow: 2.3;
+  --folder-photo-width: max(0px, calc(100% - 64px));
+}
+
+.local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+  flex-grow: 1;
+  --folder-photo-width: max(0px, calc(100% - 64px));
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] {
+  --folder-photo-width: calc(100% - 80px);
+  z-index: 30;
+  flex-grow: 2.8;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .2), inset 0 1px 1px rgba(255, 255, 255, .3);
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab:hover[aria-expanded="false"] {
+  z-index: 12;
+  transform: translateY(-5px);
+  filter: brightness(1.05);
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"]:hover {
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .2), inset 0 1px 1px rgba(255, 255, 255, .3);
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab:focus-visible {
+  z-index: 31;
+  outline: 3px solid var(--profile-sage);
+  outline-offset: -5px;
+  filter: brightness(1.2);
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="works"] {
+  --folder-start: #163C32;
+  --folder-end: #1B4338;
+  --folder-ink: #F7F6F0;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="works"] .local-folder-art {
+  object-position: center 30%;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="certificates"] {
+  --folder-start: #285441;
+  --folder-end: #315B48;
+  --folder-ink: #F7F6F0;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="certificates"] .local-folder-art {
+  object-position: center 30%;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="interviews"] {
+  --folder-start: #19483A;
+  --folder-end: #214F40;
+  --folder-ink: #F7F6F0;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="interviews"] .local-folder-art {
+  object-position: center 35%;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="releases"] {
+  --folder-start: #63745F;
+  --folder-end: #6B7B67;
+  --folder-ink: #F7F6F0;
+}
+
+.local-archive-preview-page .profile-tab[data-profile-tab="releases"] .local-folder-art {
+  object-position: center 40%;
+}
+
+.local-folder-art,
+.local-folder-tint,
+.local-folder-photo-overlay {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--folder-photo-width, 30px);
+  height: 100%;
+  border-start-end-radius: 9px;
+  border-end-end-radius: 9px;
+  pointer-events: none;
+}
+
+.local-folder-art {
+  z-index: 0;
+  max-width: none;
+  border-inline-start: 1px solid rgba(255, 255, 255, .2);
+  object-fit: cover;
+  filter: sepia(.18) saturate(.72) contrast(1.05) brightness(.9);
+  transition: width .45s cubic-bezier(.22, 1, .36, 1), filter .45s ease;
+}
+
+.local-archive-preview-page .profile-tab[aria-expanded="true"] .local-folder-art {
+  filter: sepia(.18) saturate(.78) contrast(1.05) brightness(.94);
+}
+
+.local-folder-tint {
+  z-index: 1;
+  background: rgba(2, 46, 36, .16);
+}
+
+.local-folder-photo-overlay {
+  z-index: 2;
+  background: rgba(0, 30, 22, .08);
+}
+
+/* Cardboard grain and fine surface fibers. */
+.local-folder-fiber {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: var(--folder-photo-width);
+  z-index: 6;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='5' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper)' opacity='.8'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  background-repeat: repeat;
+  mix-blend-mode: soft-light;
+  opacity: .48;
+  pointer-events: none;
+}
+
+.local-folder-fiber::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(12deg, transparent 0px, rgba(255,255,255,.12) 1px, transparent 2px, transparent 9px),
+    repeating-linear-gradient(103deg, transparent 0px, rgba(0,0,0,.09) 1px, transparent 2px, transparent 11px);
+  opacity: .55;
+  mix-blend-mode: soft-light;
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab::before {
+  content: none;
+}
+
+.local-archive-preview-page .profile-tabs > .profile-tab::after {
+  content: none;
+}
+
+.local-folder-edge {
+  position: absolute;
+  z-index: 10;
+  inset-block: 0;
+  right: 0;
+  width: 5px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .18), rgba(255, 255, 255, .20), rgba(0, 0, 0, .12));
+  pointer-events: none;
+}
+
+html[dir="rtl"] .local-folder-edge {
+  right: auto;
+  left: 0;
+  background: linear-gradient(270deg, rgba(0, 0, 0, .2), rgba(255, 255, 255, .14), rgba(0, 0, 0, .1));
+}
+
+.local-folder-code {
+  position: absolute;
+  z-index: 10;
+  top: 20px;
+  left: 14px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  color: rgba(255, 255, 255, .76);
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .2em;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  direction: ltr;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .local-folder-code {
+  right: 14px;
+  left: auto;
+}
+
+.local-folder-classification {
+  color: rgba(255, 255, 255, .55);
+  font-size: 6px;
+  font-weight: 500;
+  letter-spacing: .12em;
+}
+
+.local-folder-bottom-mark {
+  position: absolute;
+  z-index: 11;
+  bottom: 18px;
+  inset-inline-end: calc(6% + 8px);
+  display: flex;
+  width: 48px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  direction: ltr;
+  pointer-events: none;
+}
+
+.local-archive-preview-page .profile-tab[aria-expanded="true"] .local-folder-bottom-mark {
+  inset-inline-start: 16px;
+  inset-inline-end: auto;
+}
+
+.local-folder-barcode {
+  display: block;
+  width: 48px;
+  height: 26px;
+  background: repeating-linear-gradient(90deg, #f0eee2 0 2px, transparent 2px 4px, #f0eee2 4px 5px, transparent 5px 8px);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5));
+  opacity: .9;
+}
+
+.local-folder-serial {
+  display: block;
+  color: rgba(255, 255, 255, .9);
+  font-size: 6px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 1;
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+}
+
+.local-archive-preview-page .profile-tab .profile-tab-label {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  right: var(--folder-photo-width);
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: currentColor;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.5vw, 38px);
+  font-weight: 900;
+  line-height: .95;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .28);
+  text-orientation: mixed;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  transform: none;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .local-archive-preview-page .profile-tab .profile-tab-label {
+  right: 0;
+  left: var(--folder-photo-width);
+}
+
+.local-archive-preview-page .profile-tab[aria-expanded="true"] .profile-tab-label {
+  right: auto;
+  left: 16px;
+  width: 44px;
+  font-size: clamp(42px, 4.4vw, 54px);
+}
+
+html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .profile-tab-label {
+  right: 16px;
+  left: auto;
+}
+
+.local-archive-preview-page .profile-tab .profile-tab-index {
+  position: absolute;
+  z-index: 11;
+  top: auto;
+  right: auto;
+  bottom: 62px;
+  left: auto;
+  inset-inline-end: calc(6% + 8px);
+  display: block;
+  width: 48px;
+  text-align: center;
+  color: #fffdf2;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  direction: ltr;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .8);
+  pointer-events: none;
+}
+
+.local-archive-preview-page .profile-tab[aria-expanded="true"] .profile-tab-index {
+  inset-inline-start: 16px;
+  inset-inline-end: auto;
+}
+
+.local-archive-preview-page .profile-tab .profile-tab-count {
+  display: none;
+}
+
+.local-archive-preview-page .local-archive-panels {
+  width: 100%;
+}
+
+.local-archive-preview-page .local-archive-panels .profile-tab-panel {
+  width: min(1200px, calc(100vw - 64px));
+  margin: 24px auto 0;
+}
+
+.local-archive-preview-page .local-archive-panels .profile-tab-panel[hidden] {
+  display: none;
+}
+
+@media (max-width: 980px) and (min-width: 761px) {
+  .local-archive-preview-page .profile-tabs {
+    --folder-height: min(510px, 62vw);
+  }
+}
+
+@media (max-width: 760px) {
+  .local-preview-note {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin-block-end: 10px;
+    padding: 9px 11px;
+  }
+
+  .local-preview-note p {
+    gap: 2px 7px;
+    font-size: 10px;
+  }
+
+  .local-archive-preview-page .profile-archive {
+    padding-block: 22px 32px;
+  }
+
+  .local-archive-preview-page .profile-archive-heading {
+    width: calc(100vw - 36px);
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .local-archive-preview-page .profile-tabs {
+    --folder-overlap: 1vw;
+    --folder-height: clamp(380px, 110vw, 560px);
+    width: 100%;
+  }
+
+  .local-archive-preview-page .profile-tabs > .profile-tab {
+    --folder-photo-width: 0px;
+    border-radius: 9px;
+  }
+
+  .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] {
+    --folder-photo-width: calc(100% - 72px);
+  }
+
+  .local-folder-code {
+    top: 12px;
+    left: 8px;
+    gap: 5px;
+    font-size: 5px;
+  }
+
+  .local-folder-classification {
+    font-size: 5px;
+  }
+
+  .local-archive-preview-page .profile-tabs > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+    flex-grow: 2.5;
+    --folder-photo-width: max(0px, calc(100% - 56px));
+  }
+
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="works"]:not([aria-expanded="true"]) {
+    flex-grow: 1;
+    --folder-photo-width: 0px;
+  }
+
+  .local-folder-bottom-mark {
+    bottom: 13px;
+    inset-inline-end: calc(6% + 6px);
+    width: 40px;
+  }
+
+  .local-archive-preview-page .profile-tab[aria-expanded="true"] .local-folder-bottom-mark {
+    inset-inline-start: 10px;
+    inset-inline-end: auto;
+  }
+
+  .local-folder-barcode {
+    width: 40px;
+    height: 18px;
+  }
+
+  .local-archive-preview-page .profile-tab .profile-tab-label {
+    font-size: clamp(17px, 4.8vw, 27px);
+  }
+
+  .local-archive-preview-page .profile-tab[aria-expanded="true"] .profile-tab-label {
+    right: auto;
+    left: 12px;
+    width: 48px;
+    font-size: clamp(32px, 9vw, 44px);
+  }
+
+  .local-archive-preview-page .profile-tab .profile-tab-index {
+    bottom: 50px;
+    inset-inline-end: calc(6% + 6px);
+    width: 40px;
+    font-size: 13px;
+  }
+
+  .local-archive-preview-page .profile-tab[aria-expanded="true"] .profile-tab-index {
+    inset-inline-start: 10px;
+    inset-inline-end: auto;
+  }
+
+  html[dir="rtl"] .local-folder-edge {
+    right: auto;
+    left: 0;
+  }
+
+  html[dir="rtl"] .local-folder-code {
+    right: 8px;
+    left: auto;
+  }
+
+  html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .profile-tab-label {
+    right: 12px;
+    left: auto;
+  }
+
+  .local-archive-preview-page .local-archive-panels .profile-tab-panel {
+    width: calc(100vw - 36px);
+    margin-block-start: 18px;
+    padding: 18px;
+  }
+
+  .local-archive-preview-page .local-archive-panels .profile-tab-panel .profile-section-heading h2 {
+    font-size: 27px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .local-archive-preview-page .profile-tab,
+  .local-folder-art {
+    transition: none;
+  }
+}

@@ -22,7 +22,6 @@ let translationSequence = 0;
 let currentLang = readInitialLanguage();
 let profileStatsObserver = null;
 let profileStatsAnimationFrame = 0;
-let profileStatsHaveAnimated = false;
 const WORKS_PER_PAGE = 5;
 const CERTIFICATES_PER_PAGE = 5;
 const INTERVIEWS_PER_PAGE = 5;
@@ -543,30 +542,35 @@ function animateProfileStats() {
 
   const section = mount.querySelector('.profile-stats');
   const counters = section ? [...section.querySelectorAll('[data-profile-stat]')] : [];
-  if (!counters.length || profileStatsHaveAnimated) return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (!counters.length || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     || typeof IntersectionObserver !== 'function') return;
 
   const formatter = new Intl.NumberFormat(currentLang === 'ar' ? 'ar' : 'en');
-  counters.forEach((counter) => { counter.textContent = formatter.format(0); });
+  const targets = counters.map((element) => ({ element, value: safeProfileCount(element.dataset.targetCount) }));
+  let visible = false;
 
   const observer = new IntersectionObserver((entries) => {
-    if (profileStatsObserver !== observer || !entries.some((entry) => entry.isIntersecting)) return;
-    observer.disconnect();
-    profileStatsObserver = null;
-    profileStatsHaveAnimated = true;
-
-    const targets = counters.map((counter) => ({
-      element: counter,
-      value: safeProfileCount(counter.dataset.targetCount)
-    }));
-    const start = performance.now();
-    const duration = 1000;
+    if (profileStatsObserver !== observer) return;
+    const entry = entries.find((item) => item.target === section);
+    if (!entry) return;
+    if (!entry.isIntersecting) {
+      visible = false;
+      if (profileStatsAnimationFrame) cancelAnimationFrame(profileStatsAnimationFrame);
+      profileStatsAnimationFrame = 0;
+      targets.forEach(({ element, value }) => { element.textContent = formatter.format(value); });
+      return;
+    }
+    // Wait until the figures themselves are in view, not merely the section's edge.
+    if (visible || entry.intersectionRatio < 0.5) return;
+    visible = true;
+    targets.forEach(({ element }) => { element.textContent = formatter.format(0); });
+    let start = null;
+    const duration = 2400;
     const update = (now) => {
+      if (start === null) start = now;
       const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
       targets.forEach(({ element, value }) => {
-        element.textContent = formatter.format(Math.round(value * eased));
+        element.textContent = formatter.format(Math.round(value * progress));
       });
       if (progress < 1) {
         profileStatsAnimationFrame = requestAnimationFrame(update);
@@ -576,7 +580,7 @@ function animateProfileStats() {
       targets.forEach(({ element, value }) => { element.textContent = formatter.format(value); });
     };
     profileStatsAnimationFrame = requestAnimationFrame(update);
-  }, { rootMargin: '-40px', threshold: 0 });
+  }, { threshold: [0, 0.5] });
 
   profileStatsObserver = observer;
   observer.observe(section);

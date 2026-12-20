@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createPortalServer } from './dev-server.mjs';
+import { createLocalArchivePreviewServer } from '../local-archive-preview/server.mjs';
 import { createMockStore, mockSeed } from './mock-store.mjs';
 import { pickText } from '../assets/js/i18n.js';
 import { addOneCalendarYear } from '../assets/js/artist-validity.js';
@@ -25,6 +26,7 @@ function testArtistRecord(id, cardNumber) {
 }
 
 assert.deepEqual(mockSeed, { applications: [], artists: [] }, 'the mock registry must start empty');
+assert.equal(demoArtist.id, 'DEMO-ARTIST-13', 'the standalone demo URL should identify the supplied artist preview');
 assert.equal(demoArtist.works.length, 13, 'the shareable demo profile should contain thirteen fictional artworks');
 assert.equal(demoArtist.certificates.length, 4);
 assert.equal(demoArtist.interviews.length, 3);
@@ -71,6 +73,25 @@ app.server.listen(0, '127.0.0.1');
 await once(app.server, 'listening');
 const address = app.server.address();
 const base = `http://127.0.0.1:${address.port}`;
+const localPreviewApp = createLocalArchivePreviewServer();
+localPreviewApp.server.listen(0, '127.0.0.1');
+await once(localPreviewApp.server, 'listening');
+const localPreviewAddress = localPreviewApp.server.address();
+const localPreviewBase = `http://127.0.0.1:${localPreviewAddress.port}`;
+try {
+  const rootPreviewResponse = await fetch(localPreviewBase, { redirect: 'manual' });
+  assert.equal(rootPreviewResponse.status, 302, 'the local preview root should open the artist/archive concept, not the application form');
+  assert.equal(rootPreviewResponse.headers.get('location'), '/local-archive-preview/?lang=ar');
+  const previewPageResponse = await fetch(`${localPreviewBase}${rootPreviewResponse.headers.get('location')}`);
+  assert.equal(previewPageResponse.status, 200, 'the local preview redirect should reach the standalone artist page');
+  const standalonePreviewHtml = await previewPageResponse.text();
+  assert.match(standalonePreviewHtml, /id="profile-content"/);
+  assert.match(standalonePreviewHtml, /class="profile-topbar"/);
+  console.log('OK local preview root opens the standalone artist/archive concept');
+} finally {
+  localPreviewApp.server.close();
+  await once(localPreviewApp.server, 'close');
+}
 
 function applicationForm({
   filename = 'work.png',
@@ -145,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/demo-profile/', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261209c', '/profile/archive.js?v=20261209c', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261210b', '/local-archive-preview/preview.js?v=20261210b', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -165,6 +186,9 @@ try {
   const demoApiScript = await fetch(`${base}/demo-profile/demo-api.js`).then((response) => response.text());
   const demoDataScript = await fetch(`${base}/demo-profile/data.js`).then((response) => response.text());
   const demoStyles = await fetch(`${base}/demo-profile/demo.css`).then((response) => response.text());
+  const localArchivePreviewHtml = await fetch(`${base}/local-archive-preview/`).then((response) => response.text());
+  const localArchivePreviewCss = await fetch(`${base}/local-archive-preview/preview.css`).then((response) => response.text());
+  const localArchivePreviewScript = await fetch(`${base}/local-archive-preview/preview.js`).then((response) => response.text());
   const applyHtml = await fetch(`${base}/apply/`).then((response) => response.text());
   const accessHtml = await fetch(`${base}/artist-access/`).then((response) => response.text());
   const accessScript = await fetch(`${base}/artist-access/access.js`).then((response) => response.text());
@@ -283,20 +307,23 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261209c/);
+  assert.match(profileHtml, /profile\/archive\.js\?v=20261209c/);
+  assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bp/);
+  assert.match(profileHtml, /profile\.js\?v=20261209br/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
   assert.match(demoHtml, /demo-notice/);
-  assert.match(demoHtml, /demo-api\.js\?v=20261209c/);
+  assert.match(demoHtml, /demo-api\.js\?v=20261209f/);
   assert.match(demoHtml, /profile\.css\?v=20261209ct/);
-  assert.match(demoHtml, /demo\.css\?v=20261209a/);
+  assert.match(demoHtml, /demo\.css\?v=20261209c/);
   assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
     'the standalone demo URL should work without manually adding a profile ID');
   assert.match(demoApiScript, /url\.searchParams\.get\('id'\) === demoArtist\.id/);
   assert.match(demoApiScript, /import \{ demoArtist \} from '\.\/data\.js\?v=20261209c'/);
-  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bp'\)/,
+  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209br'\)/,
     'the isolated demo adapter should load the real profile renderer only after installing its local sample response');
   assert.match(demoDataScript, /export const demoArtist/);
   assert.match(demoDataScript, /const portrait = 'data:image\/jpeg;base64,/);
@@ -312,14 +339,163 @@ try {
   }
   assert.match(demoStyles, /\.demo-notice/);
   assert.match(demoStyles, /var\(--profile-olive\)/);
+  assert.match(demoStyles, /\.artist-hero \{[\s\S]*?--demo-ticket-photo-width: 36%;[\s\S]*?grid-template-areas: "portrait details";[\s\S]*?direction: ltr;/,
+    'the standalone preview cover should place the portrait beside the ticket details');
+  assert.match(demoStyles, /\.artist-hero::before \{[\s\S]*?radial-gradient\(circle, var\(--profile-forest\)[\s\S]*?repeat-y/,
+    'the ticket edge should have a branded perforation effect');
+  assert.match(demoStyles, /\.artist-portrait > img \{ filter: grayscale\(1\)/,
+    'the demo portrait should follow the monochrome ticket reference');
+  assert.match(demoStyles, /\.artist-hero-copy \{[\s\S]*?direction: ltr;[\s\S]*?text-align: left;/,
+    'English ticket details should keep left-to-right reading order');
+  assert.match(demoStyles, /html\[dir="rtl"\] \.artist-hero-copy \{[\s\S]*?direction: rtl;[\s\S]*?text-align: right;/,
+    'Arabic ticket details should keep right-to-left reading order');
+  assert.match(demoStyles, /@media \(max-width: 760px\) \{[\s\S]*?grid-template-columns: minmax\(0, var\(--demo-ticket-photo-width\)\) minmax\(0, 1fr\);[\s\S]*?\.profile-bio \{[\s\S]*?-webkit-line-clamp: 3;/,
+    'the ticket should stay side-by-side and compact on mobile');
+  assert.match(demoStyles, /\.profile-tabs \{[\s\S]*?--demo-folder-closed: 124px;[\s\S]*?--demo-folder-open: 440px;[\s\S]*?display: flex;[\s\S]*?flex-direction: row;/,
+    'the standalone preview should use expanding horizontal archive folders');
+  assert.match(demoStyles, /\.profile-folder \{ display: contents; \}/,
+    'the archive folders should keep their shared content panel beneath the horizontal row');
+  assert.match(demoStyles, /\.profile-tab\[aria-expanded="true"\] \{ width: var\(--demo-folder-open\);/,
+    'the selected archive folder should expand');
+  assert.match(demoStyles, /\.demo-folder-art \{[\s\S]*?object-fit: cover;[\s\S]*?transition: width/,
+    'archive folders should show demo artwork with an animated cover reveal');
+  assert.match(demoStyles, /\.profile-tab-panel \{[\s\S]*?position: absolute;[\s\S]*?inset-block-start: calc\(var\(--demo-folder-height\) \+ var\(--demo-panel-gap\)\);/,
+    'the selected folder content should appear below the horizontal covers');
+  assert.match(demoStyles, /@media \(max-width: 760px\) \{[\s\S]*?--demo-folder-height: clamp\(380px, 110vw, 560px\);/,
+    'the standalone archive should adapt the folder height on mobile');
+  assert.match(demoStyles, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.profile-tab, \.demo-folder-art \{ transition: none; \}/,
+    'archive transitions should respect reduced-motion preferences');
+  assert.match(demoApiScript, /const archiveFolderVisuals = \{/);
+  assert.match(demoApiScript, /demoArtist\.works\[visual\.imageIndex\]\?\.imageUrl/,
+    'the archive cover imagery should reuse the fictional artworks instead of missing placeholder files');
+  assert.match(demoApiScript, /new IntersectionObserver\(/,
+    'archive numbers should animate when their folder enters view');
+  assert.match(demoApiScript, /const duration = 1600;/);
+  assert.match(demoApiScript, /defaultTab\.click\(\)/,
+    'the standalone preview should open the works folder by default');
+  assert.doesNotMatch(demoApiScript, /(?:from\s+['"]react['"]|framer-motion)/,
+    'the plain JavaScript demo should not require React or Framer Motion');
+  assert.match(localArchivePreviewHtml, /name="robots" content="noindex, nofollow"/,
+    'the separate local archive preview should not be indexed');
+  assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
+  assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261210b/);
+  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261210b/);
+  assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
+    'the independent preview should reuse the approved artist-profile masthead');
+  assert.match(localArchivePreviewHtml, /class="profile-footer"[\s\S]*?profile-footer-socials[\s\S]*?data-profile-barcode[\s\S]*?basamat-mark-black\.png[\s\S]*?C\.R\.1010867661[\s\S]*?qr-platform\.svg/,
+    'the independent preview should use the established artist-profile footer');
+  assert.match(localArchivePreviewHtml, /class="local-preview-note"[\s\S]*?data-preview-copy="demoDescription"/,
+    'local-only and fictional-data status should be clear without replacing the original header or footer');
+  assert.match(localArchivePreviewScript, /import \{ demoArtist \} from '\.\.\/demo-profile\/data\.js\?v=20261209c'/,
+    'the independent preview should use the existing fictional artist data');
+  assert.match(localArchivePreviewScript, /window\.SHEETS_WEB_APP_URL = ''/,
+    'the preview must not connect to the published artist registry');
+  assert.match(localArchivePreviewScript, /url\.pathname\.endsWith\('\/api\/public-profile'\)[\s\S]*?new Response\(JSON\.stringify\(\{ ok: true, artist: demoArtist \}\)/,
+    'the real profile renderer should receive only the local fictional artist record');
+  assert.match(localArchivePreviewScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209br'\)/,
+    'the independent preview should render through the established artist-profile model');
+  assert.doesNotMatch(localArchivePreviewScript, /worksTab\.click\(\)|openedInitialFolder/,
+    'the local preview must not open a folder automatically');
+  assert.match(localArchivePreviewScript, /panelDock\.hidden = !panels\.some\(\(panel\) => !panel\.hidden\)/,
+    'the panel dock should appear only when a folder is open');
+  assert.match(localArchivePreviewScript, /const folderCounts = \{[\s\S]*?works: demoArtist\.works\.length,[\s\S]*?certificates: demoArtist\.certificates\.length,[\s\S]*?interviews: demoArtist\.interviews\.length,[\s\S]*?releases: demoArtist\.releases\.length/,
+    'local archive folder counts should remain dynamic and come from the fictional artist record');
+  assert.match(localArchivePreviewScript, /const folderVisuals = \{[\s\S]*?works:[\s\S]*?certificates:[\s\S]*?interviews:[\s\S]*?releases:/,
+    'the horizontal archive should keep all four profile folders');
+  for (const imageName of ['archive-works.jpg', 'archive-certificates.jpg', 'archive-interviews.jpg', 'archive-releases.jpg']) {
+    assert.ok(localArchivePreviewScript.includes(imageName), `the local archive should use its bundled ${imageName} cover image`);
+  }
+  assert.match(localArchivePreviewScript, /image\.src = visual\.imageUrl;/,
+    'each local folder should display its matching realistic preview image');
+  assert.doesNotMatch(localArchivePreviewScript, /local-folder-lip/,
+    'the preview folders should not include decorative lips');
+  assert.match(localArchivePreviewScript, /photoOverlay\.className = 'local-folder-photo-overlay'/,
+    'each archive photo should receive the darkened green cover treatment');
+  assert.match(localArchivePreviewScript, /serial\.textContent = visual\.serial/,
+    'each folder should print its own archive reference beside the barcode');
+  assert.match(localArchivePreviewScript, /button\.prepend\(image\)/,
+    'each horizontal folder should reveal its full photographic cover');
+  assert.match(localArchivePreviewScript, /function arrangeHorizontalArchive\([\s\S]*?panelDock\.replaceChildren\(\.\.\.panels\)/,
+    'selected archive content should stay in a shared panel beneath the folder row');
+  assert.match(localArchivePreviewScript, /const duration = 1600;[\s\S]*?new IntersectionObserver\(/,
+    'the independent preview should animate archive counts on entry');
+  assert.match(localArchivePreviewScript, /forwardKey = language === 'ar' \? 'ArrowLeft' : 'ArrowRight'/,
+    'horizontal archive keyboard navigation should follow the current language direction');
+  assert.doesNotMatch(localArchivePreviewScript, /React|framer-motion|demo-folder-art/,
+    'the local preview should adapt the supplied model without adding a framework or dependencies');
+  assert.match(localArchivePreviewCss, /\.local-preview-note \{/,
+    'the local-only notice should remain in place');
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.artist-hero \{[^}]*background-color: #123b30;[\s\S]*?linear-gradient\(135deg/,
+    'the local artist cover should use a dark textured archival finish');
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-name \{ color: #fffdf2; \}/,
+    'the artist name should be legible on the dark cover');
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-tabs \{[^}]*--folder-overlap: 1vw;[^}]*flex-direction: row;[^}]*width: 100%;/,
+    'the folder row should span the screen without obscuring adjacent labels');
+  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab \{[^}]*flex: 1 1 0;/,
+    'closed folders should share the full width');
+  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab \{[^}]*--folder-photo-width: max\(0px, calc\(100% - 64px\)\);/,
+    'closed folders should reserve space for their labels');
+  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab\[aria-expanded="true"\] \{[^}]*flex-grow: 2\.8;/,
+    'the selected folder should expand without creating side margins');
+  assert.match(localArchivePreviewCss, /data-profile-tab="works"\]\:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 2\.3;[^}]*--folder-photo-width: max\(0px, calc\(100% - 64px\)\)/,
+    'the closed works cover should be wider and reveal its art');
+  assert.match(localArchivePreviewCss, /\.profile-tab \.profile-tab-index \{[^}]*bottom: 62px;[^}]*width: 48px;/,
+    'the folder number should sit above its barcode');
+  assert.match(localArchivePreviewCss, /repeating-linear-gradient\(3deg,[\s\S]*?repeating-linear-gradient\(88deg,[\s\S]*?repeating-radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?radial-gradient\([\s\S]*?linear-gradient\(145deg,[\s\S]*?background-blend-mode: soft-light, multiply, soft-light, screen, multiply, normal;/,
+    'the folder face should use the requested layered pressed-cardboard texture');
+  assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[\s\S]*?feTurbulence[\s\S]*?baseFrequency='\.65'[\s\S]*?numOctaves='5'[\s\S]*?mix-blend-mode: soft-light;[\s\S]*?opacity: \.48;/,
+    'paper grain should follow the supplied texture');
+  assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[\s\S]*?repeating-linear-gradient\(12deg,[\s\S]*?repeating-linear-gradient\(103deg,[\s\S]*?opacity: \.55;/,
+    'fine surface fibers should follow the supplied texture');
+  assert.doesNotMatch(localArchivePreviewScript, /local-folder-subtitle|local-folder-secondary-title/,
+    'the open folder should not add an English line above the barcode or duplicate the title');
+  assert.doesNotMatch(localArchivePreviewCss, /\.profile-tab-label \{[^}]*writing-mode: horizontal-tb/,
+    'all folder titles should remain vertical when opened');
+  assert.match(localArchivePreviewHtml, /clipPathUnits="objectBoundingBox"[\s\S]*?archive-folder-shape-rtl/,
+    'the folder silhouette should include rounded mirrored clip paths');
+  assert.match(localArchivePreviewHtml, /V \.22 Q \.98 \.23 \.985 \.24 L \.995 \.255 Q 1 \.26 1 \.27 V \.42/,
+    'the rounded side tab should protrude outward from the folder body');
+  assert.match(localArchivePreviewCss, /clip-path: url\(#archive-folder-shape-ltr\);[\s\S]*?clip-path: url\(#archive-folder-shape-rtl\);/,
+    'the shaped side should follow the page direction');
+  assert.match(localArchivePreviewCss, /\.local-folder-art \{[\s\S]*?filter: sepia\(\.18\) saturate\(\.72\)/,
+    'folder photos should have a consistent muted filter');
+  assert.match(localArchivePreviewCss, /\.profile-tab \.profile-tab-index \{[^}]*display: block;/,
+    'each folder should show its own sequence number');
+  assert.match(localArchivePreviewCss, /\.local-folder-photo-overlay \{[\s\S]*?background: rgba\(0, 30, 22, \.08\);/,
+    'photo shading should stay restrained and affect only the image panel');
+  assert.match(localArchivePreviewCss, /\.local-folder-barcode \{[\s\S]*?repeating-linear-gradient\(90deg/,
+    'the folder face should carry a printed barcode');
+  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab::after \{\s*content: none;/,
+    'the colored cover should not be divided by an inset frame');
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-tab \.profile-tab-label \{[\s\S]*?writing-mode: vertical-rl;/,
+    'folder headings should be printed vertically on the cover');
+  assert.match(localArchivePreviewCss, /\.local-archive-preview-page \.profile-tab \.profile-tab-count \{\s*display: none;/,
+    'folder content totals should not appear beside sequence numbers');
+  assert.match(localArchivePreviewCss, /\.local-folder-art,\s*\.local-folder-tint,\s*\.local-folder-photo-overlay \{[\s\S]*?width: var\(--folder-photo-width, 30px\);[\s\S]*?height: 100%;/,
+    'the photo and its tint should occupy only the designated strip of each folder');
+  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab\[aria-expanded="true"\] \{[\s\S]*?--folder-photo-width: calc\(100% - 80px\);/,
+    'the expanded colored strip should fit the barcode');
+  assert.match(localArchivePreviewCss, /\.local-folder-art \{[\s\S]*?object-fit: cover;/,
+    'the photo strip should crop its local cover image cleanly');
+  assert.match(localArchivePreviewCss, /\.local-folder-edge \{[\s\S]*?linear-gradient\(90deg/,
+    'each cover should have a subtle physical edge highlight');
+  assert.match(localArchivePreviewCss, /@media \(max-width: 760px\) \{[\s\S]*?--folder-height: clamp\(380px, 110vw, 560px\);/,
+    'the horizontal folders should adapt to phone screens');
+  assert.doesNotMatch(localArchivePreviewCss, /cardboard-fiber\.png|paper-grain-rough\.png/,
+    'the preview should use bundled demo artwork and self-contained texture rather than missing image files');
+  assert.doesNotMatch(localArchivePreviewCss, /\.archive-folder|\.preview-footer|\.ticket-photo/,
+    'the restyled section should not reintroduce the rejected ticket or custom footer');
+  assert.match(localArchivePreviewHtml, /footer-year\.js/,
+    'the original footer year should remain current');
   assert.match(profileScript, /demoNoticeTitle: 'عرض تجريبي'/);
   assert.match(profileScript, /demoNoticeTitle: 'Demo profile'/);
   assert.match(profileScript, /function animateProfileStats\(\)/);
   assert.match(profileScript, /new IntersectionObserver\(/);
-  assert.match(profileScript, /rootMargin: '-40px'/);
+  assert.match(profileScript, /threshold: \[0, 0\.5\]/);
   assert.match(profileScript, /prefers-reduced-motion: reduce/);
   assert.match(profileScript, /requestAnimationFrame\(update\)/);
-  assert.match(profileScript, /profileStatsHaveAnimated/);
+  assert.match(profileScript, /if \(visible \|\| entry\.intersectionRatio < 0\.5\) return;/);
   for (const countName of ['worksCount', 'achievementsCount', 'certificatesCount', 'interviewsCount', 'releasesCount', 'exhibitionsCount']) {
     assert.ok(profileScript.includes(`data-target-count="\${${countName}}"`), `${countName} should be available as an animated stat target`);
   }

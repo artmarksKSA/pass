@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#022E24" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="معاينة محلية لملف الفنان والأرشيف الفني في بصمات فن." />
+    <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
+    <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../assets/fonts/almarai-arabic-700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../styles.css?v=20261209bl" />
+    <link rel="stylesheet" href="../profile/profile.css?v=20261209ct" />
+    <link rel="stylesheet" href="./preview.css?v=20261210b" />
+    <title>معاينة ملف الفنان | بصمات فن</title>
+  </head>
+  <body class="artist-profile-page local-archive-preview-page">
+    <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="archive-folder-shape-ltr" clipPathUnits="objectBoundingBox">
+          <path d="M .02 0 H .96 Q .98 0 .98 .02 V .22 Q .98 .23 .985 .24 L .995 .255 Q 1 .26 1 .27 V .42 Q 1 .43 .995 .435 L .985 .45 Q .98 .455 .98 .47 V .98 Q .98 1 .96 1 H .02 Q 0 1 0 .98 V .02 Q 0 0 .02 0 Z" />
+        </clipPath>
+        <clipPath id="archive-folder-shape-rtl" clipPathUnits="objectBoundingBox">
+          <path transform="translate(1 0) scale(-1 1)" d="M .02 0 H .96 Q .98 0 .98 .02 V .22 Q .98 .23 .985 .24 L .995 .255 Q 1 .26 1 .27 V .42 Q 1 .43 .995 .435 L .985 .45 Q .98 .455 .98 .47 V .98 Q .98 1 .96 1 H .02 Q 0 1 0 .98 V .02 Q 0 0 .02 0 Z" />
+        </clipPath>
+      </defs>
+    </svg>
+    <header class="profile-topbar">
+      <a class="skip-link" href="#main" data-i18n="skip">انتقل إلى مساحة الفنان</a>
+      <a class="profile-home-link" href="../" data-i18n="home">الصفحة الرئيسية</a>
+      <div class="profile-masthead">
+        <div class="language-switch profile-language-switch" role="group" aria-label="اللغة" data-i18n-aria-label="languageLabel">
+          <button type="button" data-profile-lang="ar" aria-pressed="true">العربية</button>
+          <span class="language-switch-sep" aria-hidden="true">|</span>
+          <button type="button" data-profile-lang="en" aria-pressed="false">English</button>
+        </div>
+        <div class="profile-validity" data-cover-validity><span class="profile-validity-label" data-validity-label data-i18n="validityLabel">Ext.</span><time class="profile-validity-date" data-validity-date data-i18n="validityUnknown" dir="auto">غير محدد</time></div>
+      </div>
+    </header>
+    <main id="main" class="profile-main local-preview-main" tabindex="-1">
+      <aside class="local-preview-note" role="note" aria-label="معاينة محلية">
+        <span class="local-preview-note-tag" aria-hidden="true">LOCAL PREVIEW</span>
+        <p><strong data-preview-copy="demoTitle">بيانات تجريبية</strong><span data-preview-copy="demoDescription">هذا الملف محلي للمعاينة؛ الاسم والأعمال المعروضة افتراضية ولا تتصل بالسجل المنشور.</span></p>
+      </aside>
+      <div id="profile-state" class="loading-state" role="status" aria-live="polite" data-i18n="loading">يتم تجهيز مساحة الفنان…</div>
+      <div id="profile-content" hidden></div>
+    </main>
+    <footer class="profile-footer">
+      <section class="profile-footer-socials" aria-labelledby="profile-footer-socials-heading">
+        <h2 id="profile-footer-socials-heading" class="profile-footer-socials-title" data-i18n="socialsKicker">مواقع التواصل</h2>
+        <div class="profile-footer-social-links" data-profile-social-links aria-live="polite"><span class="profile-footer-social-empty" data-i18n="socialsEmpty">لا توجد روابط تواصل مضافة.</span></div>
+      </section>
+      <span class="profile-footer-mark"><span class="profile-footer-barcode" data-profile-barcode aria-hidden="true"></span><span class="profile-footer-card" data-profile-card-number></span></span>
+      <span class="profile-footer-brand"><img src="../assets/brand/basamat-mark-black.png" alt="بصمات فن" width="88" height="107" /></span>
+      <span class="profile-footer-end"><span class="profile-footer-legal"><span class="profile-footer-cr" dir="ltr">C.R.1010867661</span><span class="profile-footer-year">© <span data-footer-year>2026</span></span></span><span class="footer-qr-group"><a class="footer-qr" href="https://artmarks.net/" target="_blank" rel="noopener noreferrer" aria-label="المنصة — artmarks.net"><img src="../assets/brand/qr-platform.svg?v=20261209be" alt="" width="48" height="48" loading="lazy" /><span>المنصة</span></a><a class="footer-qr" href="https://artmarksgallary.shop/store/" target="_blank" rel="noopener noreferrer" aria-label="الجالري — artmarksgallary.shop"><img src="../assets/brand/qr-gallery.svg?v=20261209be" alt="" width="48" height="48" loading="lazy" /><span>الجالري</span></a></span></span>
+    </footer>
+    <div id="profile-toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./preview.js?v=20261210b"></script>
+    <script type="module" src="../assets/js/footer-year.js"></script>
+  </body>
+</html>

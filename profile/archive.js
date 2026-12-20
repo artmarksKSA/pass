@@ -1,9 +1,9 @@
 /* Presentation only: the existing profile renderer remains the data source. */
 const folderVisuals = {
-  works: { code: 'ARCHIVE_01 //', serial: 'ARCHIVE-01', imageUrl: new URL('../assets/preview/archive-works.jpg', import.meta.url).href },
-  certificates: { code: 'ARCHIVE_02 //', serial: 'ARCHIVE-02', imageUrl: new URL('../assets/preview/archive-certificates.jpg', import.meta.url).href },
-  interviews: { labelAr: 'الحضور الإعلامي', labelEn: 'Media presence', code: 'ARCHIVE_03 //', serial: 'ARCHIVE-03', imageUrl: new URL('../assets/preview/archive-interviews.jpg', import.meta.url).href },
-  releases: { code: 'ARCHIVE_04 //', serial: 'ARCHIVE-04', imageUrl: new URL('../assets/preview/archive-releases.jpg', import.meta.url).href }
+  works: { code: 'ARCHIVE 01', serial: 'ARCHIVE-01', imageUrl: new URL('../assets/preview/archive-works.jpg', import.meta.url).href },
+  certificates: { code: 'ARCHIVE 02', serial: 'ARCHIVE-02', imageUrl: new URL('../assets/preview/archive-certificates.jpg', import.meta.url).href },
+  interviews: { labelAr: 'الحضور الإعلامي', labelEn: 'Media presence', code: 'ARCHIVE 03', serial: 'ARCHIVE-03', imageUrl: new URL('../assets/preview/archive-interviews.jpg', import.meta.url).href },
+  releases: { code: 'ARCHIVE 04', serial: 'ARCHIVE-04', imageUrl: new URL('../assets/preview/archive-releases.jpg', import.meta.url).href }
 };
 
 function decorateFolderButton(button) {
@@ -38,13 +38,21 @@ function decorateFolderButton(button) {
   const code = document.createElement('span');
   code.className = 'local-folder-code';
   code.setAttribute('aria-hidden', 'true');
+  code.setAttribute('translate', 'no');
   const reference = document.createElement('span');
   reference.textContent = visual.code;
   const classification = document.createElement('span');
   classification.className = 'local-folder-classification';
-  classification.textContent = 'ART MARKS / ARCHIVE';
+  classification.textContent = 'ART MARKS';
   code.append(reference, classification);
   button.append(code);
+
+  const detail = document.createElement('span');
+  detail.className = 'local-folder-detail';
+  detail.setAttribute('aria-hidden', 'true');
+  detail.setAttribute('translate', 'no');
+  detail.textContent = `FILE / ${visual.code.slice(-2)}`;
+  button.append(detail);
 
   if (kind === 'interviews') {
     const language = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'ar';
@@ -59,6 +67,7 @@ function decorateFolderButton(button) {
   const bottomMark = document.createElement('span');
   bottomMark.className = 'local-folder-bottom-mark';
   bottomMark.setAttribute('aria-hidden', 'true');
+  bottomMark.setAttribute('translate', 'no');
   const barcode = document.createElement('span');
   barcode.className = 'local-folder-barcode';
   const serial = document.createElement('span');

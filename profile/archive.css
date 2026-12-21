@@ -214,24 +214,15 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="releases"] {
-  --folder-start: #8FA07D;
-  --folder-end: #A3B18A;
-  --folder-ink: #10261C;
+  --folder-start: #52694D;
+  --folder-end: #5A7052;
+  --folder-ink: #F7F6F0;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="releases"] .local-folder-art {
   object-position: center 40%;
 }
 
-
-/* Keep printing readable on the light sage cover; its barcode stays white. */
-.artist-profile-page .profile-tab[data-profile-tab="releases"] .profile-tab-label {
-  text-shadow: none;
-}
-.artist-profile-page .profile-tab[data-profile-tab="releases"] :is(.profile-tab-index, .local-folder-code, .local-folder-classification, .local-folder-serial) {
-  color: #10261C;
-  text-shadow: none;
-}
 
 .local-folder-art,
 .local-folder-tint,

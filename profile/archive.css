@@ -269,10 +269,10 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   z-index: 6;
   pointer-events: none;
   background-image: url("../assets/textures/flecked-paper.png?v=20261222a");
-  background-size: 1024px 1024px;
+  background-size: 512px 512px;
   background-repeat: repeat;
   mix-blend-mode: soft-light;
-  opacity: .8;
+  opacity: .65;
 }
 
 .local-folder-fiber::after {

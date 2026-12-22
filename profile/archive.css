@@ -260,7 +260,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   background: rgba(0, 30, 22, .08);
 }
 
-/* Real, edge-matched cardboard fibers; kept off the photographic cover strip. */
+/* Woven fabric from the supplied image, tiled only on the colored cover. */
 .local-folder-fiber {
   position: absolute;
   inset-block: 0;
@@ -268,11 +268,11 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   inset-inline-end: var(--folder-photo-width);
   z-index: 6;
   pointer-events: none;
-  background-image: url("../assets/textures/cardboard-fiber.png?v=20261210a");
+  background-image: url("../assets/textures/woven-fabric.png?v=20261220a");
   background-size: 512px 512px;
   background-repeat: repeat;
   mix-blend-mode: soft-light;
-  opacity: .72;
+  opacity: .9;
 }
 
 .local-folder-fiber::after {
@@ -285,7 +285,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
     url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
   background-size: auto, auto, 180px 180px;
   background-blend-mode: soft-light, multiply, normal;
-  opacity: .65;
+  opacity: .22;
   mix-blend-mode: soft-light;
 }
 

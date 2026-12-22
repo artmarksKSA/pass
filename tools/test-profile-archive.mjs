@@ -70,6 +70,11 @@ for (const language of ['ar', 'en']) {
         assert.equal(code.attributes.translate, 'no');
         assert.match(button.querySelector('.local-folder-detail').textContent, /^FILE \/ 0[1-4]$/);
         assert.equal(button.querySelector('.local-folder-detail').attributes['aria-hidden'], 'true');
+        const specification = button.querySelector('.local-folder-specification');
+        const categories = { works: 'WORKS', certificates: 'CERTIFICATES', interviews: 'MEDIA', releases: 'RELEASES' };
+        assert.equal(specification.textContent, `COLLECTION / ${categories[kinds[index]]}`);
+        assert.equal(specification.attributes['aria-hidden'], 'true');
+        assert.equal(specification.attributes.translate, 'no');
         assert.equal(button.querySelector('.local-folder-bottom-mark').attributes.translate, 'no');
         assert.ok(button.attributes['aria-label']);
       });

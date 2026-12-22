@@ -439,6 +439,33 @@ html[dir="rtl"] .local-folder-detail {
   left: auto;
 }
 
+/* Quiet technical microtype, kept separate from the title and barcode. */
+.local-folder-specification {
+  position: absolute;
+  z-index: 9;
+  top: 32%;
+  left: calc(10% + 20px);
+  color: currentColor;
+  opacity: .62;
+  font-size: 6px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  line-height: 1;
+  writing-mode: vertical-rl;
+  direction: ltr;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .local-folder-specification {
+  right: calc(10% + 20px);
+  left: auto;
+}
+
+.local-archive-preview-page .profile-tab[aria-expanded="true"] .local-folder-specification {
+  display: none;
+}
+
 .local-folder-bottom-mark {
   position: absolute;
   z-index: 11;
@@ -682,6 +709,10 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
   }
 
   /* Keep narrow closed covers uncluttered on phones. */
+  .local-folder-specification {
+    display: none;
+  }
+
   .local-folder-detail {
     display: none;
     font-size: 5px;

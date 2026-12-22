@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222d', '/profile/archive.js?v=20261220l', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222d', '/local-archive-preview/preview.js?v=20261220l', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222e', '/profile/archive.js?v=20261222e', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222e', '/local-archive-preview/preview.js?v=20261222e', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,8 +307,8 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261222d/);
-  assert.match(profileHtml, /profile\/archive\.js\?v=20261220l/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261222e/);
+  assert.match(profileHtml, /profile\/archive\.js\?v=20261222e/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
   assert.match(profileHtml, /profile\.js\?v=20261209br/);
@@ -379,8 +379,8 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222d/);
-  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261220l/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222e/);
+  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261222e/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
   assert.match(localArchivePreviewHtml, /class="profile-footer"[\s\S]*?profile-footer-socials[\s\S]*?data-profile-barcode[\s\S]*?basamat-mark-black\.png[\s\S]*?C\.R\.1010867661[\s\S]*?qr-platform\.svg/,
@@ -514,6 +514,12 @@ try {
     'tab text should be arranged as two short vertical lines');
   assert.match(localArchivePreviewScript, /classification\.textContent = 'ART MARKS'/,
     'the preview should use the same short catalogue line as the profile');
+  assert.match(localArchivePreviewCss, /\.local-folder-specification \{[^}]*top: 32%;[^}]*writing-mode: vertical-rl;[^}]*pointer-events: none;/,
+    'technical microtype should be decorative and separate from the bottom barcode');
+  assert.match(localArchivePreviewCss, /\.profile-tab\[aria-expanded="true"\] \.local-folder-specification \{\s*display: none;/,
+    'expanded folder titles should not be obscured by decorative type');
+  assert.match(localArchivePreviewCss, /@media \(max-width: 760px\) \{[\s\S]*?\.local-folder-specification \{\s*display: none;/,
+    'narrow mobile folders should remain uncluttered');
   assert.match(localArchivePreviewCss, /\.local-folder-detail \{[^}]*top: 32%;[^}]*writing-mode: vertical-rl;/,
     'the subtle extra catalogue mark should stay away from the bottom barcode');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*flecked-paper\.png\?v=20261222a[^}]*background-size: 256px 256px;[^}]*background-position: var\(--folder-texture-position, 0px 0px\);[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.65;/,

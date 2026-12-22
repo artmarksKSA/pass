@@ -187,6 +187,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   --folder-start: #163C32;
   --folder-end: #1B4338;
   --folder-ink: #F7F6F0;
+  --folder-texture-position: 0px 0px;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="works"] .local-folder-art {
@@ -197,6 +198,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   --folder-start: #456B52;
   --folder-end: #4D7459;
   --folder-ink: #F7F6F0;
+  --folder-texture-position: -61px -107px;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="certificates"] .local-folder-art {
@@ -207,6 +209,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   --folder-start: #2C3A2E;
   --folder-end: #3E513B;
   --folder-ink: #F7F6F0;
+  --folder-texture-position: -137px -41px;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="interviews"] .local-folder-art {
@@ -217,6 +220,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   --folder-start: #52694D;
   --folder-end: #5A7052;
   --folder-ink: #F7F6F0;
+  --folder-texture-position: -213px -179px;
 }
 
 .artist-profile-page .profile-tab[data-profile-tab="releases"] .local-folder-art {
@@ -269,7 +273,8 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   z-index: 6;
   pointer-events: none;
   background-image: url("../assets/textures/flecked-paper.png?v=20261222a");
-  background-size: 512px 512px;
+  background-size: 256px 256px;
+  background-position: var(--folder-texture-position, 0px 0px);
   background-repeat: repeat;
   mix-blend-mode: soft-light;
   opacity: .65;
@@ -284,6 +289,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
     repeating-linear-gradient(97deg, transparent 0px, rgba(0,0,0,.09) 1px, transparent 2px, transparent 12px),
     url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
   background-size: auto, auto, 180px 180px;
+  background-position: var(--folder-texture-position, 0px 0px);
   background-blend-mode: soft-light, multiply, normal;
   opacity: .22;
   mix-blend-mode: soft-light;

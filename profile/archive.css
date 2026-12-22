@@ -260,7 +260,7 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   background: rgba(0, 30, 22, .08);
 }
 
-/* Grid-free paper fibers from the supplied image, tiled on the colored cover. */
+/* Flecked paper from the supplied image, tiled on the colored cover. */
 .local-folder-fiber {
   position: absolute;
   inset-block: 0;
@@ -268,8 +268,8 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   inset-inline-end: var(--folder-photo-width);
   z-index: 6;
   pointer-events: none;
-  background-image: url("../assets/textures/archive-paper.png?v=20261220a");
-  background-size: 512px 512px;
+  background-image: url("../assets/textures/flecked-paper.png?v=20261222a");
+  background-size: 1024px 1024px;
   background-repeat: repeat;
   mix-blend-mode: soft-light;
   opacity: .8;
@@ -289,8 +289,29 @@ html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab {
   mix-blend-mode: soft-light;
 }
 
+/* Inner edge shading adds depth beneath each tab without changing its contour. */
 .artist-profile-page .profile-tabs > .profile-tab::before {
-  content: none;
+  content: "";
+  position: absolute;
+  z-index: 8;
+  inset-block-start: 30%;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: calc(10% + 18px);
+  height: auto;
+  background-image: linear-gradient(90deg, transparent 0 calc(100% - 18px), rgba(0, 0, 0, .25) calc(100% - 16px), transparent 100%);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+  -webkit-mask-image: none;
+  mask-image: none;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab::before {
+  background-image: linear-gradient(270deg, transparent 0 calc(100% - 18px), rgba(0, 0, 0, .25) calc(100% - 16px), transparent 100%);
 }
 
 /* The tab is part of the clipped cover itself, not a separate painted stripe. */

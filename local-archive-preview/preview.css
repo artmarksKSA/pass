@@ -305,7 +305,7 @@ html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab {
   background: rgba(0, 30, 22, .08);
 }
 
-/* Woven fabric from the supplied image, tiled only on the colored cover. */
+/* Grid-free paper fibers from the supplied image, tiled on the colored cover. */
 .local-folder-fiber {
   position: absolute;
   inset-block: 0;
@@ -313,11 +313,11 @@ html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab {
   inset-inline-end: var(--folder-photo-width);
   z-index: 6;
   pointer-events: none;
-  background-image: url("../assets/textures/woven-fabric.png?v=20261220a");
+  background-image: url("../assets/textures/archive-paper.png?v=20261220a");
   background-size: 512px 512px;
   background-repeat: repeat;
   mix-blend-mode: soft-light;
-  opacity: .9;
+  opacity: .8;
 }
 
 .local-folder-fiber::after {

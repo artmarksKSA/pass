@@ -135,6 +135,17 @@ function decorateFolderButton(button) {
   specification.textContent = `COLLECTION / ${visual.category}`;
   button.append(specification);
 
+  const technical = document.createElement('span');
+  technical.className = 'local-folder-technical';
+  technical.setAttribute('aria-hidden', 'true');
+  technical.setAttribute('translate', 'no');
+  const type = document.createElement('span');
+  type.textContent = `SET / ${visual.category}`;
+  const registry = document.createElement('span');
+  registry.textContent = `AM / ${visual.code.slice(-2)}`;
+  technical.append(type, registry);
+  button.append(technical);
+
   if (kind === 'interviews') {
     const language = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'ar';
     const primaryTitle = button.querySelector('.profile-tab-label');

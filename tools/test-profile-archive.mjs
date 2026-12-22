@@ -75,6 +75,12 @@ for (const language of ['ar', 'en']) {
         assert.equal(specification.textContent, `COLLECTION / ${categories[kinds[index]]}`);
         assert.equal(specification.attributes['aria-hidden'], 'true');
         assert.equal(specification.attributes.translate, 'no');
+        const technical = button.querySelector('.local-folder-technical');
+        assert.equal(technical.attributes['aria-hidden'], 'true');
+        assert.equal(technical.attributes.translate, 'no');
+        assert.equal(technical.children.length, 2);
+        assert.equal(technical.children[0].textContent, `SET / ${categories[kinds[index]]}`);
+        assert.match(technical.children[1].textContent, /^AM \/ 0[1-4]$/);
         assert.equal(button.querySelector('.local-folder-bottom-mark').attributes.translate, 'no');
         assert.ok(button.attributes['aria-label']);
       });

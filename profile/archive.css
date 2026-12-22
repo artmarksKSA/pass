@@ -671,6 +671,17 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
   .artist-profile-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]) :is(.local-folder-bottom-mark, .profile-tab-index) {
     inset-inline-end: calc(var(--folder-overlap) + 8px);
   }
+
+  /* Keep the last closed cover's barcode clear when its neighbor is open. */
+  .artist-profile-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child):has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) :is(.local-folder-bottom-mark, .profile-tab-index) {
+    inset-inline: auto;
+    left: auto;
+    right: max(8px, calc((100% - var(--folder-overlap) - 48px) / 2));
+  }
+  html[dir="rtl"] .artist-profile-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child):has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) :is(.local-folder-bottom-mark, .profile-tab-index) {
+    left: max(8px, calc((100% - var(--folder-overlap) - 48px) / 2));
+    right: auto;
+  }
 }
 
 @media (max-width: 760px) {
@@ -815,6 +826,39 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
     left: auto;
   }
 
+  /* Sparse portfolios need a wider colored strip so the clipped tab cannot hide the title. */
+  .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)):not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child,
+  .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)) > .profile-tab[aria-expanded="true"] {
+    --folder-photo-width: max(0px, calc(100% - 96px));
+  }
+
+  .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)):not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child .profile-tab-label {
+    padding-inline-start: 10%;
+  }
+
+  .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)) > .profile-tab[aria-expanded="true"] .profile-tab-label {
+    left: calc(10% + 6px);
+    right: auto;
+    width: 48px;
+    padding: 0;
+  }
+  html[dir="rtl"] .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)) > .profile-tab[aria-expanded="true"] .profile-tab-label {
+    right: calc(10% + 6px);
+    left: auto;
+  }
+
+  .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)):not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child :is(.local-folder-bottom-mark, .profile-tab-index),
+  .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)) > .profile-tab[aria-expanded="true"] :is(.local-folder-bottom-mark, .profile-tab-index) {
+    inset-inline: auto;
+    left: calc(10% + 6px);
+    right: auto;
+  }
+  html[dir="rtl"] .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)):not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child :is(.local-folder-bottom-mark, .profile-tab-index),
+  html[dir="rtl"] .artist-profile-page .profile-tabs:is(:has(> .profile-tab:only-child), :has(> .profile-tab:nth-child(2):last-child)) > .profile-tab[aria-expanded="true"] :is(.local-folder-bottom-mark, .profile-tab-index) {
+    right: calc(10% + 6px);
+    left: auto;
+  }
+
   .artist-profile-page .local-archive-panels .profile-tab-panel {
     width: calc(100vw - 36px);
     margin-block-start: 18px;
@@ -831,4 +875,25 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
   .local-folder-art {
     transition: none;
   }
+}
+
+
+/* A compact photographic inset preserves every closed cover's image without
+   stretching the stack or covering its vertical title and archive marks. */
+.artist-profile-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]) .local-folder-art,
+.artist-profile-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) .local-folder-art {
+  inset-block: auto;
+  top: 68%;
+  inset-inline: auto;
+  inset-inline-start: max(8px, 10%);
+  width: 36px;
+  height: 58px;
+  z-index: 7;
+  border: 1px solid rgba(247, 246, 240, .42);
+  border-radius: 2px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .2);
+}
+.artist-profile-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) .local-folder-art {
+  inset-inline-start: auto;
+  inset-inline-end: 8px;
 }

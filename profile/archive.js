@@ -1,9 +1,9 @@
 /* Presentation only: the existing profile renderer remains the data source. */
 const folderVisuals = {
-  works: { code: 'ARCHIVE 01', serial: 'ARCHIVE-01', imageUrl: new URL('../assets/preview/archive-works.jpg', import.meta.url).href },
-  certificates: { code: 'ARCHIVE 02', serial: 'ARCHIVE-02', imageUrl: new URL('../assets/preview/archive-certificates.jpg', import.meta.url).href },
-  interviews: { labelAr: 'الحضور الإعلامي', labelEn: 'Media presence', code: 'ARCHIVE 03', serial: 'ARCHIVE-03', imageUrl: new URL('../assets/preview/archive-interviews.jpg', import.meta.url).href },
-  releases: { code: 'ARCHIVE 04', serial: 'ARCHIVE-04', imageUrl: new URL('../assets/preview/archive-releases.jpg', import.meta.url).href }
+  works: { category: 'WORKS', code: 'ARCHIVE 01', serial: 'ARCHIVE-01', imageUrl: new URL('../assets/preview/archive-works.jpg', import.meta.url).href },
+  certificates: { category: 'CERTIFICATES', code: 'ARCHIVE 02', serial: 'ARCHIVE-02', imageUrl: new URL('../assets/preview/archive-certificates.jpg', import.meta.url).href },
+  interviews: { category: 'MEDIA', labelAr: 'الحضور الإعلامي', labelEn: 'Media presence', code: 'ARCHIVE 03', serial: 'ARCHIVE-03', imageUrl: new URL('../assets/preview/archive-interviews.jpg', import.meta.url).href },
+  releases: { category: 'RELEASES', code: 'ARCHIVE 04', serial: 'ARCHIVE-04', imageUrl: new URL('../assets/preview/archive-releases.jpg', import.meta.url).href }
 };
 
 function decorateFolderButton(button) {
@@ -53,6 +53,13 @@ function decorateFolderButton(button) {
   detail.setAttribute('translate', 'no');
   detail.textContent = `FILE / ${visual.code.slice(-2)}`;
   button.append(detail);
+
+  const specification = document.createElement('span');
+  specification.className = 'local-folder-specification';
+  specification.setAttribute('aria-hidden', 'true');
+  specification.setAttribute('translate', 'no');
+  specification.textContent = `COLLECTION / ${visual.category}`;
+  button.append(specification);
 
   if (kind === 'interviews') {
     const language = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'ar';

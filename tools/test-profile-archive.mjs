@@ -62,7 +62,9 @@ for (const language of ['ar', 'en']) {
         assert.equal(button.attributes['aria-expanded'], String(kinds[index] === selected));
         assert.equal(panel.textContent, `real public content ${index}`);
         assert.equal(panel.hidden, kinds[index] !== selected);
-        assert.ok(button.querySelector('.local-folder-art'));
+        const cover = button.querySelector('.local-folder-art');
+        assert.ok(cover);
+        assert.ok(cover.src.endsWith(`/assets/preview/archive-${kinds[index]}.jpg`), 'every real section should retain its assigned cover image');
         const code = button.querySelector('.local-folder-code');
         assert.equal(code.children.length, 2, 'the tab code should use two short lines');
         assert.match(code.children[0].textContent, /^ARCHIVE 0[1-4]$/);

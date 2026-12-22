@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222g', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222g', '/local-archive-preview/preview.js?v=20261222f', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223a', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223a', '/local-archive-preview/preview.js?v=20261222f', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261222g/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261223a/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261222f/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222g/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223a/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261222f/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -438,27 +438,51 @@ try {
     'closed folders should reserve space for their labels');
   assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab\[aria-expanded="true"\] \{[^}]*flex-grow: 2\.8;/,
     'the selected folder should expand without creating side margins');
-  assert.match(localArchivePreviewCss, /data-profile-tab="releases"\]\:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 2\.3;[^}]*--folder-photo-width: max\(0px, calc\(100% - 64px\)\)/,
-    'the closed releases cover should be wider and reveal its art');
-  assert.match(localArchivePreviewCss, /@media \(max-width: 760px\) \{[\s\S]*?data-profile-tab="releases"\]\:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 2\.5;/,
-    'the closed releases cover should lead on mobile too');
-  assert.match(localArchivePreviewCss, /\.profile-tabs:has\(> \.profile-tab\[aria-expanded="true"\]\) > \.profile-tab\[data-profile-tab="releases"\]:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 1;/,
-    'the releases cover should return to normal width when another folder opens');
-  assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?width: min\(1000px, calc\(100vw - 64px\)\);[^}]*--folder-overlap: min\(8vw, 96px\);[^}]*--folder-height: clamp\(500px, 60vw, 620px\);/,
-    'desktop folder row should be bounded and centered within the page margins');
+  assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab:last-child:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 2\.3;[^}]*--folder-photo-width: max\(0px, calc\(100% - 64px\)\)/,
+    'the last available closed cover should be wider and reveal its art');
+  assert.match(localArchivePreviewCss, /@media \(max-width: 760px\) \{[\s\S]*?\.profile-tab:last-child:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 2\.5;/,
+    'the last available closed cover should lead on mobile too');
+  assert.match(localArchivePreviewCss, /\.profile-tabs:has\(> \.profile-tab\[aria-expanded="true"\]\) > \.profile-tab:last-child:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 1;/,
+    'the featured cover should return to normal width when another folder opens');
+  for (const css of [localArchivePreviewCss, await fetch(`${base}/profile/archive.css`).then((response) => response.text())]) {
+    assert.match(css, /\.profile-archive:has\(\.profile-tabs > \.profile-tab:only-child\) \{\s*--archive-desktop-width: 360px;/,
+      'a single visible folder should use a narrow desktop row');
+    assert.match(css, /\.profile-archive:has\(\.profile-tabs > \.profile-tab:nth-child\(2\):last-child\) \{\s*--archive-desktop-width: 560px;/,
+      'two visible folders should not expand across the four-folder width');
+    assert.match(css, /\.profile-archive:has\(\.profile-tabs > \.profile-tab:nth-child\(3\):last-child\) \{\s*--archive-desktop-width: 780px;/,
+      'three visible folders should use an intermediate desktop width');
+    assert.match(css, /\.profile-tabs:has\(> \.profile-tab:nth-child\(2\):last-child\) \{\s*--folder-overlap: min\(6vw, 48px\);/,
+      'two desktop covers should overlap gently enough to keep their titles visible');
+    assert.match(css, /\.profile-tabs:has\(> \.profile-tab:nth-child\(3\):last-child\) \{\s*--folder-overlap: min\(7vw, 72px\);/,
+      'three desktop covers should have a proportionate overlap');
+    assert.match(css, /@media \(max-width: 760px\) \{[\s\S]*?\.profile-tabs:has\(> \.profile-tab:only-child\) \{\s*width: min\(360px, 100%\);/,
+      'one mobile folder should not stretch disproportionately');
+    assert.match(css, /@media \(max-width: 760px\) \{[\s\S]*?\.profile-tabs:has\(> \.profile-tab:nth-child\(2\):last-child\) \{\s*width: min\(560px, 100%\);/,
+      'two folders should not stretch across a wide mobile screen');
+  }
+  assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?width: min\(var\(--archive-desktop-width\), calc\(100vw - 64px\)\);[^}]*--folder-overlap: min\(8vw, 96px\);[^}]*--folder-height: clamp\(500px, 60vw, 620px\);/,
+    'desktop folder row should be bounded according to its visible folder count');
   for (const viewport of [761, 800, 1024, 1440, 1920, 2560]) {
-    const rowWidth = Math.min(1000, viewport - 64);
-    const overlap = Math.min(viewport * .08, 96);
-    const innerWidth = rowWidth + 3 * overlap;
-    const height = Math.min(620, Math.max(500, viewport * .6));
-    const closedWidth = innerWidth / 5.3;
-    assert.ok(height / closedWidth >= 2, `closed desktop folders should remain tall at ${viewport}px`);
-    const colorStrip = Math.min(180, Math.max(120, viewport * .12));
-    for (const [state, width] of [['featured', innerWidth * 2.3 / 5.3], ['expanded', innerWidth * 2.8 / 5.8]]) {
-      assert.ok(colorStrip - width * .1 >= 48, `${state} title should fit beside the clipped tab at ${viewport}px`);
+    for (const count of [1, 2, 3, 4]) {
+      const rowWidth = Math.min([0, 360, 560, 780, 1000][count], viewport - 64);
+      const overlap = [0, 0, Math.min(viewport * .06, 48), Math.min(viewport * .07, 72), Math.min(viewport * .08, 96)][count];
+      const innerWidth = rowWidth + (count - 1) * overlap;
+      const height = Math.min(620, Math.max(500, viewport * .6));
+      const featuredWidth = count === 1 ? rowWidth : innerWidth * 2.3 / (count + 1.3);
+      assert.ok(featuredWidth <= height, `featured cover should remain portrait at ${viewport}px with ${count} folders`);
+      if (count > 1) {
+        const closedWidth = innerWidth / (count + 1.3);
+        assert.ok(height / closedWidth >= 2, `closed covers should remain tall at ${viewport}px with ${count} folders`);
+        assert.ok(closedWidth / 2 - overlap >= 18, `overlap should not cover a centered title at ${viewport}px with ${count} folders`);
+      }
+      const colorStrip = Math.min(180, Math.max(120, viewport * .12));
+      const expandedWidth = count === 1 ? rowWidth : innerWidth * 2.8 / (count + 1.8);
+      for (const [state, width] of [['featured', featuredWidth], ['expanded', expandedWidth]]) {
+        assert.ok(colorStrip - width * .1 >= 48, `${state} title should fit at ${viewport}px with ${count} folders`);
+      }
     }
   }
-  assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?\.profile-tab:not\(\[data-profile-tab="releases"\]\):not\(\[aria-expanded="true"\]\)[\s\S]*?--folder-photo-width: 0px;/,
+  assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?\.profile-tab:not\(:last-child\):not\(\[aria-expanded="true"\]\)[\s\S]*?--folder-photo-width: 0px;/,
     'on desktop, unselected covers should not hide their headings behind oversized photos');
   assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?\.profile-tab:not\(:last-child\):not\(\[aria-expanded="true"\]\) :is\(\.local-folder-bottom-mark, \.profile-tab-index\) \{\s*inset-inline-end: calc\(var\(--folder-overlap\) \+ 8px\);/,
     'desktop folder numbers and barcodes should clear the overlapping edge');

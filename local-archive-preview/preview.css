@@ -193,13 +193,13 @@ html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab {
 .local-archive-preview-page .profile-tabs > .profile-tab:nth-child(3) { z-index: 9; }
 .local-archive-preview-page .profile-tabs > .profile-tab:nth-child(4) { z-index: 10; }
 
-/* Show the releases cover in front when every folder is closed. */
-.local-archive-preview-page .profile-tabs > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
+/* Feature the last available cover when every folder is closed. */
+.local-archive-preview-page .profile-tabs > .profile-tab:last-child:not([aria-expanded="true"]) {
   flex-grow: 2.3;
   --folder-photo-width: max(0px, calc(100% - 64px));
 }
 
-.local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
+.local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) {
   flex-grow: 1;
   --folder-photo-width: max(0px, calc(100% - 64px));
 }
@@ -638,25 +638,49 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     overflow-x: clip;
   }
 
-  /* Taller, narrower archive proportions on desktop, aligned with its heading. */
+  /* Keep sparse real portfolios proportional instead of stretching their covers. */
+  .local-archive-preview-page .profile-archive {
+    --archive-desktop-width: 1000px;
+  }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:only-child) {
+    --archive-desktop-width: 360px;
+  }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(2):last-child) {
+    --archive-desktop-width: 560px;
+  }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(3):last-child) {
+    --archive-desktop-width: 780px;
+  }
+
   .local-archive-preview-page .profile-archive-heading,
   .local-archive-preview-page .local-archive-panels .profile-tab-panel {
-    width: min(1000px, calc(100vw - 64px));
+    width: min(var(--archive-desktop-width), calc(100vw - 64px));
   }
 
   .local-archive-preview-page .profile-tabs {
-    width: min(1000px, calc(100vw - 64px));
+    width: min(var(--archive-desktop-width), calc(100vw - 64px));
     --folder-overlap: min(8vw, 96px);
     --folder-height: clamp(500px, 60vw, 620px);
   }
 
+  /* Sparse stacks need a smaller overlap so neighboring headings stay visible. */
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:only-child) {
+    --folder-overlap: 0px;
+  }
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child) {
+    --folder-overlap: min(6vw, 48px);
+  }
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(3):last-child) {
+    --folder-overlap: min(7vw, 72px);
+  }
+
   /* Leave room for the tab cut-out, title and barcode next to the photo. */
-  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"],
+  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child,
   .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] {
     --folder-photo-width: max(0px, calc(100% - clamp(120px, 12vw, 180px)));
   }
 
-  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"] .profile-tab-label {
+  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child .profile-tab-label {
     padding-inline-start: 10%;
   }
 
@@ -671,20 +695,20 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     left: auto;
   }
 
-  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"] :is(.local-folder-bottom-mark, .profile-tab-index),
+  .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child :is(.local-folder-bottom-mark, .profile-tab-index),
   .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] :is(.local-folder-bottom-mark, .profile-tab-index) {
     inset-inline: auto;
     left: calc(10% + 12px);
     right: auto;
   }
-  html[dir="rtl"] .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab[data-profile-tab="releases"] :is(.local-folder-bottom-mark, .profile-tab-index),
+  html[dir="rtl"] .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child :is(.local-folder-bottom-mark, .profile-tab-index),
   html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] :is(.local-folder-bottom-mark, .profile-tab-index) {
     right: calc(10% + 12px);
     left: auto;
   }
 
-  .local-archive-preview-page .profile-tabs > .profile-tab:not([data-profile-tab="releases"]):not([aria-expanded="true"]),
-  .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
+  .local-archive-preview-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]),
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) {
     --folder-photo-width: 0px;
   }
 
@@ -724,6 +748,14 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     width: 100%;
   }
 
+  /* A sparse archive should not stretch one or two covers across a tablet. */
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:only-child) {
+    width: min(360px, 100%);
+  }
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child) {
+    width: min(560px, 100%);
+  }
+
   .local-archive-preview-page .profile-tabs > .profile-tab {
     --folder-photo-width: 0px;
     border-radius: 9px;
@@ -759,17 +791,17 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     display: none;
     font-size: 5px;
   }
-  .local-archive-preview-page .profile-tab[data-profile-tab="releases"] .local-folder-detail,
+  .local-archive-preview-page .profile-tabs > .profile-tab:last-child .local-folder-detail,
   .local-archive-preview-page .profile-tab[aria-expanded="true"] .local-folder-detail {
     display: block;
   }
 
-  .local-archive-preview-page .profile-tabs > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
+  .local-archive-preview-page .profile-tabs > .profile-tab:last-child:not([aria-expanded="true"]) {
     flex-grow: 2.5;
     --folder-photo-width: max(0px, calc(100% - 56px));
   }
 
-  .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab[data-profile-tab="releases"]:not([aria-expanded="true"]) {
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) {
     flex-grow: 1;
     --folder-photo-width: 0px;
   }

@@ -27,7 +27,7 @@ const { arrangeHorizontalArchive } = runInNewContext(source.replaceAll('import.m
 
 for (const language of ['ar', 'en']) {
   document.documentElement.lang = language;
-  for (const kinds of [['works'], ['certificates', 'releases'], ['works', 'certificates', 'interviews', 'releases']]) {
+  for (const kinds of [['works'], ['works', 'interviews'], ['certificates', 'releases'], ['works', 'certificates', 'interviews'], ['works', 'certificates', 'interviews', 'releases']]) {
     for (const selected of [null, kinds.at(-1)]) {
       const layout = new Node('profile-archive-layout');
       const tabs = new Node('profile-tabs');

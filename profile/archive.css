@@ -421,6 +421,42 @@ html[dir="rtl"] .local-folder-specification {
   display: none;
 }
 
+/* Compact two-column registry details sit at the photo boundary, not over it. */
+.local-folder-technical {
+  position: absolute;
+  z-index: 10;
+  top: 16px;
+  right: calc(var(--folder-photo-width, 0px) + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  color: currentColor;
+  opacity: .72;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 1.1;
+  writing-mode: vertical-rl;
+  direction: ltr;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .local-folder-technical {
+  right: auto;
+  left: calc(var(--folder-photo-width, 0px) + 8px);
+}
+
+/* Shift details away from the edge hidden beneath the next closed folder. */
+.artist-profile-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]) .local-folder-technical {
+  right: calc(var(--folder-overlap) + 8px);
+}
+html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]) .local-folder-technical {
+  right: auto;
+  left: calc(var(--folder-overlap) + 8px);
+}
+
 .local-folder-bottom-mark {
   position: absolute;
   z-index: 11;
@@ -660,6 +696,12 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
   }
 
   .local-folder-classification {
+    font-size: 5px;
+  }
+
+  .local-folder-technical {
+    top: 10px;
+    gap: 2px;
     font-size: 5px;
   }
 

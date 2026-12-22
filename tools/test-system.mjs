@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222a', '/profile/archive.js?v=20261220l', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222a', '/local-archive-preview/preview.js?v=20261220l', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222b', '/profile/archive.js?v=20261220l', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222b', '/local-archive-preview/preview.js?v=20261220l', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261222a/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261222b/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261220l/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222a/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222b/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261220l/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -503,8 +503,8 @@ try {
     'the preview should use the same short catalogue line as the profile');
   assert.match(localArchivePreviewCss, /\.local-folder-detail \{[^}]*top: 32%;[^}]*writing-mode: vertical-rl;/,
     'the subtle extra catalogue mark should stay away from the bottom barcode');
-  assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*flecked-paper\.png\?v=20261222a[^}]*background-size: 1024px 1024px;[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.8;/,
-    'the supplied flecked paper should cover the colored surface without obscuring the photo');
+  assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*flecked-paper\.png\?v=20261222a[^}]*background-size: 512px 512px;[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.65;/,
+    'the supplied flecked paper should tile at a finer, gentler scale on the colored surface');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[^}]*repeating-linear-gradient\(13deg,[\s\S]*?repeating-linear-gradient\(97deg,[\s\S]*?feTurbulence[\s\S]*?opacity: \.22;/,
     'supplementary grain should remain subtle');
   assert.match(localArchivePreviewCss, /\.profile-tabs > \.profile-tab::before \{[^}]*inset-block-start: 30%;[^}]*linear-gradient\(90deg[^}]*mask-image: none;[^}]*pointer-events: none;/,

@@ -420,7 +420,7 @@ html[dir="rtl"] .local-folder-code {
 .local-folder-detail {
   position: absolute;
   z-index: 9;
-  top: 32%;
+  top: 16px;
   left: calc(10% + 8px);
   color: currentColor;
   opacity: .65;
@@ -443,7 +443,7 @@ html[dir="rtl"] .local-folder-detail {
 .local-folder-specification {
   position: absolute;
   z-index: 9;
-  top: 32%;
+  top: 16px;
   left: calc(10% + 20px);
   color: currentColor;
   opacity: .62;
@@ -646,7 +646,7 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
 
   .local-archive-preview-page .profile-tabs {
     width: min(1000px, calc(100vw - 64px));
-    --folder-overlap: min(6vw, 72px);
+    --folder-overlap: min(8vw, 96px);
     --folder-height: clamp(500px, 60vw, 620px);
   }
 

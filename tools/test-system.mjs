@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222f', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222f', '/local-archive-preview/preview.js?v=20261222f', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261222g', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261222g', '/local-archive-preview/preview.js?v=20261222f', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261222f/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261222g/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261222f/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209ct/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222f/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261222g/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261222f/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -444,11 +444,11 @@ try {
     'the closed releases cover should lead on mobile too');
   assert.match(localArchivePreviewCss, /\.profile-tabs:has\(> \.profile-tab\[aria-expanded="true"\]\) > \.profile-tab\[data-profile-tab="releases"\]:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 1;/,
     'the releases cover should return to normal width when another folder opens');
-  assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?width: min\(1000px, calc\(100vw - 64px\)\);[^}]*--folder-overlap: min\(6vw, 72px\);[^}]*--folder-height: clamp\(500px, 60vw, 620px\);/,
+  assert.match(localArchivePreviewCss, /@media \(min-width: 761px\) \{[\s\S]*?width: min\(1000px, calc\(100vw - 64px\)\);[^}]*--folder-overlap: min\(8vw, 96px\);[^}]*--folder-height: clamp\(500px, 60vw, 620px\);/,
     'desktop folder row should be bounded and centered within the page margins');
   for (const viewport of [761, 800, 1024, 1440, 1920, 2560]) {
     const rowWidth = Math.min(1000, viewport - 64);
-    const overlap = Math.min(viewport * .06, 72);
+    const overlap = Math.min(viewport * .08, 96);
     const innerWidth = rowWidth + 3 * overlap;
     const height = Math.min(620, Math.max(500, viewport * .6));
     const closedWidth = innerWidth / 5.3;
@@ -520,14 +520,14 @@ try {
     'registry details should follow the photo boundary in RTL');
   assert.match(localArchivePreviewCss, /\.profile-tab:not\(:last-child\):not\(\[aria-expanded="true"\]\) \.local-folder-technical \{[^}]*var\(--folder-overlap\)/,
     'registry details on closed folders should clear the overlapping edge');
-  assert.match(localArchivePreviewCss, /\.local-folder-specification \{[^}]*top: 32%;[^}]*writing-mode: vertical-rl;[^}]*pointer-events: none;/,
-    'technical microtype should be decorative and separate from the bottom barcode');
+  assert.match(localArchivePreviewCss, /\.local-folder-specification \{[^}]*top: 16px;[^}]*writing-mode: vertical-rl;[^}]*pointer-events: none;/,
+    'technical microtype should be decorative and remain above the centered title');
   assert.match(localArchivePreviewCss, /\.profile-tab\[aria-expanded="true"\] \.local-folder-specification \{\s*display: none;/,
     'expanded folder titles should not be obscured by decorative type');
   assert.match(localArchivePreviewCss, /@media \(max-width: 760px\) \{[\s\S]*?\.local-folder-specification \{\s*display: none;/,
     'narrow mobile folders should remain uncluttered');
-  assert.match(localArchivePreviewCss, /\.local-folder-detail \{[^}]*top: 32%;[^}]*writing-mode: vertical-rl;/,
-    'the subtle extra catalogue mark should stay away from the bottom barcode');
+  assert.match(localArchivePreviewCss, /\.local-folder-detail \{[^}]*top: 16px;[^}]*writing-mode: vertical-rl;/,
+    'the subtle extra catalogue mark should stay above the centered title');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber \{[^}]*inset-inline-end: var\(--folder-photo-width\);[^}]*flecked-paper\.png\?v=20261222a[^}]*background-size: 256px 256px;[^}]*background-position: var\(--folder-texture-position, 0px 0px\);[^}]*mix-blend-mode: soft-light;[^}]*opacity: \.65;/,
     'the supplied flecked paper should tile at a smaller scale with a per-folder offset');
   assert.match(localArchivePreviewCss, /\.local-folder-fiber::after \{[^}]*repeating-linear-gradient\(13deg,[\s\S]*?repeating-linear-gradient\(97deg,[\s\S]*?feTurbulence[\s\S]*?opacity: \.22;/,

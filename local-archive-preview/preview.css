@@ -575,11 +575,16 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     overflow-x: clip;
   }
 
-  /* Bound the row to the content grid instead of stretching across the monitor. */
+  /* Taller, narrower archive proportions on desktop, aligned with its heading. */
+  .local-archive-preview-page .profile-archive-heading,
+  .local-archive-preview-page .local-archive-panels .profile-tab-panel {
+    width: min(1000px, calc(100vw - 64px));
+  }
+
   .local-archive-preview-page .profile-tabs {
-    width: min(1200px, calc(100vw - 64px));
+    width: min(1000px, calc(100vw - 64px));
     --folder-overlap: min(6vw, 72px);
-    --folder-height: clamp(380px, 38vw, 460px);
+    --folder-height: clamp(500px, 60vw, 620px);
   }
 
   /* Leave room for the tab cut-out, title and barcode next to the photo. */
@@ -623,12 +628,6 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
   /* The next cover overlaps this edge; keep the printed marks in view. */
   .local-archive-preview-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]) :is(.local-folder-bottom-mark, .profile-tab-index) {
     inset-inline-end: calc(var(--folder-overlap) + 8px);
-  }
-}
-
-@media (max-width: 980px) and (min-width: 761px) {
-  .local-archive-preview-page .profile-tabs {
-    --folder-height: min(510px, 62vw);
   }
 }
 

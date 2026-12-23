@@ -140,6 +140,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
 .home-hero-copy > p { max-width: 34ch; margin-block-start: 26px; color: var(--ink-soft); font-size: 17px; line-height: 1.95; }
 .home-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 34px; }
 .home-hero-actions .button { min-height: 52px; padding-inline: 30px; }
+.home-hero-copy .home-edit-note { margin: 12px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.7; }
 
 .home-brand-visual { display: grid; justify-items: stretch; }
 .home-brand-art { width: 100%; margin: 0; overflow: hidden; aspect-ratio: 3 / 2; }

@@ -86,7 +86,12 @@ for (const language of ['ar', 'en']) {
         const technical = button.querySelector('.local-folder-technical');
         assert.equal(technical.attributes['aria-hidden'], 'true');
         assert.equal(technical.attributes.translate, 'no');
-        assert.equal(technical.children.length, 2);
+        assert.equal(technical.children.length, 3);
+        assert.equal(technical.children[2].textContent, 'SERIES / ARTS');
+        const stamp = button.querySelector('.local-folder-stamp');
+        assert.equal(stamp.attributes['aria-hidden'], 'true');
+        assert.equal(stamp.attributes.translate, 'no');
+        assert.equal(stamp.children.map((child) => child.textContent).join(' '), `ART MARKS ${String(['works', 'certificates', 'interviews', 'releases'].indexOf(kinds[index]) + 1).padStart(2, '0')}`);
         assert.equal(technical.children[0].textContent, `SET / ${categories[kinds[index]]}`);
         assert.match(technical.children[1].textContent, /^AM \/ 0[1-4]$/);
         assert.equal(button.querySelector('.local-folder-bottom-mark').attributes.translate, 'no');

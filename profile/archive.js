@@ -69,8 +69,24 @@ function decorateFolderButton(button) {
   type.textContent = `SET / ${visual.category}`;
   const registry = document.createElement('span');
   registry.textContent = `AM / ${visual.code.slice(-2)}`;
-  technical.append(type, registry);
+  const collectionMark = document.createElement('span');
+  collectionMark.textContent = 'SERIES / ARTS';
+  technical.append(type, registry, collectionMark);
   button.append(technical);
+
+  // Graphic archive seal only; it does not represent an artist's actual record.
+  const stamp = document.createElement('span');
+  stamp.className = 'local-folder-stamp';
+  stamp.setAttribute('aria-hidden', 'true');
+  stamp.setAttribute('translate', 'no');
+  const stampName = document.createElement('span');
+  stampName.textContent = 'ART';
+  const stampMark = document.createElement('span');
+  stampMark.textContent = 'MARKS';
+  const stampType = document.createElement('span');
+  stampType.textContent = visual.code.slice(-2);
+  stamp.append(stampName, stampMark, stampType);
+  button.append(stamp);
 
   if (kind === 'interviews') {
     const language = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'ar';

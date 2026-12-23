@@ -661,6 +661,8 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     width: min(var(--archive-desktop-width), calc(100vw - 64px));
     --folder-overlap: min(8vw, 96px);
     --folder-height: clamp(500px, 60vw, 620px);
+    margin-left: auto;
+    margin-right: 32px;
   }
 
   /* Sparse stacks need a smaller overlap so neighboring headings stay visible. */
@@ -668,6 +670,10 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     --folder-overlap: 0px;
   }
   .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child) {
+    --folder-overlap: min(9vw, 96px);
+  }
+  /* Keep the neighboring label readable while a folder is expanded. */
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child):has(> .profile-tab[aria-expanded="true"]) {
     --folder-overlap: min(6vw, 48px);
   }
   .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(3):last-child) {
@@ -765,6 +771,21 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
   }
   .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child) {
     width: min(560px, 100%);
+    /* Cover the curved cut-out of the neighboring folder on narrow screens. */
+    --folder-overlap: max(42px, 11vw);
+  }
+
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child):has(> .profile-tab[aria-expanded="true"]) {
+    --folder-overlap: 6vw;
+  }
+
+  .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child):has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) :is(.local-folder-bottom-mark, .profile-tab-index) {
+    left: auto;
+    right: 8px;
+  }
+  html[dir="rtl"] .local-archive-preview-page .profile-tabs:has(> .profile-tab:nth-child(2):last-child):has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) :is(.local-folder-bottom-mark, .profile-tab-index) {
+    left: 8px;
+    right: auto;
   }
 
   .local-archive-preview-page .profile-tabs > .profile-tab {

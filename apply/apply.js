@@ -1,4 +1,5 @@
-import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ce';
+import { artistEditFormChanges } from '../assets/js/artist-edit-model.js?v=20261209a';
+import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cf';
 import { loadApplicationCompletion, loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209ce';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
 
@@ -161,6 +162,7 @@ let applicationDraftRestoreFailed = false;
 const applicationDraftMissingInputs = new Set();
 let applicationDraftServiceEnabled = !window.SHEETS_WEB_APP_URL;
 let artistEditProfile = null;
+let artistEditSnapshot = null;
 let artistEditInterviewsAvailable = true;
 let artistEditReleasesAvailable = true;
 let artistEditLockKey = '';
@@ -177,6 +179,12 @@ const strings = {
     artistEditEyebrow: 'تعديل ملف فنان معتمد',
     artistEditTitle: 'اقترح تحديث ملفك الفني',
     artistEditIntro: 'يمكنك تحديث عدد المعارض وإضافة أعمال أو شهادات أو مشاركات إعلامية أو إصدارات. لا يمكنك تعديل العناصر المنشورة أو حذفها. تبقى الإضافات خاصة حتى تراجع الإدارة المقترح وتعتمده.',
+    artistEditFullIntro: 'يمكنك تعديل بياناتك وأعمالك المحفوظة أو إضافة الجديد. تبقى صورك وملفاتك كما هي، ولن تُنشر التغييرات قبل موافقة الإدارة.',
+    artistEditFullHint: 'تظهر بياناتك المحفوظة هنا. عدّل ما تريد وأرسل التغييرات للمراجعة.',
+    artistEditExistingFile: 'المرفق السابق محفوظ؛ لا تحتاج إلى إعادة رفعه.',
+    artistEditNoExistingFile: 'لا يوجد مرفق محفوظ لهذا العنصر.',
+    artistEditAmbiguous: 'يتعذر تعديل هذا العنصر تلقائيًا؛ تواصل مع الإدارة للمساعدة.',
+    artistEditExistingUnavailable: 'تعذر إرسال تصحيحات البيانات المحفوظة حاليًا. تواصل مع الإدارة.',
     artistEditExhibitionsHint: 'يمكنك تحديث عدد المعارض وإضافة مشاركات إعلامية أو أعمال أو شهادات أو إصدارات. لا يمكن تعديل البيانات الأساسية أو العناصر المنشورة من هذا الرابط.',
     artistEditLoading: 'جارٍ التحقق من رابط الدخول…',
     artistEditInvalid: 'رابط الدخول غير صالح أو لم يعد مفعّلًا. تواصل مع المسؤول لطلب رابط جديد.',
@@ -189,7 +197,7 @@ const strings = {
     artistEditNoChanges: 'لم تغيّر أي بيانات أو تضف عناصر جديدة.',
     artistEditSuccessEyebrow: 'وصل اقتراحك',
     artistEditSuccessTitle: 'شكرًا، استلمنا التعديلات',
-    artistEditSuccessText: 'لم تتغير بياناتك المنشورة بعد. ستظهر الإضافات بعد مراجعة الإدارة وموافقتها.',
+    artistEditSuccessText: 'لم تتغير بياناتك المنشورة بعد. ستظهر التغييرات بعد مراجعة الإدارة وموافقتها.',
     artistEditItemLimit: 'تجاوزت السعة المتاحة للظهور الإعلامي أو الإصدارات (حتى 500 من كل نوع). لا يوجد حد عددي ثابت للأعمال والشهادات، مع بقاء حدود حجم الملفات والتخزين الفعلي.',
     artistEditInterviewsUnavailable: 'لا يدعم رابط التعديل الحالي الحضور الإعلامي بعد. حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا.',
     artistEditReleasesUnavailable: 'لا يدعم رابط التعديل الحالي الإصدارات بعد. حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا.',
@@ -403,6 +411,12 @@ const strings = {
     artistEditEyebrow: 'Update an approved artist profile',
     artistEditTitle: 'Suggest updates to your profile',
     artistEditIntro: 'Update your exhibition count or add artworks, certificates, media appearances, and releases. Published items cannot be changed here. Additions stay private until the admin reviews and approves the proposal.',
+    artistEditFullIntro: 'Edit your saved profile and items or add new ones. Existing files stay in place, and changes are not published until approved.',
+    artistEditFullHint: 'Your saved information appears here. Edit what you need and send it for review.',
+    artistEditExistingFile: 'Your existing attachment is saved; there is no need to upload it again.',
+    artistEditNoExistingFile: 'There is no saved attachment for this item.',
+    artistEditAmbiguous: 'This item cannot be edited automatically; contact the team for help.',
+    artistEditExistingUnavailable: 'Changes to saved information cannot be submitted right now. Contact the team.',
     artistEditExhibitionsHint: 'Update your exhibition count or add media appearances, artworks, certificates, and releases. Profile details and published items cannot be changed through this link.',
     artistEditLoading: 'Checking your access link…',
     artistEditInvalid: 'This access link is invalid or no longer active. Ask the admin for a new link.',
@@ -821,7 +835,7 @@ function updateArtistEditCopy() {
   document.querySelector('#artist-edit-eyebrow').textContent = t('artistEditEyebrow');
   const name = artistEditProfile ? editLocalizedText(artistEditProfile.displayName) : '';
   document.querySelector('#artist-edit-title').textContent = name ? `${t('artistEditTitle')} — ${name}` : t('artistEditTitle');
-  document.querySelector('#artist-edit-message').textContent = t(artistEditMessageKey);
+  document.querySelector('#artist-edit-message').textContent = t(artistEditSnapshot && artistEditMessageKey === 'artistEditIntro' ? 'artistEditFullIntro' : artistEditMessageKey);
   const interviewsHint = document.querySelector('[data-i18n="interviewsHint"], [data-i18n="artistEditInterviewsUnavailable"]');
   if (interviewsHint && !artistEditInterviewsAvailable) {
     interviewsHint.dataset.i18n = 'artistEditInterviewsUnavailable';
@@ -832,10 +846,10 @@ function updateArtistEditCopy() {
     releasesHint.dataset.i18n = 'artistEditReleasesUnavailable';
     releasesHint.textContent = t('artistEditReleasesUnavailable');
   }
-  const detailsHint = document.querySelector('[data-i18n="artistDetailsHint"]');
+  const detailsHint = document.querySelector('[data-i18n="artistDetailsHint"], [data-i18n="artistEditExhibitionsHint"], [data-i18n="artistEditFullHint"]');
   if (detailsHint) {
-    detailsHint.dataset.i18n = 'artistEditExhibitionsHint';
-    detailsHint.textContent = t('artistEditExhibitionsHint');
+    detailsHint.dataset.i18n = artistEditSnapshot ? 'artistEditFullHint' : 'artistEditExhibitionsHint';
+    detailsHint.textContent = t(detailsHint.dataset.i18n);
   }
   editLockMessage.hidden = !artistEditLockKey;
   editLockMessage.textContent = artistEditLockKey ? t(artistEditLockKey) : '';
@@ -953,7 +967,9 @@ function setLanguage(lang, { syncDrafts = true, translateDrafts = true } = {}) {
   updateRequestCompletionCopy();
   applyDraftsToDom();
   const sourceLang = previousLang === lang ? (lang === 'ar' ? 'en' : 'ar') : previousLang;
-  if (translateDrafts) draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
+  // Never auto-fill empty translations of saved artist records: a language
+  // switch alone must not silently propose changes to published data.
+  if (translateDrafts && !artistEditSnapshot) draftTranslationPromise = draftTranslationPromise.then(() => translateMissingDrafts(lang, sourceLang));
   updateRepeatControls();
   updateDraftControls();
   updateBioCount();
@@ -1243,11 +1259,11 @@ function updateRepeatControls() {
   const releaseLimit = isArtistEditMode ? artistEditLimits.maxNewReleases : maxReleases;
   addWorkButton.disabled = false;
   addCertificateButton.disabled = false;
-  addInterviewButton.disabled = interviewCards.length >= interviewLimit;
-  addReleaseButton.disabled = releaseCards.length >= releaseLimit;
+  addInterviewButton.disabled = interviewCards.filter((card) => !card.dataset.artistExisting).length >= interviewLimit;
+  addReleaseButton.disabled = releaseCards.filter((card) => !card.dataset.artistExisting).length >= releaseLimit;
   workCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', formatItemNumber(index + 1));
-    card.querySelector('[data-remove]').disabled = card.dataset.completionExisting === 'true'
+    card.querySelector('[data-remove]').disabled = card.dataset.completionExisting === 'true' || card.dataset.artistExisting === 'true'
       || (!isArtistEditMode && workCards.length <= 1);
   });
   certificateCards.forEach((card, index) => {
@@ -1259,6 +1275,11 @@ function updateRepeatControls() {
   releaseCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('releaseNumber', formatItemNumber(index + 1));
   });
+  if (isArtistEditMode) {
+    [...certificateCards, ...interviewCards, ...releaseCards].forEach((card) => {
+      if (card.dataset.artistExisting === 'true') card.querySelector('[data-remove]').disabled = true;
+    });
+  }
   if (isRequestCompletionMode) {
     [...workCards, ...certificateCards, ...interviewCards, ...releaseCards].forEach((card) => {
       const removeButton = card.querySelector('[data-remove]');
@@ -1302,7 +1323,7 @@ addCertificateButton.addEventListener('click', () => {
 });
 addInterviewButton.addEventListener('click', () => {
   const limit = isArtistEditMode ? Math.min(maxInterviews, artistEditLimits.maxNewInterviews) : maxInterviews;
-  if (interviewsList.children.length >= limit) return;
+  if ([...interviewsList.children].filter((card) => !card.dataset.artistExisting).length >= limit) return;
   resetRetryableId();
   const card = createInterviewCard();
   interviewsList.append(card);
@@ -1311,7 +1332,7 @@ addInterviewButton.addEventListener('click', () => {
 });
 addReleaseButton.addEventListener('click', () => {
   const limit = isArtistEditMode ? Math.min(maxReleases, artistEditLimits.maxNewReleases) : maxReleases;
-  if (releasesList.children.length >= limit) return;
+  if ([...releasesList.children].filter((card) => !card.dataset.artistExisting).length >= limit) return;
   resetRetryableId();
   const card = createReleaseCard();
   releasesList.append(card);
@@ -1883,7 +1904,7 @@ async function removeApplicationDraft() {
 function validateBilingualFields() {
   syncDraftsFromDom();
   const missing = [...document.querySelectorAll('[data-lang-field][data-required-lang]')].filter((input) => {
-    if (input.disabled) return false;
+    if (input.disabled || (artistEditSnapshot && input.closest('[data-artist-existing]'))) return false;
     const key = fieldKey(input);
     return !['ar', 'en'].some((lang) => (contentDrafts[lang].get(key) || '').trim());
   });
@@ -1895,23 +1916,108 @@ function validateBilingualFields() {
   return false;
 }
 
+function artistExistingCards(list, className) {
+  return [...list.querySelectorAll(className)].filter((card) => card.dataset.artistExisting === 'true');
+}
+
+function populateArtistEditForm(editor) {
+  const items = editor.existingItems;
+  if (!editor.profileRevision || !items || !['works', 'certificates', 'interviews', 'releases'].every((kind) => Array.isArray(items[kind]))) {
+    throw new Error('artist-edit-snapshot-invalid');
+  }
+  // Reuse the original application form and its language-aware draft storage.
+  for (const name of ['displayNameAr', 'displayNameEn']) {
+    const input = form.elements.namedItem(name);
+    input.disabled = false; input.required = false; input.closest('.field').hidden = false;
+  }
+  for (const fieldName of ['city', 'specialty', 'bio']) {
+    const input = form.querySelector(`[data-lang-field="${fieldName}"]`);
+    input.disabled = false; input.removeAttribute('data-required-lang'); input.removeAttribute('aria-required'); input.closest('.field').hidden = false;
+  }
+  fillApplicationDraftForm({ profile: editor.profile, contact: {}, ...items }, { completionMode: true, preserveLanguage: true });
+  const sections = { works: [worksList, '.work-card-form'], certificates: [certificatesList, '.certificate-card-form'],
+    interviews: [interviewsList, '.interview-card-form'], releases: [releasesList, '.release-card-form'] };
+  for (const [kind, [list, selector]] of Object.entries(sections)) {
+    const cards = [...list.querySelectorAll(selector)];
+    cards.forEach((card, index) => {
+      const item = items[kind][index];
+      card.dataset.artistExisting = 'true';
+      card.dataset.existingIndex = String(index);
+      card.querySelector('[data-remove]').disabled = true;
+      card.querySelectorAll('[required]').forEach((input) => { input.required = false; });
+      // Older records may contain non-standard years or URLs. Preserve and show
+      // the original verbatim; validate the value only if it is changed.
+      for (const field of ['year', 'url']) {
+        const input = card.querySelector(`[data-field="${field}"]`);
+        if (!input) continue;
+        input.type = 'text';
+        input.removeAttribute('pattern');
+        if (field === 'year') input.inputMode = 'numeric';
+        input.value = String(item[field] ?? '');
+      }
+      const upload = card.querySelector('.upload-field');
+      if (upload) {
+        upload.hidden = true;
+        upload.querySelectorAll('input').forEach((input) => { input.disabled = true; });
+        const note = document.createElement('small');
+        note.dataset.i18n = item.fileAvailable ? 'artistEditExistingFile' : 'artistEditNoExistingFile';
+        note.textContent = t(note.dataset.i18n);
+        card.append(note);
+      }
+      if (!item.editable) {
+        card.querySelectorAll('input, textarea').forEach((input) => { input.disabled = true; });
+        const note = document.createElement('small');
+        note.dataset.i18n = 'artistEditAmbiguous'; note.textContent = t('artistEditAmbiguous'); card.append(note);
+      }
+    });
+  }
+  artistEditSnapshot = editor;
+  updateRepeatControls();
+}
+
+function collectExistingArtistDraft() {
+  const profile = {
+    displayName: { ar: form.elements.namedItem('displayNameAr').value, en: form.elements.namedItem('displayNameEn').value },
+    city: localizedProfileValue('city'), specialty: localizedProfileValue('specialty'), bio: localizedProfileValue('bio')
+  };
+  const definitions = {
+    works: [worksList, '.work-card-form', ['title', 'medium', 'description'], ['year']],
+    certificates: [certificatesList, '.certificate-card-form', ['title', 'issuer'], ['year']],
+    interviews: [interviewsList, '.interview-card-form', ['title'], ['url']],
+    releases: [releasesList, '.release-card-form', ['type', 'title', 'description'], ['url']]
+  };
+  const existingItems = {};
+  for (const [kind, [list, selector, localized, scalars]] of Object.entries(definitions)) {
+    existingItems[kind] = artistExistingCards(list, selector).map((card, index) => ({
+      order: artistEditSnapshot.existingItems[kind][index]?.order,
+      ...readLocalizedFields(card, localized),
+      ...Object.fromEntries(scalars.map((field) => [field, card.querySelector(`[data-field="${field}"]`).value]))
+    }));
+  }
+  return { profile, existingItems };
+}
+
 function buildArtistEditProfile() {
   return { exhibitionCount: Number(form.elements.namedItem('exhibitionCount').value) };
 }
 
 async function submitArtistEdit() {
-  const workCards = [...worksList.querySelectorAll('.work-card-form')];
-  const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
-  const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')];
-  const releaseCards = [...releasesList.querySelectorAll('.release-card-form')];
+  const workCards = [...worksList.querySelectorAll('.work-card-form')].filter((card) => !card.dataset.artistExisting);
+  const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')].filter((card) => !card.dataset.artistExisting);
+  const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')].filter((card) => !card.dataset.artistExisting);
+  const releaseCards = [...releasesList.querySelectorAll('.release-card-form')].filter((card) => !card.dataset.artistExisting);
   if (interviewCards.length > artistEditLimits.maxNewInterviews || releaseCards.length > artistEditLimits.maxNewReleases) {
     announce(t('artistEditItemLimit'), true);
     return;
   }
   const profile = buildArtistEditProfile();
   if (!profile) return;
+  let corrections = {};
+  try { if (artistEditSnapshot) corrections = artistEditFormChanges(artistEditSnapshot, collectExistingArtistDraft()); }
+  catch { announce(t('artistEditExistingUnavailable'), true); formStatus.focus(); return; }
+  const hasCorrections = Boolean(corrections.profileChanges) || Object.values(corrections.existingItemChanges || {}).some((items) => items.length);
   if (workCards.length === 0 && certificateCards.length === 0 && interviewCards.length === 0 && releaseCards.length === 0
-    && Number(profile.exhibitionCount) === Number(artistEditProfile?.exhibitionCount ?? 0)) {
+    && !hasCorrections && Number(profile.exhibitionCount) === Number(artistEditProfile?.exhibitionCount ?? 0)) {
     announce(t('artistEditNoChanges'), true);
     return;
   }
@@ -1955,6 +2061,7 @@ async function submitArtistEdit() {
       token: artistEditToken,
       changeId,
       profile,
+      ...corrections,
       works,
       certificates,
       interviews,
@@ -1973,7 +2080,8 @@ async function submitArtistEdit() {
     clearArtistEditSession();
   } catch (error) {
     const message = error instanceof Error ? error.message : t('unexpectedError');
-    if (message === 'application-item-limit') announce(t('artistEditItemLimit'), true);
+    if (message === 'artist-existing-edit-unavailable') announce(t('artistEditExistingUnavailable'), true);
+    else if (message === 'application-item-limit') announce(t('artistEditItemLimit'), true);
     else if (message === 'sheets-interviews-outdated') announce(t('artistEditInterviewsUnavailable'), true);
     else if (message === 'sheets-releases-outdated') announce(t('artistEditReleasesUnavailable'), true);
     else if (message === 'sheets-upload-protocol-outdated') announce(t('uploadProtocolOutdated'), true);
@@ -2036,6 +2144,9 @@ async function initializeArtistEdit() {
     const editor = await loadArtistEditor(artistEditRequestId, artistEditToken);
     artistEditMessageKey = 'artistEditIntro';
     artistEditProfile = editor.profile || {};
+    let capabilities = null;
+    try { capabilities = await loadSubmissionCapabilities(); } catch { /* Keep the existing add-only editor when capability checking fails. */ }
+    if (Number(capabilities?.artistExistingEditProtocol) === 1) populateArtistEditForm(editor);
     const counts = editor.counts || { works: 0, certificates: 0, interviews: 0, releases: 0 };
     const limits = editor.limits || {};
     artistEditInterviewsAvailable = Number.isSafeInteger(Number(limits.maxNewInterviews));

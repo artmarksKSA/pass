@@ -1,6 +1,7 @@
+import { artistEditComparisons } from '../assets/js/artist-edit-comparison.js?v=20261209a';
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readApplicationDrafts, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209an';
+import { createArtistEditLink, mapPendingArtistEdits, readApplicationDrafts, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ao';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -227,9 +228,11 @@ function renderArtistEditsNotice() {
       edit.certificates?.length ? `${edit.certificates.length} شهادة جديدة` : '',
       edit.interviews?.length ? `${edit.interviews.length} مقابلة جديدة` : '',
       edit.releases?.length ? `${edit.releases.length} إصدار جديد` : '',
-      'تحديث عدد المعارض'
-    ].filter(Boolean).join(' · ');
-    const reviewState = edit.status === 'approving' ? 'اعتماد غير مكتمل — أعد المحاولة' : 'بانتظار المراجعة';
+      artistEditComparisons(edit.profile, state.contentLang).hasCorrections ? 'تصحيح بيانات محفوظة' : '',
+      Number(edit.currentExhibitionCount ?? edit.baseExhibitionCount ?? app?.profile?.exhibitionCount ?? 0) !== Number(edit.profile?.exhibitionCount ?? 0) ? 'تحديث عدد المعارض' : ''
+    ].filter(Boolean).join(' · ') || 'تحديث الملف';
+    const reviewState = edit.correctionRecoveryRequired ? 'تعذر تأكيد الاعتماد — يلزم التحقق'
+      : edit.status === 'approving' ? 'اعتماد غير مكتمل — أعد المحاولة' : 'بانتظار المراجعة';
     return `<article class="artist-edit-notice-item"><div><strong>${escapeHtml(artistName)}</strong><span dir="ltr">${escapeHtml(edit.requestId || '')}</span><small>${escapeHtml(reviewState)} · ${escapeHtml(additions)}${edit.submittedAt ? ` · ${escapeHtml(edit.submittedAt)}` : ''}</small></div><button class="button button-secondary" type="button" data-open-artist-edit="${escapeHtml(edit.changeId || edit.id)}">مراجعة التعديل</button></article>`;
   }).join('');
 }
@@ -326,6 +329,14 @@ function renderEditComparison(label, currentValue, proposedValue) {
 function renderArtistEditReview(edit, app) {
   const current = app?.profile || {};
   const proposed = edit.profile || {};
+  const correctionReview = artistEditComparisons(proposed, state.contentLang);
+  const correctionMarkup = correctionReview.comparisons.map((item) => renderEditComparison(item.label, item.before, item.after)).join('');
+  const correctionTitle = state.contentLang === 'en' ? 'Changes to existing information' : 'تعديلات البيانات والعناصر المحفوظة';
+  const correctionNotReady = state.contentLang === 'en' ? 'Approval of existing-item corrections is not available yet.' : 'اعتماد تصحيحات البيانات المحفوظة غير متاح بعد.';
+  const recoveryNeeded = state.contentLang === 'en'
+    ? 'Approval could not be confirmed. Do not retry or reject it; contact the administrator to verify the spreadsheet.'
+    : 'تعذر تأكيد نتيجة الاعتماد. لا تُعد المحاولة ولا ترفض الطلب؛ تواصل مع المسؤول للتحقق من جدول البيانات.';
+  const correctionBlocked = correctionReview.hasCorrections && (!edit.correctionApprovalSupported || edit.correctionRecoveryRequired);
   const editWorks = Array.isArray(edit.works) ? edit.works : [];
   const editCertificates = Array.isArray(edit.certificates) ? edit.certificates : [];
   const editInterviews = Array.isArray(edit.interviews) ? edit.interviews : [];
@@ -343,12 +354,13 @@ function renderArtistEditReview(edit, app) {
     ? editReleases.map((item, index) => renderReviewItem(item, 'release', `edit-${index}`, { publishable: false })).join('')
     : '<p class="empty-review">لا توجد إصدارات جديدة ضمن هذا التعديل.</p>';
   const approvalInterrupted = edit.status === 'approving';
-  const reviewActions = `<button class="button button-primary" type="button" data-review-artist-edit="approve" data-change-id="${escapeHtml(edit.changeId || edit.id)}">${approvalInterrupted ? 'إعادة محاولة الاعتماد' : 'اعتماد التعديلات'}</button>${approvalInterrupted ? '' : `<button class="button button-danger" type="button" data-review-artist-edit="reject" data-change-id="${escapeHtml(edit.changeId || edit.id)}">رفض التعديل</button>`}`;
+  const reviewActions = `<button class="button button-primary" type="button" ${correctionBlocked ? 'disabled' : ''} data-review-artist-edit="approve" data-change-id="${escapeHtml(edit.changeId || edit.id)}">${approvalInterrupted ? 'إعادة محاولة الاعتماد' : 'اعتماد التعديلات'}</button>${approvalInterrupted ? '' : `<button class="button button-danger" type="button" data-review-artist-edit="reject" data-change-id="${escapeHtml(edit.changeId || edit.id)}">رفض التعديل</button>`}`;
   return `<section class="artist-edit-review" aria-labelledby="artist-edit-review-title" data-current-edit="${escapeHtml(edit.changeId || edit.id)}">
-    <header class="artist-edit-review-heading"><div><span class="eyebrow">${approvalInterrupted ? 'اعتماد غير مكتمل' : 'مقترح غير منشور'}</span><h3 id="artist-edit-review-title">مراجعة تعديل الفنان</h3><p>${approvalInterrupted ? 'توقّف الاعتماد قبل اكتماله. أعد المحاولة؛ ستظل الإضافات خاصة حتى يكتمل الاعتماد.' : 'لن تتغير بيانات الملف العام أو تُنشر الإضافات قبل اعتمادك.'}</p></div><span class="edit-id" dir="ltr">${escapeHtml(edit.changeId || edit.id)}</span></header>
+    <header class="artist-edit-review-heading"><div><span class="eyebrow">${approvalInterrupted ? 'اعتماد غير مكتمل' : 'مقترح غير منشور'}</span><h3 id="artist-edit-review-title">مراجعة تعديل الفنان</h3><p>${edit.correctionRecoveryRequired ? escapeHtml(recoveryNeeded) : approvalInterrupted ? 'توقّف الاعتماد قبل اكتماله. أعد المحاولة؛ ستظل الإضافات خاصة حتى يكتمل الاعتماد.' : 'لن تتغير بيانات الملف العام أو تُنشر الإضافات قبل اعتمادك.'}</p></div><span class="edit-id" dir="ltr">${escapeHtml(edit.changeId || edit.id)}</span></header>
     <div class="artist-edit-profile-changes">
       ${renderEditComparison('عدد المعارض', String(edit.currentExhibitionCount ?? edit.baseExhibitionCount ?? current.exhibitionCount ?? 0), String(proposed.exhibitionCount ?? 0))}
     </div>
+    ${correctionReview.hasCorrections ? `<div class="detail-section"><h4>${escapeHtml(correctionTitle)}</h4><div class="artist-edit-profile-changes">${correctionMarkup}</div>${correctionBlocked && !edit.correctionRecoveryRequired ? `<p class="edit-private-note">${escapeHtml(correctionNotReady)}</p>` : ''}</div>` : ''}
     <div class="detail-section"><h4>الأعمال الجديدة (${editWorks.length})</h4><div class="review-items">${workMarkup}</div></div>
     <div class="detail-section"><h4>الشهادات الجديدة (${editCertificates.length})</h4><div class="review-items">${certificateMarkup}</div><p class="edit-private-note">ستظهر بيانات الشهادات الوصفية بعد الاعتماد، أما الملفات المرفوعة فتبقى خاصة ولا تُنشر تلقائيًا.</p></div>
     <div class="detail-section"><h4>المقابلات الجديدة (${editInterviews.length})</h4><div class="review-items">${interviewMarkup}</div><p class="edit-private-note">تبقى المقابلات خاصة حتى الاعتماد؛ حدّد المقابلات التي تريد إظهارها في الملف العام.</p></div>
@@ -1133,12 +1145,16 @@ async function reviewPendingArtistEdit(button) {
   if (!changeId || !['approve', 'reject'].includes(decision) || !section) return;
   if (decision === 'reject' && !window.confirm('هل تريد رفض هذا التعديل؟ ستبقى بيانات الملف العام كما هي.')) return;
   const buttons = section.querySelectorAll('button');
+  const initialDisabled = [...buttons].map((item) => item.disabled);
+  const edit = state.pendingEdits.find((item) => (item.changeId || item.id) === changeId);
+  const reviewsCorrections = artistEditComparisons(edit?.profile, state.contentLang).hasCorrections;
   buttons.forEach((item) => { item.disabled = true; });
   try {
     const result = await reviewArtistEdit({
       key: storedKey(),
       changeId,
       decision,
+      correctionReviewVersion: reviewsCorrections ? 1 : undefined,
       note: section.querySelector('[data-artist-edit-note]')?.value.trim() || '',
       publishInterviewIds: [...section.querySelectorAll('[data-item-kind="interview"] [data-publish-file]:checked')]
         .map((input) => input.closest('[data-review-item]').dataset.itemId)
@@ -1149,8 +1165,14 @@ async function reviewPendingArtistEdit(button) {
       ? 'اعتُمد التعديل ونُشرت بياناته. بقيت ملفات الشهادات خاصة.'
       : 'رُفض التعديل؛ لم تتغير البيانات المنشورة.');
   } catch (error) {
-    announce(error instanceof Error ? error.message : 'تعذر حفظ قرار التعديل.', true);
-    buttons.forEach((item) => { item.disabled = false; });
+    if (reviewsCorrections && decision === 'approve') {
+      // A lost network response can hide a committed or in-flight operation.
+      // Keep controls disabled until the administrator reloads the dashboard.
+      announce('تعذر تأكيد نتيجة الاعتماد. حدّث اللوحة للتحقق، ولا تُعد المحاولة قبل ظهور الحالة.', true);
+    } else {
+      announce(error instanceof Error ? error.message : 'تعذر حفظ قرار التعديل.', true);
+      buttons.forEach((item, index) => { item.disabled = initialDisabled[index]; });
+    }
   }
 }
 

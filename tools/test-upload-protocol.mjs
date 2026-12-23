@@ -4,6 +4,7 @@ import { saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEd
 let state;
 let failNextBatch = false;
 let publicSocialsProtocol = 1;
+let artistExistingEditProtocol = 0;
 const postedPayloads = [];
 const jsonpWindow = {
   SHEETS_WEB_APP_URL: 'https://example.test/macros/s/test/exec',
@@ -21,7 +22,7 @@ globalThis.document = {
       const callback = params.get('callback');
       queueMicrotask(() => {
         const payload = params.get('action') === 'capabilities'
-          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1, publicSocialsProtocol, applicationDrafts: 1 }
+          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1, publicSocialsProtocol, artistExistingEditProtocol, applicationDrafts: 1 }
           : {
             ok: true,
             requestId: params.get('requestId'),
@@ -202,6 +203,20 @@ try {
   assert.equal(postedPayloads.length, 0, 'the app must stop before uploading when the endpoint lacks the public-socials protocol');
   publicSocialsProtocol = 1;
 
+  state = emptyState();
+  postedPayloads.length = 0;
+  const correctionRequest = { requestId: 'REQ-EDIT-SAFE', token: 'token', changeId: 'EDIT-SAFE-01', profile: { exhibitionCount: 1 },
+    profileChanges: { revision: 'revision', fields: { 'النبذة (عربي)': 'جديد' } }, works: [], certificates: [], workFiles: [], certificateFiles: [] };
+  await assert.rejects(submitArtistEditInChunks('https://example.test/macros/s/test/exec', correctionRequest), /artist-existing-edit-unavailable/,
+    'outdated deployments must not silently discard profile corrections');
+  assert.equal(postedPayloads.length, 0);
+  await assert.rejects(submitArtistEditInChunks('', correctionRequest), /artist-existing-edit-unavailable/,
+    'mock fallback must not silently discard profile corrections');
+  artistExistingEditProtocol = 1;
+  const correctionResult = await submitArtistEditInChunks('https://example.test/macros/s/test/exec', correctionRequest);
+  assert.equal(correctionResult.verified, true);
+  assert.deepEqual(postedPayloads.find((item) => item.action === 'artist-edit-start').profileChanges, correctionRequest.profileChanges);
+  artistExistingEditProtocol = 0;
   state = emptyState();
   postedPayloads.length = 0;
   const editResult = await submitArtistEditInChunks('https://example.test/macros/s/test/exec', {

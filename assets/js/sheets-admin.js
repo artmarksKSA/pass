@@ -185,7 +185,7 @@ export async function setArtistAccountActive({ key, requestId, active }) {
   return result;
 }
 
-export function reviewArtistEdit({ key, changeId, decision, note, publishInterviewIds = [] }) {
+export function reviewArtistEdit({ key, changeId, decision, note, publishInterviewIds = [], correctionReviewVersion }) {
   if (!window.SHEETS_WEB_APP_URL) {
     return localAdminRequest(`/api/admin/artist-edits/${encodeURIComponent(changeId)}`, {
       method: 'PATCH',
@@ -194,7 +194,7 @@ export function reviewArtistEdit({ key, changeId, decision, note, publishIntervi
     });
   }
   const publishInterviewSelection = interviewSelectionFromIds(publishInterviewIds, changeId, true);
-  return sheetRequest({ action: 'review-artist-edit', key, changeId, decision, note, publishInterviewSelection });
+  return sheetRequest({ action: 'review-artist-edit', key, changeId, decision, note, publishInterviewSelection, correctionReviewVersion });
 }
 
 function interviewSelectionFromIds(ids, prefix, editSelection = false) {
@@ -314,6 +314,8 @@ export function mapPendingArtistEdits(data) {
       status: edit['الحالة'] === 'جارٍ الاعتماد' ? 'approving' : 'pending',
       submittedAt: edit['تاريخ الإرسال'] || '',
       profile,
+      correctionApprovalSupported: Number(data?.artistExistingEditProtocol) === 1,
+      correctionRecoveryRequired: edit['تعذر تأكيد الاعتماد'] === true,
       works: editWorks,
       certificates: editCertificates,
       interviews: editInterviews,

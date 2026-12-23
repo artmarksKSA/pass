@@ -92,10 +92,14 @@ for (const language of ['ar', 'en']) {
         assert.equal(boundaryType.attributes['aria-hidden'], 'true');
         assert.equal(boundaryType.attributes.translate, 'no');
         assert.equal(boundaryType.children[0].textContent, 'ART . ARCHIVE');
-        assert.equal(boundaryType.children.length, 4);
-        assert.equal(boundaryType.children[1].textContent, 'ART MARKS . COLLECTION');
-        assert.equal(boundaryType.children[2].textContent, `SERIES . ${categories[kinds[index]]}`);
-        assert.equal(boundaryType.children[3].textContent, 'CREATIVE . INDEX');
+        assert.equal(boundaryType.children.length, 1);
+        const cornerCopy = button.querySelector('.local-folder-photo-copy');
+        assert.equal(cornerCopy.attributes['aria-hidden'], 'true');
+        assert.equal(cornerCopy.attributes.translate, 'no');
+        assert.equal(cornerCopy.children.length, 3);
+        assert.equal(cornerCopy.children[0].textContent, 'ART MARKS . COLLECTION');
+        assert.equal(cornerCopy.children[1].textContent, `SERIES . ${categories[kinds[index]]}`);
+        assert.equal(cornerCopy.children[2].textContent, 'CREATIVE . INDEX');
         assert.equal(button.querySelector('.local-folder-stamp'), null, 'the rejected circular seal must not appear');
         assert.equal(technical.children[0].textContent, `SET / ${categories[kinds[index]]}`);
         assert.match(technical.children[1].textContent, /^AM \/ 0[1-4]$/);

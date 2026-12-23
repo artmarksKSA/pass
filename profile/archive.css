@@ -1071,53 +1071,61 @@ html[dir="rtl"] .artist-profile-page .local-folder-surface::before {
 }
 
 
-/* Archive lettering crosses the photograph edge without covering the title. */
-.artist-profile-page .local-folder-boundary-type {
+/* A vertical title at the lower photo edge and horizontal catalog notes at
+   the physical top-left of the photograph, in either page direction. */
+.artist-profile-page .local-folder-boundary-type,
+.artist-profile-page .local-folder-photo-copy {
   position: absolute;
   z-index: 9;
-  top: 51%;
-  right: var(--folder-photo-width);
   display: none;
-  flex-direction: column-reverse;
-  gap: 5px;
-  transform: translateX(calc(100% - 12px));
   color: #f7f6f0;
-  line-height: 1;
-  writing-mode: vertical-rl;
   direction: ltr;
-  white-space: nowrap;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .6);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .65);
   pointer-events: none;
+}
+.artist-profile-page .local-folder-boundary-type {
+  bottom: 14px;
+  right: calc(var(--folder-photo-width) - 22px);
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  line-height: 1;
 }
 .artist-profile-page .local-folder-boundary-title {
   font-size: clamp(17px, 1.5vw, 22px);
   font-weight: 800;
   letter-spacing: .09em;
 }
-.artist-profile-page .local-folder-boundary-note {
+html[dir="rtl"] .artist-profile-page .local-folder-boundary-type {
+  right: auto;
+  left: calc(var(--folder-photo-width) - 22px);
+}
+.artist-profile-page .local-folder-photo-copy {
+  top: 16px;
+  left: calc(100% - var(--folder-photo-width) + 12px);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   font-size: clamp(8px, .72vw, 10px);
   font-weight: 700;
   letter-spacing: .1em;
+  line-height: 1.15;
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
 }
-html[dir="rtl"] .artist-profile-page .local-folder-boundary-type {
-  right: auto;
-  left: var(--folder-photo-width);
-  flex-direction: column;
-  transform: translateX(calc(-100% + 12px));
-}
-.artist-profile-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child .local-folder-boundary-type,
-.artist-profile-page .profile-tabs > .profile-tab[aria-expanded="true"] .local-folder-boundary-type {
+html[dir="rtl"] .artist-profile-page .local-folder-photo-copy { left: 12px; }
+.artist-profile-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child :is(.local-folder-boundary-type, .local-folder-photo-copy),
+.artist-profile-page .profile-tabs > .profile-tab[aria-expanded="true"] :is(.local-folder-boundary-type, .local-folder-photo-copy) {
   display: flex;
 }
 @media (max-width: 760px) {
-  .artist-profile-page .local-folder-boundary-type {
-    top: 49%;
-    gap: 3px;
-    transform: translateX(calc(100% - 8px));
-  }
+  .artist-profile-page .local-folder-boundary-type { bottom: 12px; right: calc(var(--folder-photo-width) - 16px); }
   .artist-profile-page .local-folder-boundary-title { font-size: clamp(12px, 3.3vw, 16px); }
-  .artist-profile-page .local-folder-boundary-note { font-size: clamp(7px, 1.9vw, 8px); }
-  html[dir="rtl"] .artist-profile-page .local-folder-boundary-type {
-    transform: translateX(calc(-100% + 8px));
+  html[dir="rtl"] .artist-profile-page .local-folder-boundary-type { left: calc(var(--folder-photo-width) - 16px); right: auto; }
+  .artist-profile-page .local-folder-photo-copy {
+    top: 12px;
+    left: calc(100% - var(--folder-photo-width) + 9px);
+    gap: 3px;
+    font-size: clamp(7px, 1.9vw, 8px);
   }
+  html[dir="rtl"] .artist-profile-page .local-folder-photo-copy { left: 9px; }
 }

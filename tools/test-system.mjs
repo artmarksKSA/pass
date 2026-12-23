@@ -656,7 +656,7 @@ try {
   }
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
   assert.match(applyHtml, /apply\.js\?v=20261209cr/);
-  assert.match(accessHtml, /access\.css\?v=20261209j/);
+  assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
@@ -720,8 +720,8 @@ try {
   assert.match(accessHtml, /name="referrer" content="no-referrer"/);
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
   assert.match(accessHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(accessHtml, /access\.js\?v=20261209d/);
-  assert.match(accessHtml, /access\.css\?v=20261209j/);
+  assert.match(accessHtml, /access\.js\?v=20261209e/);
+  assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(accessScript, /artist-login-request/);
   assert.match(accessScript, /artist-login-redeem/);
   assert.match(accessScript, /Number\(capabilities\.artistLogin\) !== 1/);

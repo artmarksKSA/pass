@@ -9,10 +9,10 @@
     <meta name="description" content="دخول آمن لاقتراح تحديث الملف الفني." />
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="stylesheet" href="../styles.css?v=20261209bm" />
-    <link rel="stylesheet" href="access.css?v=20261209j" />
+    <link rel="stylesheet" href="access.css?v=20261209k" />
     <title>دخول الفنان | بصمات فن</title>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="access.js?v=20261209d"></script>
+    <script type="module" src="access.js?v=20261209e"></script>
   </head>
   <body>
     <header class="site-header">
@@ -35,20 +35,24 @@
       <section class="access-card" aria-labelledby="access-title">
         <span class="eyebrow" data-copy="eyebrow">ملف فنان معتمد</span>
         <h1 id="access-title" data-copy="title">العودة إلى ملفك الفني</h1>
-        <p class="access-intro" data-copy="intro">أدخل البريد الإلكتروني المسجّل في طلبك المعتمد. سنرسل رابط دخول مؤقتًا إلى هذا البريد، من دون الكشف عمّا إذا كان مسجلًا لدينا.</p>
+        <p class="access-intro" data-copy="intro">اكتب بريدك الإلكتروني المسجّل، وسنرسل لك رسالة لفتح صفحة التعديل.</p>
 
         <form id="login-form" class="access-form">
           <label for="email" data-copy="emailLabel">البريد الإلكتروني المسجّل</label>
           <input id="email" name="email" type="email" maxlength="140" autocomplete="email" required inputmode="email" dir="ltr" placeholder="name@example.com" />
-          <button id="request-button" class="button button-primary" type="submit" data-copy="requestButton">إرسال رابط دخول مؤقت</button>
+          <button id="request-button" class="button button-primary" type="submit" data-copy="requestButton">إرسال رسالة الدخول</button>
           <small data-copy="privacy">الرابط صالح لمدة 10 دقائق، ويُستخدم مرة واحدة. لن تُنشر التعديلات إلا بعد موافقة الإدارة.</small>
         </form>
 
         <section id="sent-panel" class="access-step access-sent" hidden aria-labelledby="sent-title">
           <h2 id="sent-title" tabindex="-1" data-copy="sentTitle">الخطوة التالية: افتح بريدك الإلكتروني</h2>
-          <p data-copy="sentInstructions">إذا كان البريد مرتبطًا بملف فنان معتمد، سيصلك رابط الدخول خلال قليل. افتح الرسالة واضغط على الرابط للانتقال إلى نموذج التعديل.</p>
-          <p data-copy="sentCheck">لم تجد الرسالة؟ انتظر قليلًا، وتحقق أيضًا من مجلد الرسائل غير المرغوب فيها. الرابط صالح لمدة 10 دقائق من إرساله.</p>
-          <button id="try-another-email" class="button button-primary" type="button" data-copy="tryAnother">إدخال البريد مرة أخرى</button>
+          <p class="access-next-step" data-copy="sentInstructions">افتح رسالة «بصمات فن» في بريدك، ثم اضغط على رابط الدخول داخلها. ستفتح صفحة التعديل تلقائيًا.</p>
+          <p data-copy="sentNote">تُرسل الرسالة إلى البريد المسجّل في ملف فنان معتمد. رابط الدخول صالح لمدة 10 دقائق.</p>
+          <details class="access-help">
+            <summary data-copy="helpTitle">لم تصلك الرسالة؟</summary>
+            <p data-copy="sentCheck">تحقق من مجلد الرسائل غير المرغوب فيها ومن كتابة بريدك المسجّل بشكل صحيح.</p>
+            <button id="try-another-email" class="button button-primary" type="button" data-copy="tryAnother">التحقق من البريد وإعادة المحاولة</button>
+          </details>
         </section>
 
         <section id="profiles-panel" class="access-step" hidden aria-labelledby="profiles-title">

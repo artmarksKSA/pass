@@ -1063,13 +1063,13 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
   border: 0;
   background: transparent;
   box-shadow: none;
-  --folder-shadow: drop-shadow(0 2px 2px rgba(0, 0, 0, .18)) drop-shadow(-3px 6px 9px rgba(0, 0, 0, .21));
+  --folder-shadow: drop-shadow(0 2px 2px rgba(0, 0, 0, .32)) drop-shadow(-4px 7px 7px rgba(0, 0, 0, .44));
   filter: var(--folder-shadow);
   pointer-events: none;
 }
 html[dir="rtl"] .local-archive-preview-page .profile-tabs > .profile-tab:has(> .local-folder-surface) {
   clip-path: none;
-  --folder-shadow: drop-shadow(0 2px 2px rgba(0, 0, 0, .18)) drop-shadow(3px 6px 9px rgba(0, 0, 0, .21));
+  --folder-shadow: drop-shadow(0 2px 2px rgba(0, 0, 0, .32)) drop-shadow(4px 7px 7px rgba(0, 0, 0, .44));
 }
 .local-archive-preview-page .profile-tabs > .profile-tab:has(> .local-folder-surface):hover[aria-expanded="false"] {
   filter: brightness(1.05) var(--folder-shadow);

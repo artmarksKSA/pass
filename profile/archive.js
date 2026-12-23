@@ -79,7 +79,16 @@ function decorateFolderButton(button) {
   boundaryType.className = 'local-folder-boundary-type';
   boundaryType.setAttribute('aria-hidden', 'true');
   boundaryType.setAttribute('translate', 'no');
-  boundaryType.textContent = 'ART / ARCHIVE';
+  const boundaryTitle = document.createElement('span');
+  boundaryTitle.className = 'local-folder-boundary-title';
+  boundaryTitle.textContent = 'ART . ARCHIVE';
+  boundaryType.append(boundaryTitle);
+  for (const text of ['ART MARKS . COLLECTION', `SERIES . ${visual.category}`, 'CREATIVE . INDEX']) {
+    const line = document.createElement('span');
+    line.className = 'local-folder-boundary-note';
+    line.textContent = text;
+    boundaryType.append(line);
+  }
   button.append(boundaryType);
 
   if (kind === 'interviews') {

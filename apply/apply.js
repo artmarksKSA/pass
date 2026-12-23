@@ -181,6 +181,7 @@ const strings = {
     artistEditIntro: 'يمكنك تحديث عدد المعارض وإضافة أعمال أو شهادات أو مشاركات إعلامية أو إصدارات. لا يمكنك تعديل العناصر المنشورة أو حذفها. تبقى الإضافات خاصة حتى تراجع الإدارة المقترح وتعتمده.',
     artistEditFullIntro: 'يمكنك تعديل بياناتك وأعمالك المحفوظة أو إضافة الجديد. تبقى صورك وملفاتك كما هي، ولن تُنشر التغييرات قبل موافقة الإدارة.',
     artistEditFullHint: 'تظهر بياناتك المحفوظة هنا. عدّل ما تريد وأرسل التغييرات للمراجعة.',
+    artistEditSocialsReadOnly: 'تظهر روابط التواصل المحفوظة للمراجعة فقط؛ لتعديلها تواصل مع الإدارة.',
     artistEditExistingFile: 'المرفق السابق محفوظ؛ لا تحتاج إلى إعادة رفعه.',
     artistEditNoExistingFile: 'لا يوجد مرفق محفوظ لهذا العنصر.',
     artistEditAmbiguous: 'يتعذر تعديل هذا العنصر تلقائيًا؛ تواصل مع الإدارة للمساعدة.',
@@ -413,6 +414,7 @@ const strings = {
     artistEditIntro: 'Update your exhibition count or add artworks, certificates, media appearances, and releases. Published items cannot be changed here. Additions stay private until the admin reviews and approves the proposal.',
     artistEditFullIntro: 'Edit your saved profile and items or add new ones. Existing files stay in place, and changes are not published until approved.',
     artistEditFullHint: 'Your saved information appears here. Edit what you need and send it for review.',
+    artistEditSocialsReadOnly: 'Saved contact links are shown for review only. Contact the team to change them.',
     artistEditExistingFile: 'Your existing attachment is saved; there is no need to upload it again.',
     artistEditNoExistingFile: 'There is no saved attachment for this item.',
     artistEditAmbiguous: 'This item cannot be edited automatically; contact the team for help.',
@@ -1935,6 +1937,17 @@ function populateArtistEditForm(editor) {
     input.disabled = false; input.removeAttribute('data-required-lang'); input.removeAttribute('aria-required'); input.closest('.field').hidden = false;
   }
   fillApplicationDraftForm({ profile: editor.profile, contact: {}, ...items }, { completionMode: true, preserveLanguage: true });
+  // The current server protocol does not accept corrections to social links.
+  // Show their saved values but never allow edits that would be silently lost.
+  const contactSection = form.querySelector('.contact-section');
+  const socialsField = form.querySelector('.socials-field');
+  if (contactSection && socialsField) {
+    contactSection.hidden = false;
+    socialsField.hidden = false;
+    socialsField.querySelectorAll('input').forEach((input) => { input.disabled = false; input.readOnly = true; });
+    const headingHint = contactSection.querySelector('.section-heading p');
+    if (headingHint) { headingHint.dataset.i18n = 'artistEditSocialsReadOnly'; headingHint.textContent = t('artistEditSocialsReadOnly'); }
+  }
   const sections = { works: [worksList, '.work-card-form'], certificates: [certificatesList, '.certificate-card-form'],
     interviews: [interviewsList, '.interview-card-form'], releases: [releasesList, '.release-card-form'] };
   for (const [kind, [list, selector]] of Object.entries(sections)) {

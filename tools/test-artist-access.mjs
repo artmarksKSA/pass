@@ -6,6 +6,8 @@ const source = await readFile(new URL('../artist-access/access.js', import.meta.
 const html = await readFile(new URL('../artist-access/index.html', import.meta.url), 'utf8');
 assert.match(html, /<details class="access-help">[\s\S]*id="try-another-email"/, 'retry should be available only as help, not the primary next step');
 assert.match(html, /ستفتح صفحة التعديل تلقائيًا/);
+assert.match(html, /data-copy="sentNote">[^<]*الرسائل غير المرغوب فيها/, 'the spam folder reminder must be visible without opening help');
+assert.match(source, /sentNote: 'The email may be in your spam or junk folder/);
 const token = 'a'.repeat(64);
 const session = 'b'.repeat(64);
 const profile = (id) => ({ requestId: id, displayName: { ar: 'فنان', en: 'Artist' }, cardNumber: id });

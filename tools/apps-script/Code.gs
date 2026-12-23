@@ -1437,6 +1437,22 @@ function setRequestPublicMedia_(requestId, publicAccess) {
   return { attempted, failures };
 }
 
+// Orders are only usable as edit targets when unique and well-formed. Keep a
+// revision of the whole row for later concurrency checks, including file data;
+// neither the private file URL nor the row itself is returned to the browser.
+function artistItemReferences_(kind, rows) {
+  const orderHeader = { works: 'ترتيب العمل', certificates: 'ترتيب الشهادة', interviews: 'ترتيب المقابلة', releases: 'ترتيب الإصدار' }[kind];
+  if (!orderHeader || !HEADERS[kind]) throw new Error('artist-edit-item-kind-invalid');
+  const counts = new Map();
+  rows.forEach((row) => { const order = String(row[orderHeader] || '').trim(); counts.set(order, (counts.get(order) || 0) + 1); });
+  return rows.map((row) => {
+    const order = String(row[orderHeader] || '').trim();
+    const editable = /^[1-9][0-9]*$/.test(order) && Number.isSafeInteger(Number(order)) && counts.get(order) === 1;
+    const snapshot = HEADERS[kind].map((header) => String(row[header] == null ? '' : row[header]));
+    return { order, editable, revision: editable ? editTokenHash_(JSON.stringify([kind, snapshot])) : '' };
+  });
+}
+
 function artistEditor_(params) {
   const auth = validateArtistEditToken_(params.requestId, params.token);
   if (!auth.ok) return reply_(params, auth);
@@ -1445,6 +1461,8 @@ function artistEditor_(params) {
   const certificates = visibleItemsForRequest_('certificates', request['رقم الطلب']);
   const interviews = visibleItemsForRequest_('interviews', request['رقم الطلب']);
   const releases = visibleItemsForRequest_('releases', request['رقم الطلب']);
+  const refs = { works: artistItemReferences_('works', works), certificates: artistItemReferences_('certificates', certificates),
+    interviews: artistItemReferences_('interviews', interviews), releases: artistItemReferences_('releases', releases) };
   const pendingEdit = readSheet_(TABS.edits, HEADERS.edits).find((edit) => edit['رقم الطلب'] === request['رقم الطلب']
     && ['جارٍ الرفع', 'بانتظار الموافقة', 'جارٍ الاعتماد'].includes(edit['الحالة'])) || null;
   const pendingExhibitions = String(pendingEdit?.['عدد المعارض قبل التعديل'] || '').trim();
@@ -1461,7 +1479,21 @@ function artistEditor_(params) {
       specialty: bilingual_(request['التخصص (عربي)'], request['التخصص (إنجليزي)']),
       bio: bilingual_(request['النبذة (عربي)'], request['النبذة (إنجليزي)']),
       exhibitionCount,
+      imageAvailable: Boolean(request['صورة الفنان']),
       socials: parseSocials_(request['روابط التواصل'])
+    },
+    // Authenticated only: preserve originals on the server, never expose Drive URLs.
+    existingItems: {
+      works: works.map((row, index) => ({ ...refs.works[index], title: bilingual_(row['العنوان (عربي)'], row['العنوان (إنجليزي)']),
+        year: String(row['السنة'] || ''), medium: bilingual_(row['الوسيط (عربي)'], row['الوسيط (إنجليزي)']),
+        description: bilingual_(row['الوصف (عربي)'], row['الوصف (إنجليزي)']), fileAvailable: Boolean(row['رابط الصورة']) })),
+      certificates: certificates.map((row, index) => ({ ...refs.certificates[index], title: bilingual_(row['العنوان (عربي)'], row['العنوان (إنجليزي)']),
+        issuer: bilingual_(row['الجهة (عربي)'], row['الجهة (إنجليزي)']), year: String(row['السنة'] || ''), fileAvailable: Boolean(row['رابط الملف']) })),
+      interviews: interviews.map((row, index) => ({ ...refs.interviews[index], id: String(row['معرف المقابلة'] || ''),
+        title: bilingual_(row['العنوان (عربي)'], row['العنوان (إنجليزي)']), url: String(row['الرابط'] || ''), public: row['النشر للعامة'] === 'نعم' })),
+      releases: releases.map((row, index) => ({ ...refs.releases[index], id: String(row['معرف الإصدار'] || ''),
+        type: bilingual_(row['النوع (عربي)'], row['النوع (إنجليزي)']), title: bilingual_(row['العنوان (عربي)'], row['العنوان (إنجليزي)']),
+        description: bilingual_(row['الوصف (عربي)'], row['الوصف (إنجليزي)']), url: String(row['الرابط'] || ''), public: row['النشر للعامة'] === 'نعم' }))
     },
     counts: { works: works.length, certificates: certificates.length, interviews: interviews.length, releases: releases.length },
     limits: {

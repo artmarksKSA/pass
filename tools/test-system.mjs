@@ -720,7 +720,7 @@ try {
   assert.match(accessHtml, /name="referrer" content="no-referrer"/);
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
   assert.match(accessHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(accessHtml, /access\.js\?v=20261209a/);
+  assert.match(accessHtml, /access\.js\?v=20261209b/);
   assert.match(accessHtml, /access\.css\?v=20261209i/);
   assert.match(accessScript, /artist-login-request/);
   assert.match(accessScript, /artist-login-redeem/);

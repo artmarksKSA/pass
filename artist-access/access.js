@@ -5,13 +5,11 @@ const copy = {
     intro: 'أدخل البريد الإلكتروني المسجّل في طلبك المعتمد. سنرسل رابط دخول مؤقتًا إلى هذا البريد، من دون الكشف عمّا إذا كان مسجلًا لدينا.',
     emailLabel: 'البريد الإلكتروني المسجّل', requestButton: 'إرسال رابط دخول مؤقت',
     privacy: 'الرابط صالح لمدة 10 دقائق، ويُستخدم مرة واحدة. لن تُنشر التعديلات إلا بعد موافقة الإدارة.',
-    linkTitle: 'وصل رابط الدخول',
-    linkCopy: 'اضغط للمتابعة والتحقق من الرابط. لن تُرسل بيانات الملف أو تغيّر قبل موافقتك.',
-    continueButton: 'التحقق والمتابعة', profilesTitle: 'اختر الملف الذي تريد تحديثه',
+    profilesTitle: 'اختر الملف الذي تريد تحديثه',
     profilesCopy: 'اختر بطاقة الفنان لفتح نموذج الاقتراحات.',
     backHome: 'العودة إلى الرئيسية',
     sending: 'جارٍ إرسال الطلب…', genericSent: 'إذا كان البريد مرتبطًا بملف فنان معتمد، فسيصلك رابط مؤقت قريبًا. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
-    unavailable: 'تعذر الاتصال بخدمة الدخول الآن. تحقق من اتصالك ثم أعد المحاولة.',
+    unavailable: 'تعذر إكمال الدخول. تحقق من اتصالك ثم اطلب رابطًا جديدًا بالبريد المسجّل.',
     notDeployed: 'خدمة الدخول المؤقت غير مفعّلة بعد. تواصل مع الإدارة لطلب رابط تعديل خاص.',
     checking: 'جارٍ التحقق من الرابط…',
     invalidLink: 'هذا الرابط غير صالح أو انتهت صلاحيته أو استُخدم من قبل. اطلب رابطًا جديدًا بالبريد المسجّل.',
@@ -25,13 +23,11 @@ const copy = {
     intro: 'Enter the email address on your approved application. We will send a temporary sign-in link if it matches, without revealing whether an address is registered.',
     emailLabel: 'Registered email address', requestButton: 'Email me a sign-in link',
     privacy: 'The link expires in 10 minutes and works once. Proposed changes stay unpublished until approved by the team.',
-    linkTitle: 'Your sign-in link is ready',
-    linkCopy: 'Continue to verify the link. No profile information will be sent or changed until you choose to proceed.',
-    continueButton: 'Verify and continue', profilesTitle: 'Choose the profile to update',
+    profilesTitle: 'Choose the profile to update',
     profilesCopy: 'Select an artist card to open the proposal form.',
     backHome: 'Back to home',
     sending: 'Sending your request…', genericSent: 'If this email matches an approved artist profile, a temporary link will arrive shortly. Check your inbox and spam folder.',
-    unavailable: 'The sign-in service could not be reached. Check your connection and try again.',
+    unavailable: 'Sign-in could not be completed. Check your connection and request a new link.',
     notDeployed: 'Email sign-in has not been enabled yet. Contact the team for a private edit link.',
     checking: 'Verifying the link…',
     invalidLink: 'This link is invalid, expired, or already used. Request a new link with your registered email.',
@@ -46,8 +42,7 @@ const pendingChoiceKey = 'basamat.artist-access-choice.v1';
 const form = document.querySelector('#login-form');
 const emailInput = document.querySelector('#email');
 const requestButton = document.querySelector('#request-button');
-const linkPanel = document.querySelector('#link-panel');
-const continueButton = document.querySelector('#continue-button');
+const accessIntro = document.querySelector('.access-intro');
 const profilesPanel = document.querySelector('#profiles-panel');
 const profilesList = document.querySelector('#profiles-list');
 const statusLine = document.querySelector('#access-status');
@@ -118,6 +113,7 @@ function jsonpRequest(params, timeout = 15000) {
       cleanup();
       reject(new Error('sign-in-timeout'));
     }, timeout);
+    script.referrerPolicy = 'no-referrer';
     script.src = endpoint.toString();
     document.head.append(script);
   });
@@ -211,6 +207,8 @@ function openEditor(profile) {
     }));
     sessionStorage.removeItem(pendingChoiceKey);
   } catch {
+    form.hidden = false;
+    accessIntro.hidden = false;
     setStatus('sessionUnavailable', true);
     return;
   }
@@ -237,18 +235,13 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-continueButton.addEventListener('click', async () => {
-  if (!loginToken) {
-    setStatus('invalidLink', true);
-    linkPanel.hidden = true;
-    form.hidden = false;
-    return;
-  }
-  continueButton.disabled = true;
+async function finishLogin(token) {
+  form.hidden = true;
+  profilesPanel.hidden = true;
+  accessIntro.hidden = true;
   setStatus('checking');
   try {
-    const result = await redeemLoginToken(loginToken);
-    loginToken = '';
+    const result = await redeemLoginToken(token);
     if (!result?.ok || !/^[A-Fa-f0-9]{64}$/.test(String(result.sessionToken || ''))
       || !Array.isArray(result.profiles) || result.profiles.length === 0) {
       throw new Error('sign-in-link-invalid');
@@ -256,9 +249,11 @@ continueButton.addEventListener('click', async () => {
     artistSession = result.sessionToken;
     profileChoices = result.profiles.filter((profile) => profile && profile.requestId);
     if (!profileChoices.length) throw new Error('sign-in-link-invalid');
+    if (profileChoices.length === 1) {
+      openEditor(profileChoices[0]);
+      return;
+    }
     savePendingChoice();
-    form.hidden = true;
-    linkPanel.hidden = true;
     profilesPanel.hidden = false;
     setStatus('');
     renderProfiles();
@@ -267,12 +262,12 @@ continueButton.addEventListener('click', async () => {
     else if (error?.message === 'sign-in-preview-disabled') setStatus('previewUnavailable', true);
     else if (error?.message === 'sign-in-network-error' || error?.message === 'sign-in-timeout') setStatus('unavailable', true);
     else setStatus('invalidLink', true);
-    linkPanel.hidden = true;
     form.hidden = false;
+    accessIntro.hidden = false;
   } finally {
-    continueButton.disabled = false;
+    loginToken = '';
   }
-});
+}
 
 document.querySelectorAll('[data-set-language]').forEach((button) => {
   button.addEventListener('click', () => setLanguage(button.dataset.setLanguage));
@@ -286,13 +281,14 @@ setLanguage(currentLanguage);
 
 try {
   const pending = JSON.parse(sessionStorage.getItem(pendingChoiceKey) || 'null');
-  if (pending && Array.isArray(pending.profiles) && Number(pending.savedAt) > Date.now() - 55 * 60 * 1000) {
+  if (!location.hash && pending && Array.isArray(pending.profiles) && Number(pending.savedAt) > Date.now() - 55 * 60 * 1000) {
     artistSession = String(pending.token || '');
     profileChoices = pending.profiles;
     if (/^[A-Fa-f0-9]{64}$/.test(artistSession) && profileChoices.length) {
       form.hidden = true;
-      profilesPanel.hidden = false;
-      renderProfiles();
+      accessIntro.hidden = true;
+      if (profileChoices.length === 1) openEditor(profileChoices[0]);
+      else { profilesPanel.hidden = false; renderProfiles(); }
     }
   } else {
     sessionStorage.removeItem(pendingChoiceKey);
@@ -306,8 +302,7 @@ if (location.hash) {
 if (fragment) {
   loginToken = fragment;
   if (/^[A-Fa-f0-9]{64}$/.test(loginToken)) {
-    form.hidden = true;
-    linkPanel.hidden = false;
+    void finishLogin(loginToken);
   } else {
     setStatus('invalidLink', true);
   }

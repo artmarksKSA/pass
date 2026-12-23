@@ -27,3 +27,11 @@ html[dir="ltr"] .access-status { text-align: left; }
   .access-form .button, .access-step > .button { width: 100%; }
   .access-profile { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
+
+.access-home[hidden], .access-loading[hidden] { display: none; }
+.access-sent p { color: var(--ink); font-size: 17px; line-height: 1.9; }
+.access-sent .button { min-height: 52px; }
+.access-loading { height: 8px; overflow: hidden; border-radius: 8px; background: #d6e2dc; }
+.access-loading span { display: block; width: 36%; height: 100%; border-radius: inherit; background: #075c46; animation: access-loading 1.5s ease-in-out infinite alternate; }
+@keyframes access-loading { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
+@media (prefers-reduced-motion: reduce) { .access-loading span { animation: none; width: 100%; } }

@@ -1154,56 +1154,59 @@ function requestArtistLogin_(body) {
   return json_({ ok: true });
 }
 
+// Fixed, non-identifying diagnostics are private to Apps Script execution logs.
+function rejectArtistLogin_(params, reason) {
+  const allowed = ['invalid-format', 'link-missing', 'link-data-invalid', 'profile-unavailable'];
+  if (allowed.includes(reason)) {
+    try { console.log('artist-login-rejected: ' + reason); } catch (ignored) { /* Do not block sign-in. */ }
+  }
+  return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
+}
+
 function redeemArtistLogin_(params) {
   const token = String(params.token || '').trim();
-  if (!/^[A-Fa-f0-9]{64}$/.test(token)) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
-
+  if (!/^[A-Fa-f0-9]{64}$/.test(token)) return rejectArtistLogin_(params, 'invalid-format');
   const cache = CacheService.getScriptCache();
   const cacheKey = artistLoginLinkCacheKey_(token);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
-  let raw = '';
+  if (!lock.tryLock(10000)) return reply_(params, { ok: false, error: 'artist-login-unavailable' });
+  let sessionKey = '';
   try {
-    raw = cache.get(cacheKey) || '';
-    if (raw) cache.remove(cacheKey);
+    const raw = cache.get(cacheKey) || '';
+    if (!raw) return rejectArtistLogin_(params, 'link-missing');
+    let linkData;
+    try { linkData = JSON.parse(raw); } catch (error) { return rejectArtistLogin_(params, 'link-data-invalid'); }
+    const requestIds = Array.isArray(linkData.requestIds) ? linkData.requestIds.slice(0, 100) : [];
+    const emailHash = String(linkData.emailHash || '');
+    const versions = linkData.versions && typeof linkData.versions === 'object' ? linkData.versions : {};
+    if (!requestIds.length || !emailHash) return rejectArtistLogin_(params, 'link-data-invalid');
+    const records = readSheet_(TABS.requests, HEADERS.requests);
+    const byId = new Map(records.map((request) => [request['رقم الطلب'], request]));
+    const approvedRequests = requestIds.map((id) => byId.get(id)).filter((request) => request
+      && request['الحالة'] === 'معتمد' && requestAccountIsActive_(request)
+      && Object.prototype.hasOwnProperty.call(versions, request['رقم الطلب'])
+      && Number(versions[request['رقم الطلب']]) === artistAccessVersion_(request['رقم الطلب'])
+      && editTokenHash_(String(request['البريد'] || '').trim().toLowerCase()) === emailHash);
+    if (!approvedRequests.length) return rejectArtistLogin_(params, 'profile-unavailable');
+    const sessionToken = newArtistAccessToken_();
+    const approvedIds = approvedRequests.map((request) => request['رقم الطلب']);
+    const approvedVersions = Object.fromEntries(approvedIds.map((id) => [id, artistAccessVersion_(id)]));
+    sessionKey = artistEditSessionCacheKey_(sessionToken);
+    cache.put(sessionKey, JSON.stringify({ requestIds: approvedIds, emailHash, versions: approvedVersions }), ARTIST_LOGIN_SESSION_TTL_SECONDS);
+    // Consume the single-use link only once validation and session creation succeed.
+    // The lock covers both operations so concurrent redemptions cannot both succeed.
+    cache.remove(cacheKey);
+    return reply_(params, { ok: true, sessionToken, profiles: approvedRequests.map((request) => ({
+      requestId: request['رقم الطلب'], cardNumber: request['رقم البطاقة'] || '',
+      displayName: bilingual_(request['الاسم (عربي)'], request['الاسم (إنجليزي)'])
+    })) });
+  } catch (error) {
+    if (sessionKey) { try { cache.remove(sessionKey); } catch (ignored) { /* TTL limits any orphaned session. */ } }
+    logArtistLoginFailure_('redeem', error);
+    return reply_(params, { ok: false, error: 'artist-login-unavailable' });
   } finally {
     lock.releaseLock();
   }
-  if (!raw) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
-
-  let linkData;
-  try { linkData = JSON.parse(raw); } catch (error) { return reply_(params, { ok: false, error: 'artist-login-link-invalid' }); }
-  const requestIds = Array.isArray(linkData.requestIds) ? linkData.requestIds.slice(0, 100) : [];
-  const emailHash = String(linkData.emailHash || '');
-  const versions = linkData.versions && typeof linkData.versions === 'object' ? linkData.versions : {};
-  if (!requestIds.length || !emailHash) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
-  const records = readSheet_(TABS.requests, HEADERS.requests);
-  const byId = new Map(records.map((request) => [request['رقم الطلب'], request]));
-  const approvedRequests = requestIds.map((id) => byId.get(id)).filter((request) => request
-    && request['الحالة'] === 'معتمد'
-    && requestAccountIsActive_(request)
-    && Object.prototype.hasOwnProperty.call(versions, request['رقم الطلب'])
-    && Number(versions[request['رقم الطلب']]) === artistAccessVersion_(request['رقم الطلب'])
-    && editTokenHash_(String(request['البريد'] || '').trim().toLowerCase()) === emailHash);
-  if (!approvedRequests.length) return reply_(params, { ok: false, error: 'artist-login-link-invalid' });
-
-  const sessionToken = newArtistAccessToken_();
-  const approvedIds = approvedRequests.map((request) => request['رقم الطلب']);
-  const approvedVersions = Object.fromEntries(approvedIds.map((id) => [id, artistAccessVersion_(id)]));
-  CacheService.getScriptCache().put(artistEditSessionCacheKey_(sessionToken), JSON.stringify({
-    requestIds: approvedIds,
-    emailHash,
-    versions: approvedVersions
-  }), ARTIST_LOGIN_SESSION_TTL_SECONDS);
-  return reply_(params, {
-    ok: true,
-    sessionToken,
-    profiles: approvedRequests.map((request) => ({
-      requestId: request['رقم الطلب'],
-      cardNumber: request['رقم البطاقة'] || '',
-      displayName: bilingual_(request['الاسم (عربي)'], request['الاسم (إنجليزي)'])
-    }))
-  });
 }
 
 function findRequestRecord_(requestId) {

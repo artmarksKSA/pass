@@ -157,13 +157,17 @@ function decorateFolderButton(button) {
   boundaryTitle.className = 'local-folder-boundary-title';
   boundaryTitle.textContent = 'ART . ARCHIVE';
   boundaryType.append(boundaryTitle);
+  const cornerCopy = document.createElement('span');
+  cornerCopy.className = 'local-folder-photo-copy';
+  cornerCopy.setAttribute('aria-hidden', 'true');
+  cornerCopy.setAttribute('translate', 'no');
   for (const text of ['ART MARKS . COLLECTION', `SERIES . ${visual.category}`, 'CREATIVE . INDEX']) {
     const line = document.createElement('span');
     line.className = 'local-folder-boundary-note';
     line.textContent = text;
-    boundaryType.append(line);
+    cornerCopy.append(line);
   }
-  button.append(boundaryType);
+  button.append(boundaryType, cornerCopy);
 
   if (kind === 'interviews') {
     const language = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'ar';

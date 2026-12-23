@@ -377,7 +377,7 @@ try {
     'the plain JavaScript demo should not require React or Framer Motion');
   assert.match(localArchivePreviewHtml, /name="robots" content="noindex, nofollow"/,
     'the separate local archive preview should not be indexed');
-  assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
+  assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bm/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209cu/);
   assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223o/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261223h/);
@@ -650,12 +650,12 @@ try {
   const systemPages = [homeHtml, applyHtml, accessHtml, adminHtml, profileHtml, demoHtml];
   for (const html of systemPages) {
     assert.match(html, /theme-color" content="#022E24"/, 'all pages should use Deep Forest browser chrome');
-    assert.match(html, /styles\.css\?v=20261209bl/, 'all pages should load the texture-free global styles');
+    assert.match(html, /styles\.css\?v=20261209bm/, 'all pages should load the texture-free global styles');
     assert.match(html, /qr-platform\.svg\?v=20261209be/, 'all footers should use the recolored platform QR');
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
-  assert.match(applyHtml, /apply\.css\?v=20261209cq/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cq/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cr/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cr/);
   assert.match(accessHtml, /access\.css\?v=20261209i/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -682,8 +682,8 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cq/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cq/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cr/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cr/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -711,7 +711,11 @@ try {
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load current Sheets capabilities');
   assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ce/, 'submission code must use the current capability mapper');
   assert.match(applyHtml, /href="\.\.\/artist-access\/"/);
-  assert.match(applyScript, /artistAccess: 'Already approved\? Return to your profile'/);
+  assert.match(homeHtml, /class="button button-secondary" href="artist-access\/">تحديث ملفي الفني/,
+    'the home page should clearly direct approved artists to secure access');
+  assert.match(applyHtml, /class="artist-access-link" href="\.\.\/artist-access\/"/,
+    'the application page should provide a prominent artist access action');
+  assert.match(applyScript, /artistAccess: 'Approved artist\? Update my profile'/);
   assert.match(accessHtml, /name="email" type="email"/);
   assert.match(accessHtml, /name="referrer" content="no-referrer"/);
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);
@@ -727,7 +731,7 @@ try {
   assert.match(accessStyles, /\.access-profile/);
   assert.match(accessStyles, /\.access-card \{[^}]*background-image: linear-gradient/, 'the artist access card should keep only its soft color highlight without texture');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cq/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cr/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209bf/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,

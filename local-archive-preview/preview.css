@@ -1116,57 +1116,43 @@ html[dir="rtl"] .local-archive-preview-page .local-folder-surface::before {
 }
 
 
-/* Decorative catalog seal: positioned above the vertical title, never over
-   the image, the miniature cover, or the barcode. */
-.local-archive-preview-page .local-folder-stamp {
+/* Fine archival print sits on the colored side of the photo boundary. */
+.local-archive-preview-page .local-folder-boundary-type {
   position: absolute;
   z-index: 9;
-  top: clamp(96px, 20%, 124px);
-  left: calc(10% + 8px);
-  display: flex;
-  box-sizing: border-box;
-  width: 36px;
-  height: 36px;
+  top: 31%;
+  right: calc(var(--folder-photo-width) + 5px);
+  display: none;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  gap: 3px;
   color: currentColor;
-  opacity: .72;
+  opacity: .78;
   font-size: 6px;
   font-weight: 700;
+  letter-spacing: .1em;
   line-height: 1;
-  letter-spacing: .06em;
+  writing-mode: vertical-rl;
   direction: ltr;
+  white-space: nowrap;
   pointer-events: none;
 }
-.local-archive-preview-page .local-folder-stamp span:last-child {
-  margin-top: 1px;
-  padding-top: 1px;
-  border-top: 1px solid currentColor;
-  font-size: 6px;
-}
-html[dir="rtl"] .local-archive-preview-page .local-folder-stamp { left: auto; right: calc(10% + 8px); }
-@media (max-width: 760px) {
-  .local-archive-preview-page .local-folder-stamp {
-    top: clamp(88px, 21%, 112px);
-    left: calc(10% + 6px);
-    width: 28px;
-    height: 28px;
-    font-size: 5px;
-  }
-  .local-archive-preview-page .local-folder-stamp span:last-child { font-size: 5px; }
-  html[dir="rtl"] .local-archive-preview-page .local-folder-stamp { right: calc(10% + 6px); left: auto; }
-}
-
-/* The leading edge of the last closed cover stays visible behind an open one. */
-.local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) .local-folder-stamp {
-  left: auto;
-  right: 8px;
-}
-html[dir="rtl"] .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) .local-folder-stamp {
-  left: 8px;
+html[dir="rtl"] .local-archive-preview-page .local-folder-boundary-type {
   right: auto;
+  left: calc(var(--folder-photo-width) + 5px);
+}
+.local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child .local-folder-boundary-type,
+.local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] .local-folder-boundary-type {
+  display: flex;
+}
+@media (max-width: 760px) {
+  .local-archive-preview-page .local-folder-boundary-type {
+    top: 24%;
+    font-size: 5px;
+    gap: 2px;
+    right: calc(var(--folder-photo-width) + 4px);
+  }
+  html[dir="rtl"] .local-archive-preview-page .local-folder-boundary-type {
+    left: calc(var(--folder-photo-width) + 4px);
+    right: auto;
+  }
 }

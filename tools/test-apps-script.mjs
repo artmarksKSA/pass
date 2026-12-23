@@ -23,6 +23,8 @@ let failAfterNextEditStatusValue = '';
 const sentEmails = [];
 const appLogs = [];
 let failMailSend = false;
+let failNextLoginSheetRead = false;
+let failNextLoginSessionPut = false;
 
 class MockRange {
   constructor(sheet, row, column, rowCount = 1, columnCount = 1) {
@@ -34,6 +36,10 @@ class MockRange {
   }
 
   getDisplayValues() {
+    if (failNextLoginSheetRead && this.sheet.name === 'الطلبات') {
+      failNextLoginSheetRead = false;
+      throw new Error('simulated transient login sheet error');
+    }
     return Array.from({ length: this.rowCount }, (_, rowOffset) =>
       Array.from({ length: this.columnCount }, (_, columnOffset) => {
         const value = this.sheet.rows[this.row + rowOffset - 1]?.[this.column + columnOffset - 1];
@@ -258,7 +264,10 @@ const context = {
   CacheService: {
     getScriptCache: () => ({
       get: (key) => translationCache.has(key) ? translationCache.get(key) : null,
-      put: (key, value) => { translationCache.set(key, String(value)); },
+      put: (key, value) => {
+        if (failNextLoginSessionPut && String(key).startsWith('artist-edit-session:')) { failNextLoginSessionPut = false; throw new Error('simulated login session cache error'); }
+        translationCache.set(key, String(value));
+      },
       remove: (key) => { translationCache.delete(key); }
     })
   },
@@ -849,6 +858,14 @@ assert.match(sentEmails[0].body, /https:\/\/artmarksksa\.github\.io\/pass\/artis
 const loginToken = sentEmails[0].body.match(/#token=([A-Fa-f0-9]{64})/)[1];
 assert.equal([...translationCache.keys()].some((key) => key.includes(loginToken)), false, 'the raw one-time token must not be a cache key');
 assert.equal([...translationCache.values()].some((value) => value === loginToken), false, 'the raw one-time token must not be stored in cache');
+failNextLoginSheetRead = true;
+assert.equal(getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'loginSheetFailureCallback').error,
+  'artist-login-unavailable', 'temporary sheet failures must not be reported as invalid links');
+assert.ok(translationCache.has(context.artistLoginLinkCacheKey_(loginToken)), 'the one-time link remains available after a sheet failure');
+failNextLoginSessionPut = true;
+assert.equal(getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'loginCacheFailureCallback').error,
+  'artist-login-unavailable', 'session storage failures must not be reported as invalid links');
+assert.ok(translationCache.has(context.artistLoginLinkCacheKey_(loginToken)), 'a failed session write must not consume the link');
 const redeemedLogin = getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'artistLoginRedeemCallback');
 assert.equal(redeemedLogin.ok, true);
 assert.match(redeemedLogin.sessionToken, /^[A-Fa-f0-9]{64}$/);
@@ -859,6 +876,12 @@ assert.equal(getJsonp({ action: 'artist-editor', requestId, token: redeemedLogin
   'artist-edit-link-invalid', 'an email session must not open an artist profile registered under another address');
 assert.equal(getJsonp({ action: 'artist-login-redeem', token: loginToken }, 'reusedArtistLoginCallback').error,
   'artist-login-link-invalid', 'email sign-in links must be single-use');
+assert.equal(appLogs.at(-1), 'artist-login-rejected: link-missing', 'rejected logins should be diagnosable without secrets');
+assert.equal(appLogs.at(-1).includes(loginToken), false);
+assert.equal(appLogs.at(-1).includes('edit@example.invalid'), false);
+assert.equal(getJsonp({ action: 'artist-login-redeem', token: 'bad' }, 'invalidFormatLoginCallback').error, 'artist-login-link-invalid');
+assert.equal(appLogs.at(-1), 'artist-login-rejected: invalid-format');
+
 assert.equal(editor.counts.certificates, 1);
 assert.equal('maxNewWorks' in editor.limits, false, 'works do not have a fixed remaining-item cap');
 assert.equal('maxNewCertificates' in editor.limits, false, 'certificates do not have a fixed remaining-item cap');

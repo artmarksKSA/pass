@@ -91,7 +91,11 @@ for (const language of ['ar', 'en']) {
         const boundaryType = button.querySelector('.local-folder-boundary-type');
         assert.equal(boundaryType.attributes['aria-hidden'], 'true');
         assert.equal(boundaryType.attributes.translate, 'no');
-        assert.equal(boundaryType.textContent, 'ART / ARCHIVE');
+        assert.equal(boundaryType.children[0].textContent, 'ART . ARCHIVE');
+        assert.equal(boundaryType.children.length, 4);
+        assert.equal(boundaryType.children[1].textContent, 'ART MARKS . COLLECTION');
+        assert.equal(boundaryType.children[2].textContent, `SERIES . ${categories[kinds[index]]}`);
+        assert.equal(boundaryType.children[3].textContent, 'CREATIVE . INDEX');
         assert.equal(button.querySelector('.local-folder-stamp'), null, 'the rejected circular seal must not appear');
         assert.equal(technical.children[0].textContent, `SET / ${categories[kinds[index]]}`);
         assert.match(technical.children[1].textContent, /^AM \/ 0[1-4]$/);

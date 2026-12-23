@@ -454,6 +454,22 @@ html[dir="rtl"] .local-folder-technical {
   left: calc(var(--folder-photo-width, 0px) + 8px);
 }
 
+/* A fine white underline follows the vertical series text and extends below it. */
+.local-folder-series {
+  position: relative;
+}
+.local-folder-series::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: -24px;
+  left: -3px;
+  width: 1px;
+  background: currentColor;
+  opacity: .9;
+  pointer-events: none;
+}
+
 /* Shift details away from the edge hidden beneath the next closed folder. */
 .artist-profile-page .profile-tabs > .profile-tab:not(:last-child):not([aria-expanded="true"]) .local-folder-technical {
   right: calc(var(--folder-overlap) + 8px);

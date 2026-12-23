@@ -397,6 +397,7 @@ assert.deepEqual(capabilities, {
   artistLogin: 1,
   artistEditSessions: 1,
   artistExistingEditProtocol: 0,
+  artistSocialEditProtocol: 0,
   applicationCompletion: 1,
   approvalProtocol: 1,
   applicationDrafts: 0
@@ -1321,6 +1322,31 @@ assert.equal(finalCorrectionPublic.works.filter((item) => item.title.ar === 'ع�
 assert.equal(sheets.get('الأعمال').rows.find((row) => row[0] === editRequestId)[9], originalFileForCorrection);
 assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: lostResponseCorrectionId, decision: 'approve' }, 'repeatedCorrectionApproval').ok, true,
   'repeated approval of a verified committed correction must be idempotent');
+// Real review semantics exercised with fake Sheets: the previous dashboard
+// cannot approve changes it cannot display, and approval writes links atomically.
+assert.equal(getJsonp({ action: 'capabilities' }, 'socialCapability').artistSocialEditProtocol, 1);
+assert.equal(context.socialLinksEditable_('instagram: https://example.org/a\ninstagram: https://example.org/b'), false);
+assert.equal(context.socialLinksEditable_('legacy-network: https://example.org/'), false);
+assert.equal(context.socialLinksEditable_('website: http://insecure.example.org'), false);
+const socialEditor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'socialEditor');
+assert.equal(socialEditor.socialLinksEditable, true);
+const previousSocial = context.findRequestRecord_(editRequestId)['روابط التواصل'];
+const newSocial = 'instagram: https://instagram.com/test-artist\nwebsite: https://example.org/artist';
+assert.throws(() => context.planArtistProfileChanges_(context.findRequestRecord_(editRequestId), {
+  revision: socialEditor.profileRevision, socialRevision: 'wrong', fields: { 'روابط التواصل': newSocial }
+}), /conflict/);
+const socialId = 'EDIT-SOCIAL-001';
+assert.equal(post({ action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: socialId,
+  profile: { exhibitionCount: 8 }, profileChanges: { revision: socialEditor.profileRevision, socialRevision: socialEditor.socialRevision,
+    fields: { 'روابط التواصل': newSocial } } }).ok, true);
+assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: socialId }).ok, true);
+assert.equal(context.findRequestRecord_(editRequestId)['روابط التواصل'], previousSocial, 'public links must stay unchanged before review');
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: socialId, decision: 'approve', correctionReviewVersion: 1 }, 'oldSocialDashboard').error,
+  'artist-edit-review-outdated', 'old dashboards must not approve invisible social changes');
+const approvedSocial = getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: socialId, decision: 'approve', correctionReviewVersion: 2 }, 'approveSocial');
+assert.equal(approvedSocial.ok, true, 'lost commit response is verified without retrying');
+assert.equal(context.findRequestRecord_(editRequestId)['روابط التواصل'], newSocial);
+assert.equal(context.visibleItemsForRequest_('works', editRequestId).length, 4, 'social edits must not duplicate works');
 mockCorrectionCommit = null;
 scriptProperties.delete('ARTIST_EXISTING_EDIT_EXPERIMENTAL');
 

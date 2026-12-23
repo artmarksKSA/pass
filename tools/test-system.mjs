@@ -656,7 +656,7 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ct/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cu/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -684,7 +684,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209ct/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cu/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -707,7 +707,7 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209cf/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209cg/, 'the application must bypass stale cached submission code');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load the request-completion endpoint');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load current Sheets capabilities');
   assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ce/, 'submission code must use the current capability mapper');
@@ -717,7 +717,7 @@ try {
   assert.match(applyHtml, /class="artist-access-link" href="\.\.\/artist-access\/"/,
     'the application page should provide a prominent artist access action');
   assert.match(applyScript, /artistAccess: 'Approved artist\? Update my profile'/);
-  assert.match(applyScript, /contactSection\.hidden = false;[\s\S]*?socialsField\.hidden = false;[\s\S]*?input\.readOnly = true/, 'saved public links should be visible but cannot be silently edited');
+  assert.match(applyScript, /contactSection\.hidden = false;[\s\S]*?socialsField\.hidden = false;[\s\S]*?input\.readOnly = !canEditSocials/, 'social edits require explicit support and a safe snapshot');
   assert.match(adminScript, /new URL\('\.\.\/apply\/', window\.location\.href\)/, 'administrator links must open the original application form');
   assert.match(accessHtml, /name="email" type="email"/);
   assert.match(accessHtml, /name="referrer" content="no-referrer"/);
@@ -736,7 +736,7 @@ try {
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209bg/);
+  assert.match(adminHtml, /admin\.js\?v=20261209bh/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
     'draft recovery links should have their own admin tab');
   assert.match(adminHtml, /id="drafts-view"[^>]*role="tabpanel"/);
@@ -1235,6 +1235,7 @@ try {
   });
   assert.equal(correctionReview.hasCorrections, true);
   assert.equal(correctionReview.comparisons.length, 2);
+  assert.match(artistEditComparisons({ profileChanges: { fields: { 'روابط التواصل': { before: '', after: 'website: https://example.org' } } } }).comparisons[0].label, /روابط التواصل/);
   assert.equal(correctionReview.comparisons[0].before, 'سابق');
   assert.equal(correctionReview.comparisons[1].after, '<script>bad</script>', 'the renderer must escape all artist text');
   assert.match(artistEditComparisons({ existingItemChanges: { works: [{ order: '1', fields: { 'الوصف (عربي)': { before: '', after: 'Description' } } }] } }, 'en').comparisons[0].label, /Artwork 1 · Arabic description/);
@@ -1250,7 +1251,7 @@ try {
   assert.equal(guardedCorrection.correctionApprovalSupported, true);
   assert.equal(guardedCorrection.correctionRecoveryRequired, true);
   assert.equal(mapPendingArtistEdits({ edits: [{ 'الحالة': 'بانتظار الموافقة', 'رقم التعديل': 'EDIT-OLD' }] })[0].correctionApprovalSupported, false);
-  assert.match(adminScript, /correctionReviewVersion: reviewsCorrections \? 1 : undefined/);
+  assert.match(adminScript, /correctionReviewVersion: reviewsCorrections \? \(Object\.prototype\.hasOwnProperty\.call/);
   assert.match(adminScript, /edit.correctionRecoveryRequired/);
 
   const interruptedSheetEdit = mapPendingArtistEdits({

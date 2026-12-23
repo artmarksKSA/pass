@@ -192,6 +192,7 @@ function doGet(e) {
     artistLogin: 1,
     artistEditSessions: 1,
     artistExistingEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
+    artistSocialEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
     applicationCompletion: 1,
     approvalProtocol: REQUEST_APPROVAL_PROTOCOL,
     applicationDrafts: applicationDraftsEnabled_() ? 1 : 0
@@ -469,6 +470,7 @@ function listRequests_(params) {
     return reply_(params, {
       ok: true,
       artistExistingEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
+    artistSocialEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
       requests,
       works: readSheet_(TABS.works, HEADERS.works).filter((row) => editItemIsVisible_(row, approvedEditIds)),
       certificates: readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => editItemIsVisible_(row, approvedEditIds)),
@@ -1510,26 +1512,32 @@ function planArtistExistingChanges_(kind, rows, changes) {
 
 const ARTIST_PROFILE_EDIT_FIELDS = {
   'الاسم (عربي)': 100, 'الاسم (إنجليزي)': 100, 'المدينة (عربي)': 70, 'المدينة (إنجليزي)': 70,
-  'التخصص (عربي)': 100, 'التخصص (إنجليزي)': 100, 'النبذة (عربي)': 900, 'النبذة (إنجليزي)': 900
+  'التخصص (عربي)': 100, 'التخصص (إنجليزي)': 100, 'النبذة (عربي)': 900, 'النبذة (إنجليزي)': 900,
+  'روابط التواصل': 4000
 };
 function artistProfileRevision_(request) {
-  return editTokenHash_(JSON.stringify(Object.keys(ARTIST_PROFILE_EDIT_FIELDS).map((key) => String(request[key] == null ? '' : request[key]))));
+  return editTokenHash_(JSON.stringify(Object.keys(ARTIST_PROFILE_EDIT_FIELDS).filter((key) => key !== 'روابط التواصل').map((key) => String(request[key] == null ? '' : request[key]))));
 }
 function planArtistProfileChanges_(request, change) {
   if (!change || typeof change !== 'object' || Array.isArray(change)
-    || Object.keys(change).some((key) => !['revision', 'fields'].includes(key))
+    || Object.keys(change).some((key) => !['revision', 'socialRevision', 'fields'].includes(key))
     || typeof change.revision !== 'string' || !change.fields || typeof change.fields !== 'object' || Array.isArray(change.fields)) throw new Error('artist-edit-profile-invalid');
   if (change.revision !== artistProfileRevision_(request)) throw new Error('artist-edit-profile-conflict');
   const fields = {};
+  if (Object.prototype.hasOwnProperty.call(change.fields, 'روابط التواصل')) {
+    if (!artistCorrectionExperimentEnabled_() || !socialLinksEditable_(request['روابط التواصل'])
+      || change.socialRevision !== editTokenHash_(String(request['روابط التواصل'] || ''))) throw new Error('artist-edit-profile-conflict');
+  }
   Object.keys(change.fields).forEach((header) => {
     const value = change.fields[header];
     if (!Object.prototype.hasOwnProperty.call(ARTIST_PROFILE_EDIT_FIELDS, header) || typeof value !== 'string'
       || value.length > ARTIST_PROFILE_EDIT_FIELDS[header] || cleanEditText_(value, ARTIST_PROFILE_EDIT_FIELDS[header]) !== value) throw new Error('artist-edit-profile-invalid');
+    if (header === 'روابط التواصل' && !socialLinksEditable_(value)) throw new Error('artist-edit-profile-invalid');
     const before = String(request[header] == null ? '' : request[header]);
     if (before !== value) fields[header] = { before, after: value };
   });
   if (!Object.keys(fields).length) throw new Error('artist-edit-profile-unchanged');
-  return { revision: change.revision, fields };
+  return { revision: change.revision, ...(fields['روابط التواصل'] ? { socialRevision: change.socialRevision } : {}), fields };
 }
 
 // Revalidate a stored proposal under the script lock immediately before a future
@@ -1564,8 +1572,8 @@ function validateStoredArtistCorrections_(request, rowsByKind, proposal) {
   let profileChanges = null;
   if (Object.prototype.hasOwnProperty.call(proposal, 'profileChanges')) {
     const saved = proposal.profileChanges;
-    if (Object.keys(saved || {}).some((key) => !['revision', 'fields'].includes(key))) throw new Error('artist-edit-correction-invalid');
-    profileChanges = planArtistProfileChanges_(request, { revision: saved?.revision, fields: toInput(saved) });
+    if (Object.keys(saved || {}).some((key) => !['revision', 'socialRevision', 'fields'].includes(key))) throw new Error('artist-edit-correction-invalid');
+    profileChanges = planArtistProfileChanges_(request, { revision: saved?.revision, socialRevision: saved?.socialRevision, fields: toInput(saved) });
     if (!sameFields(saved, profileChanges)) throw new Error('artist-edit-profile-conflict');
   }
   const itemChanges = {};
@@ -1836,6 +1844,8 @@ function artistEditor_(params) {
     requestId: request['رقم الطلب'],
     cardNumber: request['رقم البطاقة'] || '',
     profileRevision: artistProfileRevision_(request),
+    socialRevision: editTokenHash_(String(request['روابط التواصل'] || '')),
+    socialLinksEditable: socialLinksEditable_(request['روابط التواصل']),
     profile: {
       displayName: bilingual_(request['الاسم (عربي)'], request['الاسم (إنجليزي)']),
       city: bilingual_(request['المدينة (عربي)'], request['المدينة (إنجليزي)']),
@@ -2341,7 +2351,8 @@ function reviewArtistEdit_(params) {
       return reply_(params, { ok: false, error: 'طلب التعديل ليس بانتظار الموافقة.' });
     }
     if (hasCorrections && !artistCorrectionExperimentEnabled_()) return reply_(params, { ok: false, error: 'artist-edit-corrections-not-ready' });
-    if (hasCorrections && String(params.correctionReviewVersion || '') !== '1') {
+    const hasSocialCorrection = Boolean(storedProposal.profileChanges?.fields && Object.prototype.hasOwnProperty.call(storedProposal.profileChanges.fields, 'روابط التواصل'));
+    if (hasCorrections && String(params.correctionReviewVersion || '') !== (hasSocialCorrection ? '2' : '1')) {
       // An old dashboard cannot show the before/after fields and must never
       // silently approve corrections the administrator has not reviewed.
       return reply_(params, { ok: false, error: 'artist-edit-review-outdated' });
@@ -2652,15 +2663,27 @@ function cleanPublicSocials_(value) {
       const email = cleanApplicationDraftEmail_(raw.replace(/^mailto:/i, ''));
       return email ? [{ platform, url: 'mailto:' + email }] : [];
     }
-    try {
-      const url = new URL(raw);
-      if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return [];
-      if (platform === 'whatsapp' && (url.hostname !== 'wa.me' || !/^\/\d{7,15}\/?$/.test(url.pathname) || url.search || url.hash)) return [];
-      return [{ platform, url: url.href }];
-    } catch (error) {
-      return [];
-    }
+    const url = cleanInterviewUrl_(raw);
+    if (!url) return [];
+    if (platform === 'whatsapp' && !/^https:\/\/wa\.me\/\d{7,15}\/?$/i.test(url)) return [];
+    return [{ platform, url }];
   });
+}
+
+// Refuse to replace ambiguous legacy content: never silently drop unknown,
+// duplicate or invalid rows when the artist edits a known platform.
+function socialLinksEditable_(value) {
+  const text = String(value || '').trim();
+  if (!text) return true;
+  const lines = text.split(/\r?\n/);
+  if (lines.length > 12) return false;
+  const rows = lines.map((line) => {
+    const at = line.indexOf(':');
+    return at < 1 ? null : { platform: line.slice(0, at).trim().toLowerCase(), url: line.slice(at + 1).trim() };
+  });
+  if (rows.some((row) => !row || !row.url || row.url.length > 240 || cleanEditText_(row.url, 240) !== row.url)
+    || new Set(rows.map((row) => row.platform)).size !== rows.length) return false;
+  return cleanPublicSocials_(rows).length === rows.length;
 }
 
 function parseSocials_(value) {

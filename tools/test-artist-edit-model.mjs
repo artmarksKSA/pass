@@ -24,4 +24,17 @@ const missing = structuredClone(draft); missing.existingItems.works = [];
 assert.throws(() => artistEditFormChanges(snapshot, missing), /snapshot-invalid/);
 const reordered = structuredClone(draft); reordered.existingItems.works[0].order = '2';
 assert.throws(() => artistEditFormChanges(snapshot, reordered), /snapshot-invalid/);
+const socialSnapshot = structuredClone(snapshot);
+socialSnapshot.socialLinksEditable = true;
+socialSnapshot.socialRevision = 'social-version';
+socialSnapshot.profile.socials = [{ platform: 'instagram', url: 'https://instagram.com/artist' }];
+const socialDraft = structuredClone(socialSnapshot);
+assert.equal(artistEditFormChanges(socialSnapshot, socialDraft).profileChanges, undefined, 'unchanged links must not be rewritten');
+socialDraft.profile.socials.push({ platform: 'website', url: 'https://example.org/' });
+assert.deepEqual(artistEditFormChanges(socialSnapshot, socialDraft).profileChanges, {
+  revision: 'profile-version', socialRevision: 'social-version',
+  fields: { 'روابط التواصل': 'instagram: https://instagram.com/artist\nwebsite: https://example.org/' }
+});
+const socialRemoval = structuredClone(socialSnapshot); socialRemoval.profile.socials = [];
+assert.equal(artistEditFormChanges(socialSnapshot, socialRemoval).profileChanges.fields['روابط التواصل'], '');
 console.log('OK original form changes preserve bilingual values, attachments, order and legacy ambiguity');

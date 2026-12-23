@@ -315,6 +315,7 @@ export function mapPendingArtistEdits(data) {
       submittedAt: edit['تاريخ الإرسال'] || '',
       profile,
       correctionApprovalSupported: Number(data?.artistExistingEditProtocol) === 1,
+      socialCorrectionApprovalSupported: Number(data?.artistSocialEditProtocol) === 1,
       correctionRecoveryRequired: edit['تعذر تأكيد الاعتماد'] === true,
       works: editWorks,
       certificates: editCertificates,

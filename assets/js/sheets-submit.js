@@ -345,6 +345,8 @@ export async function submitArtistEditInChunks(url, {
     const capabilities = await loadSubmissionCapabilities();
     batchSize = Math.min(BATCH_SIZE, capabilities.maxItemsPerChunk);
     if (hasExistingChanges && Number(capabilities.artistExistingEditProtocol) !== 1) throw new Error('artist-existing-edit-unavailable');
+    if (profileChanges?.fields && Object.prototype.hasOwnProperty.call(profileChanges.fields, 'روابط التواصل')
+      && Number(capabilities.artistSocialEditProtocol) !== 1) throw new Error('artist-existing-edit-unavailable');
     if (interviews.length && Number(capabilities.interviewProtocol) !== 1) throw new Error('sheets-interviews-outdated');
     if (releases.length && Number(capabilities.releaseProtocol) !== 1) throw new Error('sheets-releases-outdated');
   }

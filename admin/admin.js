@@ -1,7 +1,7 @@
-import { artistEditComparisons } from '../assets/js/artist-edit-comparison.js?v=20261209a';
+import { artistEditComparisons } from '../assets/js/artist-edit-comparison.js?v=20261209b';
 import { pickText } from '../assets/js/i18n.js';
 import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
-import { createArtistEditLink, mapPendingArtistEdits, readApplicationDrafts, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ao';
+import { createArtistEditLink, mapPendingArtistEdits, readApplicationDrafts, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ap';
 
 const listMount = document.querySelector('#application-list');
 const detailMount = document.querySelector('#application-detail');
@@ -336,7 +336,8 @@ function renderArtistEditReview(edit, app) {
   const recoveryNeeded = state.contentLang === 'en'
     ? 'Approval could not be confirmed. Do not retry or reject it; contact the administrator to verify the spreadsheet.'
     : 'تعذر تأكيد نتيجة الاعتماد. لا تُعد المحاولة ولا ترفض الطلب؛ تواصل مع المسؤول للتحقق من جدول البيانات.';
-  const correctionBlocked = correctionReview.hasCorrections && (!edit.correctionApprovalSupported || edit.correctionRecoveryRequired);
+  const socialCorrection = Object.prototype.hasOwnProperty.call(proposed.profileChanges?.fields || {}, 'روابط التواصل');
+  const correctionBlocked = correctionReview.hasCorrections && (!edit.correctionApprovalSupported || edit.correctionRecoveryRequired || (socialCorrection && !edit.socialCorrectionApprovalSupported));
   const editWorks = Array.isArray(edit.works) ? edit.works : [];
   const editCertificates = Array.isArray(edit.certificates) ? edit.certificates : [];
   const editInterviews = Array.isArray(edit.interviews) ? edit.interviews : [];
@@ -1154,7 +1155,7 @@ async function reviewPendingArtistEdit(button) {
       key: storedKey(),
       changeId,
       decision,
-      correctionReviewVersion: reviewsCorrections ? 1 : undefined,
+      correctionReviewVersion: reviewsCorrections ? (Object.prototype.hasOwnProperty.call(edit?.profile?.profileChanges?.fields || {}, 'روابط التواصل') ? 2 : 1) : undefined,
       note: section.querySelector('[data-artist-edit-note]')?.value.trim() || '',
       publishInterviewIds: [...section.querySelectorAll('[data-item-kind="interview"] [data-publish-file]:checked')]
         .map((input) => input.closest('[data-review-item]').dataset.itemId)

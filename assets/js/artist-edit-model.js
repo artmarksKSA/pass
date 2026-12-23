@@ -33,8 +33,20 @@ export function artistEditFormChanges(snapshot, draft) {
     throw new Error('artist-edit-snapshot-invalid');
   }
   const profileFieldsChanged = changedFields(snapshot.profile, draft.profile, profileFields);
+  let socialRevision;
+  if (Array.isArray(draft.profile.socials) && snapshot.socialLinksEditable === true) {
+    const asMap = (list) => Object.fromEntries((Array.isArray(list) ? list : []).map(({ platform, url }) => [platform, String(url || '').trim()]));
+    const previous = asMap(snapshot.profile.socials);
+    const current = asMap(draft.profile.socials);
+    const keys = [...new Set([...Object.keys(previous), ...Object.keys(current)])];
+    if (keys.some((key) => (previous[key] || '') !== (current[key] || ''))) {
+      if (!snapshot.socialRevision) throw new Error('artist-edit-snapshot-invalid');
+      profileFieldsChanged['روابط التواصل'] = draft.profile.socials.map(({ platform, url }) => `${platform}: ${url}`).join('\n');
+      socialRevision = String(snapshot.socialRevision);
+    }
+  }
   const profileChanges = Object.keys(profileFieldsChanged).length
-    ? { revision: String(snapshot.profileRevision || ''), fields: profileFieldsChanged } : undefined;
+    ? { revision: String(snapshot.profileRevision || ''), ...(socialRevision ? { socialRevision } : {}), fields: profileFieldsChanged } : undefined;
   if (profileChanges && !profileChanges.revision) throw new Error('artist-edit-snapshot-invalid');
   const existingItemChanges = {};
   for (const [kind, definition] of Object.entries(definitions)) {

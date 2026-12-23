@@ -5,6 +5,7 @@ let state;
 let failNextBatch = false;
 let publicSocialsProtocol = 1;
 let artistExistingEditProtocol = 0;
+let artistSocialEditProtocol = 0;
 const postedPayloads = [];
 const jsonpWindow = {
   SHEETS_WEB_APP_URL: 'https://example.test/macros/s/test/exec',
@@ -22,7 +23,7 @@ globalThis.document = {
       const callback = params.get('callback');
       queueMicrotask(() => {
         const payload = params.get('action') === 'capabilities'
-          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1, publicSocialsProtocol, artistExistingEditProtocol, applicationDrafts: 1 }
+          ? { ok: true, uploadProtocol: 3, maxItemsPerChunk: 4, interviewProtocol: 1, releaseProtocol: 1, publicSocialsProtocol, artistExistingEditProtocol, artistSocialEditProtocol, applicationDrafts: 1 }
           : {
             ok: true,
             requestId: params.get('requestId'),
@@ -216,6 +217,17 @@ try {
   const correctionResult = await submitArtistEditInChunks('https://example.test/macros/s/test/exec', correctionRequest);
   assert.equal(correctionResult.verified, true);
   assert.deepEqual(postedPayloads.find((item) => item.action === 'artist-edit-start').profileChanges, correctionRequest.profileChanges);
+  state = emptyState(); postedPayloads.length = 0;
+  const socialRequest = { ...correctionRequest, changeId: 'EDIT-SOCIAL-01', profileChanges: {
+    revision: 'revision', socialRevision: 'social-revision', fields: { 'روابط التواصل': 'website: https://example.org/' }
+  } };
+  await assert.rejects(submitArtistEditInChunks('https://example.test/macros/s/test/exec', socialRequest), /artist-existing-edit-unavailable/,
+    'social corrections must not reach older servers that ignore social revisions');
+  assert.equal(postedPayloads.length, 0);
+  artistSocialEditProtocol = 1;
+  assert.equal((await submitArtistEditInChunks('https://example.test/macros/s/test/exec', socialRequest)).verified, true);
+  assert.deepEqual(postedPayloads.find((item) => item.action === 'artist-edit-start').profileChanges, socialRequest.profileChanges);
+  artistSocialEditProtocol = 0;
   artistExistingEditProtocol = 0;
   state = emptyState();
   postedPayloads.length = 0;

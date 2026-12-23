@@ -9,7 +9,8 @@ const labels = {
   'السنة': ['السنة', 'Year'], 'الوسيط (عربي)': ['الوسيط بالعربية', 'Arabic medium'], 'الوسيط (إنجليزي)': ['الوسيط بالإنجليزية', 'English medium'],
   'الوصف (عربي)': ['الوصف بالعربية', 'Arabic description'], 'الوصف (إنجليزي)': ['الوصف بالإنجليزية', 'English description'],
   'الجهة (عربي)': ['الجهة بالعربية', 'Arabic issuer'], 'الجهة (إنجليزي)': ['الجهة بالإنجليزية', 'English issuer'],
-  'النوع (عربي)': ['النوع بالعربية', 'Arabic type'], 'النوع (إنجليزي)': ['النوع بالإنجليزية', 'English type'], 'الرابط': ['الرابط', 'Link']
+  'النوع (عربي)': ['النوع بالعربية', 'Arabic type'], 'النوع (إنجليزي)': ['النوع بالإنجليزية', 'English type'],
+  'روابط التواصل': ['روابط التواصل العامة', 'Public contact links'], 'الرابط': ['الرابط', 'Link']
 };
 const kinds = { works: ['عمل', 'Artwork'], certificates: ['شهادة', 'Certificate'], interviews: ['مقابلة', 'Interview'], releases: ['إصدار', 'Release'] };
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);

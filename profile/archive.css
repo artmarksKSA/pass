@@ -1008,3 +1008,64 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
     font-size: clamp(19px, 5.5cqi, 24px);
   }
 }
+
+
+/* Clip the paper, not the interactive button: the shadow can then follow the
+   entire contour, including the raised tab, onto the folder underneath. */
+.artist-profile-page .profile-tabs > .profile-tab:has(> .local-folder-surface) {
+  overflow: visible;
+  clip-path: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  --folder-shadow: drop-shadow(0 2px 1px rgba(0, 0, 0, .28)) drop-shadow(-4px 7px 5px rgba(0, 0, 0, .32));
+  filter: var(--folder-shadow);
+  pointer-events: none;
+}
+html[dir="rtl"] .artist-profile-page .profile-tabs > .profile-tab:has(> .local-folder-surface) {
+  clip-path: none;
+  --folder-shadow: drop-shadow(0 2px 1px rgba(0, 0, 0, .28)) drop-shadow(4px 7px 5px rgba(0, 0, 0, .32));
+}
+.artist-profile-page .profile-tabs > .profile-tab:has(> .local-folder-surface):hover[aria-expanded="false"] {
+  filter: brightness(1.05) var(--folder-shadow);
+}
+.artist-profile-page .profile-tabs > .profile-tab:has(> .local-folder-surface):focus-visible {
+  filter: brightness(1.12) var(--folder-shadow);
+}
+.artist-profile-page .profile-tabs > .profile-tab:has(> .local-folder-surface)::before { content: none; }
+.artist-profile-page .local-folder-surface {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  clip-path: url(#archive-folder-shape-ltr);
+  border: 1px solid rgba(20, 45, 32, .32);
+  border-radius: 10px;
+  background-color: var(--folder-start, var(--profile-forest));
+  background-image:
+    repeating-linear-gradient(4deg, transparent 0px, rgba(255,255,255,.09) 1px, rgba(0,0,0,.10) 2px, transparent 4px, transparent 9px),
+    repeating-linear-gradient(89deg, transparent 0px, rgba(255,255,255,.07) 1px, transparent 2px, rgba(0,0,0,.07) 3px, transparent 6px, transparent 11px),
+    radial-gradient(ellipse at 30% 30%, rgba(255,255,255,.12), transparent 60%),
+    radial-gradient(ellipse at 85% 80%, rgba(0,0,0,.13), transparent 60%),
+    linear-gradient(145deg, var(--folder-start), var(--folder-end));
+  background-blend-mode: soft-light, multiply, screen, multiply, normal;
+  background-size: auto, auto, 100% 100%, 100% 100%, 100% 100%;
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.28), inset 0 -3px 5px rgba(0,0,0,.16), inset 1px 0 2px rgba(255,255,255,.10);
+  pointer-events: auto;
+}
+html[dir="rtl"] .artist-profile-page .local-folder-surface { clip-path: url(#archive-folder-shape-rtl); }
+.artist-profile-page .local-folder-surface::before {
+  content: "";
+  position: absolute;
+  z-index: 8;
+  inset-block-start: 30%;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  width: calc(10% + 18px);
+  background: linear-gradient(90deg, transparent 0 calc(100% - 18px), rgba(0, 0, 0, .25) calc(100% - 16px), transparent 100%);
+  pointer-events: none;
+}
+html[dir="rtl"] .artist-profile-page .local-folder-surface::before {
+  background: linear-gradient(270deg, transparent 0 calc(100% - 18px), rgba(0, 0, 0, .25) calc(100% - 16px), transparent 100%);
+}

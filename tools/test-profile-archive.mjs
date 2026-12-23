@@ -12,13 +12,16 @@ assert.doesNotMatch(source, /demoArtist|SHEETS_WEB_APP_URL|window\.fetch|history
 
 class Node {
   constructor(className = '') { this.className = className; this.children = []; this.dataset = {}; this.attributes = {}; this.hidden = false; this.textContent = ''; }
+  get childNodes() { return [...this.children]; }
   get classList() { return { contains: (name) => this.className.split(' ').includes(name) }; }
   append(...children) { this.children.push(...children); }
   prepend(child) { this.children.unshift(child); }
   setAttribute(name, value) { this.attributes[name] = value; }
   querySelector(selector) {
     const name = selector.replace(/^:scope > /, '').replace(/^\./, '');
-    return this.children.find((child) => child.classList.contains(name)) || null;
+    const direct = this.children.find((child) => child.classList.contains(name));
+    if (direct || selector.startsWith(':scope > ')) return direct || null;
+    return this.children.map((child) => child.querySelector(selector)).find(Boolean) || null;
   }
   replaceChildren(...children) { this.children = children; }
 }
@@ -62,6 +65,9 @@ for (const language of ['ar', 'en']) {
         assert.equal(button.attributes['aria-expanded'], String(kinds[index] === selected));
         assert.equal(panel.textContent, `real public content ${index}`);
         assert.equal(panel.hidden, kinds[index] !== selected);
+        const surface = button.querySelector('.local-folder-surface');
+        assert.ok(surface, 'the clipped surface must be inside the interactive button');
+        assert.equal(button.children.length, 1, 'only the clipped surface belongs directly in the button');
         const cover = button.querySelector('.local-folder-art');
         assert.ok(cover);
         assert.ok(cover.src.endsWith(`/assets/preview/archive-${kinds[index]}.jpg`), 'every real section should retain its assigned cover image');

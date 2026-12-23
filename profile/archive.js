@@ -98,6 +98,11 @@ function decorateFolderButton(button) {
   edge.className = 'local-folder-edge';
   edge.setAttribute('aria-hidden', 'true');
   button.append(edge);
+  // Clip the cover inside the button so its outer shadow follows the tab contour.
+  const surface = document.createElement('span');
+  surface.className = 'local-folder-surface';
+  surface.append(...button.childNodes);
+  button.replaceChildren(surface);
   button.dataset.previewFolderDecorated = 'true';
 }
 

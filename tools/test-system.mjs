@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223d', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223d', '/local-archive-preview/preview.js?v=20261223a', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223e', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223e', '/local-archive-preview/preview.js?v=20261223a', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,7 +307,7 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261223d/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261223e/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261222f/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209cu/);
@@ -379,7 +379,7 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209cu/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223d/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223e/);
   assert.match(localArchivePreviewHtml, /preview\.js\?v=20261223a/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
@@ -447,6 +447,8 @@ try {
   for (const css of [localArchivePreviewCss, await fetch(`${base}/profile/archive.css`).then((response) => response.text())]) {
     assert.match(css, /\.profile-archive-intro,[\s\S]*?\.profile-archive-arrow \{\s*display: none;/, 'desktop guide stays hidden on mobile');
     assert.match(css, /@media \(min-width: 900px\)[\s\S]*?\.profile-archive-heading \{\s*position: absolute;/, 'desktop guide uses the space beside the folders');
+    assert.match(css, /@container archive-guide \(min-width: 1px\)[\s\S]*?font-size: clamp\(32px, 12cqi, 52px\);/, 'desktop guide title grows with available space');
+    assert.match(css, /font-size: clamp\(18px, 5\.5cqi, 25px\);/, 'desktop guide description stays readable');
     assert.match(css, /html\[dir="rtl"\][^}]*\.profile-archive-arrow \{ order: -1; \}/, 'the Arabic arrow points towards the files');
     assert.match(css, /\.profile-archive:has\(\.profile-tabs > \.profile-tab:only-child\) \{\s*--archive-desktop-width: 360px;/,
       'a single visible folder should use a narrow desktop row');

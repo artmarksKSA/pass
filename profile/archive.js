@@ -74,19 +74,17 @@ function decorateFolderButton(button) {
   technical.append(type, registry, collectionMark);
   button.append(technical);
 
-  // Graphic archive seal only; it does not represent an artist's actual record.
-  const stamp = document.createElement('span');
-  stamp.className = 'local-folder-stamp';
-  stamp.setAttribute('aria-hidden', 'true');
-  stamp.setAttribute('translate', 'no');
-  const stampName = document.createElement('span');
-  stampName.textContent = 'ART';
-  const stampMark = document.createElement('span');
-  stampMark.textContent = 'MARKS';
-  const stampType = document.createElement('span');
-  stampType.textContent = visual.code.slice(-2);
-  stamp.append(stampName, stampMark, stampType);
-  button.append(stamp);
+  // Decorative type along the photo boundary, not artist record data.
+  const boundaryType = document.createElement('span');
+  boundaryType.className = 'local-folder-boundary-type';
+  boundaryType.setAttribute('aria-hidden', 'true');
+  boundaryType.setAttribute('translate', 'no');
+  const boundaryCategory = document.createElement('span');
+  boundaryCategory.textContent = `ARCHIVE / ${visual.category}`;
+  const boundarySeries = document.createElement('span');
+  boundarySeries.textContent = `ART MARKS / ${visual.code.slice(-2)}`;
+  boundaryType.append(boundaryCategory, boundarySeries);
+  button.append(boundaryType);
 
   if (kind === 'interviews') {
     const language = document.documentElement.lang.toLowerCase().startsWith('en') ? 'en' : 'ar';

@@ -9,10 +9,10 @@
     <meta name="description" content="دخول آمن لاقتراح تحديث الملف الفني." />
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="stylesheet" href="../styles.css?v=20261209bm" />
-    <link rel="stylesheet" href="access.css?v=20261209i" />
+    <link rel="stylesheet" href="access.css?v=20261209j" />
     <title>دخول الفنان | بصمات فن</title>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="access.js?v=20261209b"></script>
+    <script type="module" src="access.js?v=20261209d"></script>
   </head>
   <body>
     <header class="site-header">
@@ -44,14 +44,22 @@
           <small data-copy="privacy">الرابط صالح لمدة 10 دقائق، ويُستخدم مرة واحدة. لن تُنشر التعديلات إلا بعد موافقة الإدارة.</small>
         </form>
 
+        <section id="sent-panel" class="access-step access-sent" hidden aria-labelledby="sent-title">
+          <h2 id="sent-title" tabindex="-1" data-copy="sentTitle">الخطوة التالية: افتح بريدك الإلكتروني</h2>
+          <p data-copy="sentInstructions">إذا كان البريد مرتبطًا بملف فنان معتمد، سيصلك رابط الدخول خلال قليل. افتح الرسالة واضغط على الرابط للانتقال إلى نموذج التعديل.</p>
+          <p data-copy="sentCheck">لم تجد الرسالة؟ انتظر قليلًا، وتحقق أيضًا من مجلد الرسائل غير المرغوب فيها. الرابط صالح لمدة 10 دقائق من إرساله.</p>
+          <button id="try-another-email" class="button button-primary" type="button" data-copy="tryAnother">إدخال البريد مرة أخرى</button>
+        </section>
+
         <section id="profiles-panel" class="access-step" hidden aria-labelledby="profiles-title">
           <h2 id="profiles-title" data-copy="profilesTitle">اختر الملف الذي تريد تحديثه</h2>
           <p data-copy="profilesCopy">اختر بطاقة الفنان لفتح نموذج الاقتراحات.</p>
           <div id="profiles-list" class="access-profiles"></div>
         </section>
 
+        <div id="access-loading" class="access-loading" hidden aria-hidden="true"><span></span></div>
         <p id="access-status" class="access-status" role="status" aria-live="polite" tabindex="-1"></p>
-        <a class="access-home" href="../" data-copy="backHome">العودة إلى الرئيسية</a>
+        <a id="access-home" class="access-home" href="../" data-copy="backHome">العودة إلى الرئيسية</a>
       </section>
     </main>
 

@@ -8,10 +8,14 @@ const copy = {
     profilesTitle: 'اختر الملف الذي تريد تحديثه',
     profilesCopy: 'اختر بطاقة الفنان لفتح نموذج الاقتراحات.',
     backHome: 'العودة إلى الرئيسية',
-    sending: 'جارٍ إرسال الطلب…', genericSent: 'إذا كان البريد مرتبطًا بملف فنان معتمد، فسيصلك رابط مؤقت قريبًا. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
+    sentTitle: 'الخطوة التالية: افتح بريدك الإلكتروني',
+    sentInstructions: 'إذا كان البريد مرتبطًا بملف فنان معتمد، سيصلك رابط الدخول خلال قليل. افتح الرسالة واضغط على الرابط للانتقال إلى نموذج التعديل.',
+    sentCheck: 'لم تجد الرسالة؟ انتظر قليلًا، وتحقق أيضًا من مجلد الرسائل غير المرغوب فيها. الرابط صالح لمدة 10 دقائق من إرساله.',
+    tryAnother: 'إدخال البريد مرة أخرى',
+    sending: 'جارٍ إرسال طلبك، انتظر قليلًا ولا تغلق الصفحة…', genericSent: 'إذا كان البريد مرتبطًا بملف فنان معتمد، فسيصلك رابط مؤقت قريبًا. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
     unavailable: 'تعذر إكمال الدخول. تحقق من اتصالك ثم اطلب رابطًا جديدًا بالبريد المسجّل.',
     notDeployed: 'خدمة الدخول المؤقت غير مفعّلة بعد. تواصل مع الإدارة لطلب رابط تعديل خاص.',
-    checking: 'جارٍ التحقق من الرابط…',
+    checking: 'جارٍ التحقق من الرابط، انتظر قليلًا…',
     invalidLink: 'هذا الرابط غير صالح أو انتهت صلاحيته أو استُخدم من قبل. اطلب رابطًا جديدًا بالبريد المسجّل.',
     chooseProfile: 'فتح هذا الملف', opening: 'جارٍ فتح نموذج التعديل…',
     sessionUnavailable: 'تعذر حفظ جلسة الدخول في هذا المتصفح. فعّل تخزين الجلسة ثم أعد طلب الرابط.',
@@ -26,10 +30,14 @@ const copy = {
     profilesTitle: 'Choose the profile to update',
     profilesCopy: 'Select an artist card to open the proposal form.',
     backHome: 'Back to home',
-    sending: 'Sending your request…', genericSent: 'If this email matches an approved artist profile, a temporary link will arrive shortly. Check your inbox and spam folder.',
+    sentTitle: 'Next: open your email',
+    sentInstructions: 'If this email is linked to an approved artist profile, a sign-in link will arrive shortly. Open the message and select the link to reach the edit form.',
+    sentCheck: 'No message yet? Wait a little and check your spam folder too. The link expires 10 minutes after it is sent.',
+    tryAnother: 'Enter your email again',
+    sending: 'Sending your request. Please wait and keep this page open…', genericSent: 'If this email matches an approved artist profile, a temporary link will arrive shortly. Check your inbox and spam folder.',
     unavailable: 'Sign-in could not be completed. Check your connection and request a new link.',
     notDeployed: 'Email sign-in has not been enabled yet. Contact the team for a private edit link.',
-    checking: 'Verifying the link…',
+    checking: 'Verifying the link, please wait…',
     invalidLink: 'This link is invalid, expired, or already used. Request a new link with your registered email.',
     chooseProfile: 'Open this profile', opening: 'Opening the edit form…',
     sessionUnavailable: 'This browser could not save the sign-in session. Enable session storage and request a new link.',
@@ -46,18 +54,34 @@ const accessIntro = document.querySelector('.access-intro');
 const profilesPanel = document.querySelector('#profiles-panel');
 const profilesList = document.querySelector('#profiles-list');
 const statusLine = document.querySelector('#access-status');
+const loading = document.querySelector('#access-loading');
+const homeLink = document.querySelector('#access-home');
+const sentPanel = document.querySelector('#sent-panel');
+const sentTitle = document.querySelector('#sent-title');
+const tryAnother = document.querySelector('#try-another-email');
 let currentLanguage = 'ar';
 let loginToken = '';
 let artistSession = null;
 let profileChoices = [];
+let statusKey = '';
+let busy = false;
+let navigating = false;
 
 function text(key) {
   return copy[currentLanguage][key] || copy.ar[key] || '';
 }
 
 function setStatus(key, error = false) {
+  statusKey = key;
   statusLine.textContent = text(key);
   statusLine.classList.toggle('is-error', error);
+}
+
+function setBusy(value) {
+  busy = value;
+  loading.hidden = !value;
+  homeLink.hidden = value || !sentPanel.hidden;
+  form.setAttribute('aria-busy', String(value));
 }
 
 function setLanguage(language) {
@@ -73,6 +97,8 @@ function setLanguage(language) {
   });
   emailInput.placeholder = currentLanguage === 'ar' ? 'name@example.com' : 'name@example.com';
   try { localStorage.setItem('basamat-lang', currentLanguage); } catch { /* Language still applies to this view. */ }
+  statusLine.textContent = text(statusKey);
+  if (requestButton.disabled) requestButton.textContent = text('sending');
   renderProfiles();
 }
 
@@ -213,6 +239,8 @@ function openEditor(profile) {
     return;
   }
   setStatus('opening');
+  navigating = true;
+  setBusy(true);
   location.href = '../apply/?artistEditSession=1';
 }
 
@@ -222,9 +250,14 @@ form.addEventListener('submit', async (event) => {
   requestButton.disabled = true;
   requestButton.textContent = text('sending');
   setStatus('sending');
+  setBusy(true);
   try {
     await postLoginRequest({ action: 'artist-login-request', email: emailInput.value.trim() });
-    setStatus('genericSent');
+    form.hidden = true;
+    accessIntro.hidden = true;
+    sentPanel.hidden = false;
+    setStatus('');
+    sentTitle.focus();
   } catch (error) {
     if (error?.message === 'sign-in-preview-disabled') setStatus('previewUnavailable', true);
     else if (error?.message === 'sign-in-not-deployed') setStatus('notDeployed', true);
@@ -232,7 +265,18 @@ form.addEventListener('submit', async (event) => {
   } finally {
     requestButton.disabled = false;
     requestButton.textContent = text('requestButton');
+    setBusy(false);
   }
+});
+
+tryAnother.addEventListener('click', () => {
+  if (busy) return;
+  sentPanel.hidden = true;
+  form.hidden = false;
+  accessIntro.hidden = false;
+  homeLink.hidden = false;
+  setStatus('');
+  emailInput.focus();
 });
 
 async function finishLogin(token) {
@@ -240,8 +284,10 @@ async function finishLogin(token) {
   profilesPanel.hidden = true;
   accessIntro.hidden = true;
   setStatus('checking');
+  setBusy(true);
   try {
     const result = await redeemLoginToken(token);
+    if (result?.error === 'artist-login-unavailable') throw new Error('sign-in-network-error');
     if (!result?.ok || !/^[A-Fa-f0-9]{64}$/.test(String(result.sessionToken || ''))
       || !Array.isArray(result.profiles) || result.profiles.length === 0) {
       throw new Error('sign-in-link-invalid');
@@ -266,6 +312,8 @@ async function finishLogin(token) {
     accessIntro.hidden = false;
   } finally {
     loginToken = '';
+    // Leave the indicator visible while navigating to the editor.
+    if (!navigating) setBusy(false);
   }
 }
 

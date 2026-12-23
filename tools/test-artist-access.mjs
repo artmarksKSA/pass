@@ -13,12 +13,16 @@ async function scenario(result, options = {}) {
     constructor() { this.hidden = false; this.dataset = {}; this.children = []; this.events = {}; this.classList = { toggle() {} }; }
     addEventListener(event, handler) { this.events[event] = handler; }
     setAttribute() {}
+    focus() { this.focused = true; }
+    reportValidity() { return true; }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     remove() {}
   }
-  for (const selector of ['#login-form', '#email', '#request-button', '#profiles-panel', '#profiles-list', '#access-status', '.access-intro']) elements.set(selector, new Element());
+  for (const selector of ['#login-form', '#email', '#request-button', '#profiles-panel', '#profiles-list', '#access-status', '.access-intro', '#access-loading', '#access-home', '#sent-panel', '#sent-title', '#try-another-email']) elements.set(selector, new Element());
   elements.get('#profiles-panel').hidden = true;
+  elements.get('#sent-panel').hidden = true;
+  elements.get('#access-loading').hidden = true;
   const store = new Map(Object.entries(options.storage || {}));
   const sessionStorage = { setItem: (key, value) => { if (options.storageBlocked) throw new Error('storage blocked'); store.set(key, value); }, getItem: (key) => store.get(key) || null, removeItem: (key) => store.delete(key) };
   const location = { hash: options.hash ?? `#token=${token}`, pathname: '/artist-access/', search: '', href: '' };
@@ -40,11 +44,39 @@ async function scenario(result, options = {}) {
     } }
   };
   runInNewContext(source, { document, window, location, URL, URLSearchParams, sessionStorage,
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: () => null, setItem() {} }, fetch: options.fetch,
     history: { state: null, replaceState() { location.hash = ''; } }, Date, Math, JSON, String, Array, Boolean, setTimeout, clearTimeout });
   await new Promise((resolve) => setTimeout(resolve, 10));
   return { elements, store, location, calls };
 }
+
+let finishRequest;
+const sending = await scenario(null, { hash: '', fetch: () => new Promise((resolve) => { finishRequest = resolve; }) });
+sending.elements.get('#email').value = 'artist@example.invalid';
+const submission = sending.elements.get('#login-form').events.submit({ preventDefault() {} });
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.equal(sending.elements.get('#request-button').disabled, true);
+assert.equal(sending.elements.get('#access-loading').hidden, false, 'show a waiting indicator while requesting the email');
+assert.equal(sending.elements.get('#access-home').hidden, true, 'do not suggest leaving during the request');
+assert.match(sending.elements.get('#access-status').textContent, /انتظر/);
+finishRequest({ ok: true, json: async () => ({ ok: true }) });
+await submission;
+assert.equal(sending.elements.get('#access-loading').hidden, true);
+assert.equal(sending.elements.get('#login-form').hidden, true);
+assert.equal(sending.elements.get('#sent-panel').hidden, false);
+assert.equal(sending.elements.get('#sent-title').focused, true);
+assert.equal(sending.elements.get('#access-home').hidden, true, 'the next step is email, not the home page');
+sending.elements.get('#try-another-email').events.click();
+assert.equal(sending.elements.get('#sent-panel').hidden, true);
+assert.equal(sending.elements.get('#login-form').hidden, false);
+assert.equal(sending.elements.get('#email').focused, true);
+const failing = await scenario(null, { hash: '', fetch: async () => { throw new Error('server error'); } });
+failing.elements.get('#email').value = 'artist@example.invalid';
+await failing.elements.get('#login-form').events.submit({ preventDefault() {} });
+assert.equal(failing.elements.get('#sent-panel').hidden, true);
+assert.equal(failing.elements.get('#access-loading').hidden, true);
+assert.equal(failing.elements.get('#login-form').hidden, false);
+assert.match(failing.elements.get('#access-status').textContent, /تعذر/);
 
 const single = await scenario({ ok: true, sessionToken: session, profiles: [profile('REQ-ONE')] });
 assert.deepEqual(single.calls, ['capabilities', 'artist-login-redeem']);
@@ -61,6 +93,8 @@ assert.equal(JSON.parse(multi.store.get('basamat.artist-edit-session.v1')).reque
 const expired = await scenario({ ok: false, error: 'artist-login-link-invalid' });
 assert.equal(expired.elements.get('#login-form').hidden, false);
 assert.match(expired.elements.get('#access-status').textContent, /غير صالح|انتهت/);
+const unavailable = await scenario({ ok: false, error: 'artist-login-unavailable' });
+assert.match(unavailable.elements.get('#access-status').textContent, /تعذر إكمال الدخول/);
 const offline = await scenario(null, { networkError: true });
 assert.equal(offline.elements.get('#login-form').hidden, false);
 assert.match(offline.elements.get('#access-status').textContent, /رابطًا جديدًا/);

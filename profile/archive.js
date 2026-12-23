@@ -79,11 +79,7 @@ function decorateFolderButton(button) {
   boundaryType.className = 'local-folder-boundary-type';
   boundaryType.setAttribute('aria-hidden', 'true');
   boundaryType.setAttribute('translate', 'no');
-  const boundaryCategory = document.createElement('span');
-  boundaryCategory.textContent = `ARCHIVE / ${visual.category}`;
-  const boundarySeries = document.createElement('span');
-  boundarySeries.textContent = `ART MARKS / ${visual.code.slice(-2)}`;
-  boundaryType.append(boundaryCategory, boundarySeries);
+  boundaryType.textContent = 'ART / ARCHIVE';
   button.append(boundaryType);
 
   if (kind === 'interviews') {

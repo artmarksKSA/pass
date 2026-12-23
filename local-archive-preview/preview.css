@@ -1116,43 +1116,40 @@ html[dir="rtl"] .local-archive-preview-page .local-folder-surface::before {
 }
 
 
-/* Fine archival print sits on the colored side of the photo boundary. */
+/* Larger archive lettering bridges the cover color and its photograph. */
 .local-archive-preview-page .local-folder-boundary-type {
   position: absolute;
   z-index: 9;
-  top: 31%;
-  right: calc(var(--folder-photo-width) + 5px);
+  top: 35%;
+  right: calc(var(--folder-photo-width) - 12px);
   display: none;
-  flex-direction: column;
-  gap: 3px;
-  color: currentColor;
-  opacity: .78;
-  font-size: 6px;
-  font-weight: 700;
-  letter-spacing: .1em;
+  color: #f7f6f0;
+  font-size: clamp(17px, 1.5vw, 22px);
+  font-weight: 800;
+  letter-spacing: .09em;
   line-height: 1;
   writing-mode: vertical-rl;
   direction: ltr;
   white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 8px rgba(0, 0, 0, .45);
   pointer-events: none;
 }
 html[dir="rtl"] .local-archive-preview-page .local-folder-boundary-type {
   right: auto;
-  left: calc(var(--folder-photo-width) + 5px);
+  left: calc(var(--folder-photo-width) - 12px);
 }
 .local-archive-preview-page .profile-tabs:not(:has(> .profile-tab[aria-expanded="true"])) > .profile-tab:last-child .local-folder-boundary-type,
 .local-archive-preview-page .profile-tabs > .profile-tab[aria-expanded="true"] .local-folder-boundary-type {
-  display: flex;
+  display: block;
 }
 @media (max-width: 760px) {
   .local-archive-preview-page .local-folder-boundary-type {
-    top: 24%;
-    font-size: 5px;
-    gap: 2px;
-    right: calc(var(--folder-photo-width) + 4px);
+    top: 34%;
+    font-size: clamp(12px, 3.3vw, 16px);
+    right: calc(var(--folder-photo-width) - 8px);
   }
   html[dir="rtl"] .local-archive-preview-page .local-folder-boundary-type {
-    left: calc(var(--folder-photo-width) + 4px);
+    left: calc(var(--folder-photo-width) - 8px);
     right: auto;
   }
 }

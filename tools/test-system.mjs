@@ -656,7 +656,7 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cs/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ct/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -684,7 +684,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cs/);
+  assert.match(applyHtml, /apply\.js\?v=20261209ct/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -717,6 +717,8 @@ try {
   assert.match(applyHtml, /class="artist-access-link" href="\.\.\/artist-access\/"/,
     'the application page should provide a prominent artist access action');
   assert.match(applyScript, /artistAccess: 'Approved artist\? Update my profile'/);
+  assert.match(applyScript, /contactSection\.hidden = false;[\s\S]*?socialsField\.hidden = false;[\s\S]*?input\.readOnly = true/, 'saved public links should be visible but cannot be silently edited');
+  assert.match(adminScript, /new URL\('\.\.\/apply\/', window\.location\.href\)/, 'administrator links must open the original application form');
   assert.match(accessHtml, /name="email" type="email"/);
   assert.match(accessHtml, /name="referrer" content="no-referrer"/);
   assert.match(accessHtml, /name="robots" content="noindex, nofollow"/);

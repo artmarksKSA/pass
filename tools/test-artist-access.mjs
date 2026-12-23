@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
 const source = await readFile(new URL('../artist-access/access.js', import.meta.url), 'utf8');
+const html = await readFile(new URL('../artist-access/index.html', import.meta.url), 'utf8');
+assert.match(html, /<details class="access-help">[\s\S]*id="try-another-email"/, 'retry should be available only as help, not the primary next step');
+assert.match(html, /ستفتح صفحة التعديل تلقائيًا/);
 const token = 'a'.repeat(64);
 const session = 'b'.repeat(64);
 const profile = (id) => ({ requestId: id, displayName: { ar: 'فنان', en: 'Artist' }, cardNumber: id });
@@ -58,7 +61,7 @@ await new Promise((resolve) => setTimeout(resolve, 0));
 assert.equal(sending.elements.get('#request-button').disabled, true);
 assert.equal(sending.elements.get('#access-loading').hidden, false, 'show a waiting indicator while requesting the email');
 assert.equal(sending.elements.get('#access-home').hidden, true, 'do not suggest leaving during the request');
-assert.match(sending.elements.get('#access-status').textContent, /انتظر/);
+assert.match(sending.elements.get('#access-status').textContent, /إرسال/);
 finishRequest({ ok: true, json: async () => ({ ok: true }) });
 await submission;
 assert.equal(sending.elements.get('#access-loading').hidden, true);

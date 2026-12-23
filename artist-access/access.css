@@ -35,3 +35,10 @@ html[dir="ltr"] .access-status { text-align: left; }
 .access-loading span { display: block; width: 36%; height: 100%; border-radius: inherit; background: #075c46; animation: access-loading 1.5s ease-in-out infinite alternate; }
 @keyframes access-loading { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
 @media (prefers-reduced-motion: reduce) { .access-loading span { animation: none; width: 100%; } }
+
+.access-sent .access-next-step { font-size: 19px; font-weight: 700; line-height: 1.8; }
+.access-help { margin-block-start: 8px; color: var(--ink); font-size: 16px; }
+.access-help summary { display: flex; align-items: center; min-height: 48px; color: var(--petrol-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.access-help p { margin: 8px 0 14px; font-size: 16px; line-height: 1.8; }
+.access-help .button { min-height: 52px; }
+@media (max-width: 640px) { .access-help .button { width: 100%; } }

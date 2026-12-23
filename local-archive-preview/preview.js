@@ -323,4 +323,4 @@ if (profileMount) {
   archiveObserver.observe(profileMount, { childList: true, subtree: true });
 }
 
-await import('../profile/profile.js?v=20261209br');
+await import('../profile/profile.js?v=20261209bs');

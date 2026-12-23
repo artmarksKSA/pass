@@ -25,6 +25,7 @@ const appLogs = [];
 let failMailSend = false;
 let failNextLoginSheetRead = false;
 let failNextLoginSessionPut = false;
+let mockCorrectionCommit = null;
 
 class MockRange {
   constructor(sheet, row, column, rowCount = 1, columnCount = 1) {
@@ -160,6 +161,7 @@ class MockSheet {
 }
 
 const workbook = {
+  getId: () => 'mock-sheet-id',
   getSheetByName(name) { return sheets.get(name) || null; },
   getSpreadsheetTimeZone: () => 'UTC',
   insertSheet(name) {
@@ -317,7 +319,9 @@ const context = {
     Access: { ANYONE_WITH_LINK: 'anyone', PRIVATE: 'private' },
     Permission: { VIEW: 'view', NONE: 'none' }
   },
+  UrlFetchApp: { fetch: (url, options) => { if (!mockCorrectionCommit) throw new Error('unexpected external call'); return mockCorrectionCommit(url, options); } },
   ScriptApp: {
+    getOAuthToken: () => 'test-oauth-token',
     getProjectTriggers: () => [...projectTriggers],
     newTrigger(handler) {
       return {
@@ -392,6 +396,7 @@ assert.deepEqual(capabilities, {
   publicSocialsProtocol: 1,
   artistLogin: 1,
   artistEditSessions: 1,
+  artistExistingEditProtocol: 0,
   applicationCompletion: 1,
   approvalProtocol: 1,
   applicationDrafts: 0
@@ -1102,6 +1107,222 @@ assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', cha
 const afterReject = getJsonp({ action: 'profiles' }, 'profilesAfterRejectCallback').artists.find((artist) => artist.id === editRequestId);
 assert.equal(afterReject.stats.exhibitions, 8, 'rejected edits must not modify published profile data');
 assert.equal(afterReject.works.length, 3);
+
+// Old items are staged only; an older dashboard cannot silently approve them.
+const correctionEditor = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'correctionEditorCallback');
+const oldWork = correctionEditor.existingItems.works[0];
+const correctionId = 'EDIT-CORRECTION-TEST-01';
+const profileCorrection = { revision: correctionEditor.profileRevision, fields: { 'النبذة (عربي)': 'نبذة مقترحة' } };
+assert.match(profileCorrection.revision, /^[A-Za-z0-9_-]{43}$/);
+const correctionBody = { action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: correctionId,
+  profile: { exhibitionCount: 8 }, profileChanges: profileCorrection, existingItemChanges: {
+    works: [{ order: oldWork.order, revision: oldWork.revision, fields: { 'الوصف (عربي)': 'وصف مقترح' } }]
+  }
+};
+assert.equal(post({ ...correctionBody, token: '0'.repeat(64) }).ok, false);
+assert.equal(post(correctionBody).ok, true);
+assert.equal(post(correctionBody).duplicate, true, 'retry must not duplicate a proposal');
+assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: correctionId }).ok, true);
+const correctionList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'correctionListCallback');
+const savedCorrection = JSON.parse(correctionList.edits.find((item) => item['رقم التعديل'] === correctionId)['بيانات الملف المقترحة']);
+assert.equal(savedCorrection.existingItemChanges.works[0].fields['الوصف (عربي)'].after, 'وصف مقترح');
+assert.equal(savedCorrection.profileChanges.fields['النبذة (عربي)'].after, 'نبذة مقترحة');
+const originalRow = correctionList.requests.find((row) => row['رقم الطلب'] === editRequestId);
+const oldRows = Object.fromEntries(['works', 'certificates', 'interviews', 'releases'].map((kind) => [kind, correctionList[kind].filter((row) => row['رقم الطلب'] === editRequestId)]));
+const validatedCorrection = context.validateStoredArtistCorrections_(originalRow, oldRows, savedCorrection);
+assert.equal(validatedCorrection.profileChanges.fields['النبذة (عربي)'].after, 'نبذة مقترحة');
+assert.equal(validatedCorrection.existingItemChanges.works[0].fields['الوصف (عربي)'].after, 'وصف مقترح');
+const commitBatch = context.artistCorrectionCommitBatch_(validatedCorrection, 10, 20, { works: { '1': 30 } });
+assert.equal(commitBatch.valueInputOption, 'RAW', 'artist text must never be interpreted as a formula');
+assert.equal(commitBatch.data.length, 3, 'profile, artwork and approval state must be part of the same batch');
+assert.equal(commitBatch.data.find((item) => item.range === "'الطلبات'!J10").values[0][0], 'نبذة مقترحة');
+assert.equal(commitBatch.data.find((item) => item.range === "'الأعمال'!H30").values[0][0], 'وصف مقترح');
+assert.equal(commitBatch.data.find((item) => item.range === "'تعديلات الفنانين'!D20").values[0][0], 'معتمد');
+assert.equal(commitBatch.data.some((item) => item.range.includes("'الأعمال'!J")), false, 'an existing file URL must never be overwritten');
+assert.throws(() => context.artistCorrectionCommitBatch_(validatedCorrection, 10, 20, { works: {} }), /invalid/, 'missing row bindings must stop the entire commit');
+const forgedBatch = JSON.parse(JSON.stringify(validatedCorrection));
+forgedBatch.existingItemChanges.works[0].fields['رابط الصورة'] = { before: '', after: 'other' };
+assert.throws(() => context.artistCorrectionCommitBatch_(forgedBatch, 10, 20, { works: { '1': 30 } }), /invalid/);
+const formulaBatch = JSON.parse(JSON.stringify(validatedCorrection));
+formulaBatch.existingItemChanges.works[0].fields['الوصف (عربي)'].after = '=1+1';
+const formulaResult = context.artistCorrectionCommitBatch_(formulaBatch, 10, 20, { works: { '1': 30 } });
+assert.equal(formulaResult.valueInputOption, 'RAW');
+assert.equal(formulaResult.data.find((item) => item.range === "'الأعمال'!H30").values[0][0], '=1+1');
+const requestSheetForCorrection = sheets.get('الطلبات');
+const editsSheetForCorrection = sheets.get('تعديلات الفنانين');
+const correctionRequestRow = requestSheetForCorrection.rows.findIndex((row) => row[0] === editRequestId) + 1;
+const correctionEditRow = editsSheetForCorrection.rows.findIndex((row) => row[0] === correctionId) + 1;
+const originalCorrectionStatus = editsSheetForCorrection.rows[correctionEditRow - 1][3];
+editsSheetForCorrection.rows[correctionEditRow - 1][3] = 'جارٍ الاعتماد';
+const preparedBatch = context.prepareArtistCorrectionCommit_(editRequestId, correctionId, correctionRequestRow, correctionEditRow, savedCorrection);
+assert.equal(preparedBatch.valueInputOption, 'RAW');
+assert.equal(preparedBatch.data.find((item) => item.range.startsWith("'الأعمال'!H")).values[0][0], 'وصف مقترح');
+assert.equal(preparedBatch.data.find((item) => item.range.startsWith("'تعديلات الفنانين'!D")).values[0][0], 'معتمد');
+let sentAtomicRequest = null;
+mockCorrectionCommit = (url, options) => {
+  sentAtomicRequest = { url, options };
+  return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ spreadsheetId: 'mock-sheet-id', totalUpdatedCells: preparedBatch.data.length }) };
+};
+assert.equal(context.commitArtistCorrectionBatch_(preparedBatch).ok, true);
+assert.equal(sentAtomicRequest.url, 'https://sheets.googleapis.com/v4/spreadsheets/mock-sheet-id/values:batchUpdate');
+assert.equal(sentAtomicRequest.options.method, 'post');
+assert.equal(sentAtomicRequest.options.followRedirects, false, 'the bearer credential must not be sent to redirected hosts');
+assert.equal(JSON.parse(sentAtomicRequest.options.payload).valueInputOption, 'RAW');
+assert.equal(JSON.parse(sentAtomicRequest.options.payload).data.length, preparedBatch.data.length);
+mockCorrectionCommit = () => { throw new Error('simulated network loss after a possible commit'); };
+assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/, 'a lost response must never be mistaken for a definite failure');
+mockCorrectionCommit = () => ({ getResponseCode: () => 503, getContentText: () => '' });
+assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/);
+mockCorrectionCommit = () => ({ getResponseCode: () => 200, getContentText: () => '{}' });
+assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/, 'unverifiable replies must remain uncertain');
+// Simulate a response lost after an atomic write: all cells and the status
+// were committed together, so recovery must report success, not roll back.
+const atomicBackups = [];
+mockCorrectionCommit = (_url, options) => {
+  const batch = JSON.parse(options.payload);
+  for (const entry of batch.data) {
+    const match = entry.range.match(/^'([^']+)'!([A-Z]+)([0-9]+)$/);
+    assert.ok(match, `unexpected test range: ${entry.range}`);
+    const sheet = sheets.get(match[1]);
+    const row = Number(match[3]) - 1;
+    const column = [...match[2]].reduce((value, char) => value * 26 + char.charCodeAt(0) - 64, 0) - 1;
+    atomicBackups.push({ sheet, row, column, value: sheet.rows[row][column] });
+    sheet.rows[row][column] = entry.values[0][0];
+  }
+  throw new Error('response lost after commit');
+};
+assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/);
+const afterLostResponse = getJsonp({ action: 'list', key: 'test-admin-key' }, 'afterLostCorrectionResponse');
+const recoveredRequest = afterLostResponse.requests.find((row) => row['رقم الطلب'] === editRequestId);
+const recoveredRows = Object.fromEntries(['works', 'certificates', 'interviews', 'releases'].map((kind) => [kind, afterLostResponse[kind].filter((row) => row['رقم الطلب'] === editRequestId)]));
+const correctionRecoveredStatus = editsSheetForCorrection.rows[correctionEditRow - 1][3];
+assert.equal(context.artistCorrectionCommitOutcome_(recoveredRequest, recoveredRows, savedCorrection, correctionRecoveredStatus), 'committed');
+atomicBackups.forEach(({ sheet, row, column, value }) => { sheet.rows[row][column] = value; });
+mockCorrectionCommit = null;
+
+assert.throws(() => context.prepareArtistCorrectionCommit_('OTHER-ARTIST' , correctionId, correctionRequestRow, correctionEditRow, savedCorrection), /conflict/);
+assert.throws(() => context.prepareArtistCorrectionCommit_(editRequestId, correctionId, correctionRequestRow, correctionEditRow, { ...savedCorrection, exhibitionCount: 999 }), /conflict/);
+editsSheetForCorrection.rows[correctionEditRow - 1][3] = originalCorrectionStatus;
+
+
+const conflictRows = { ...oldRows, works: oldRows.works.map((row, index) => index === 0 ? { ...row, 'رابط الصورة': 'new-file-by-admin' } : row) };
+assert.throws(() => context.validateStoredArtistCorrections_(originalRow, conflictRows, savedCorrection), /conflict/,
+  'a changed original image must invalidate the entire correction');
+assert.throws(() => context.validateStoredArtistCorrections_({ ...originalRow, 'النبذة (عربي)': 'تعديل آخر' }, oldRows, savedCorrection), /conflict/);
+const forgedCorrection = JSON.parse(JSON.stringify(savedCorrection));
+forgedCorrection.existingItemChanges.works[0].fields['الوصف (عربي)'].before = 'not the original';
+assert.throws(() => context.validateStoredArtistCorrections_(originalRow, oldRows, forgedCorrection), /conflict/);
+const stolenRows = { ...oldRows, works: oldRows.works.map((row) => ({ ...row, 'رقم الطلب': 'OTHER-ARTIST' })) };
+assert.throws(() => context.validateStoredArtistCorrections_(originalRow, stolenRows, savedCorrection), /invalid/);
+const partialRequest = { ...originalRow, 'النبذة (عربي)': 'نبذة مقترحة' };
+const partialRows = { ...oldRows, works: oldRows.works.map((row, index) => index === 0 ? { ...row, 'الوصف (عربي)': 'وصف مقترح' } : row) };
+const restoredPlan = context.validateInterruptedArtistCorrections_(partialRequest, partialRows, savedCorrection);
+assert.equal(restoredPlan.profileChanges.fields['النبذة (عربي)'].before, originalRow['النبذة (عربي)']);
+assert.equal(restoredPlan.existingItemChanges.works[0].fields['الوصف (عربي)'].after, 'وصف مقترح');
+assert.equal(partialRows.works[0]['الوصف (عربي)'], 'وصف مقترح', 'recovery planning must not mutate the published row');
+const unexpectedRows = { ...oldRows, works: oldRows.works.map((row, index) => index === 0 ? { ...row, 'الوصف (عربي)': 'تغيير خارجي' } : row) };
+assert.throws(() => context.validateInterruptedArtistCorrections_(partialRequest, unexpectedRows, savedCorrection), /conflict/);
+const imageChangedDuringRecovery = { ...partialRows, works: partialRows.works.map((row, index) => index === 0 ? { ...row, 'رابط الصورة': 'other-image' } : row) };
+assert.throws(() => context.validateInterruptedArtistCorrections_(partialRequest, imageChangedDuringRecovery, savedCorrection), /conflict/);
+assert.throws(() => context.validateInterruptedArtistCorrections_(partialRequest, stolenRows, savedCorrection), /conflict|invalid/);
+assert.equal(context.artistCorrectionCommitOutcome_(originalRow, oldRows, savedCorrection, 'جارٍ الاعتماد'), 'not-committed',
+  'a lost response with old values and an in-progress marker may be retried');
+assert.equal(context.artistCorrectionCommitOutcome_(partialRequest, partialRows, savedCorrection, 'معتمد'), 'committed',
+  'a lost response after the entire batch was committed must not be retried as a failure');
+assert.equal(context.artistCorrectionCommitOutcome_(partialRequest, oldRows, savedCorrection, 'جارٍ الاعتماد'), 'conflict',
+  'a mixture of old and new values requires manual recovery');
+assert.equal(context.artistCorrectionCommitOutcome_(originalRow, oldRows, savedCorrection, 'معتمد'), 'conflict',
+  'the approved marker must not be trusted if correction cells are still old');
+assert.equal(context.artistCorrectionCommitOutcome_(partialRequest, imageChangedDuringRecovery, savedCorrection, 'معتمد'), 'conflict',
+  'concurrent image changes must prevent automatic reconciliation');
+assert.equal(context.artistCorrectionCommitOutcome_(partialRequest, partialRows, savedCorrection, 'بانتظار الموافقة'), 'conflict');
+
+
+
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: correctionId, decision: 'approve' }, 'correctionApproveCallback').error, 'artist-edit-corrections-not-ready');
+const stagedPublic = getJsonp({ action: 'profiles' }, 'stagedCorrectionPublicCallback').artists.find((artist) => artist.id === editRequestId);
+assert.equal(stagedPublic.works[0].description.ar, afterReject.works[0].description.ar, 'staging cannot change the published work');
+assert.equal(stagedPublic.bio.ar, afterReject.bio.ar, 'staging cannot change the published artist profile');
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: correctionId, decision: 'reject' }, 'correctionRejectCallback').ok, true);
+const originalProfile = { 'الاسم (عربي)': 'فنان', 'النبذة (عربي)': 'سابق' };
+const originalProfileRevision = context.artistProfileRevision_(originalProfile);
+assert.throws(() => context.planArtistProfileChanges_({ ...originalProfile, 'النبذة (عربي)': 'جديد' }, { revision: originalProfileRevision, fields: { 'النبذة (عربي)': 'اقتراح' } }), /conflict/);
+assert.throws(() => context.planArtistProfileChanges_(originalProfile, { revision: originalProfileRevision, fields: { 'صورة الفنان': 'replace' } }), /invalid/);
+assert.throws(() => context.planArtistProfileChanges_(originalProfile, { revision: originalProfileRevision, fields: { 'البريد': 'other@example.invalid' } }), /invalid/);
+const change = { order: '1', revision: ref.revision, fields: { 'الوصف (عربي)': 'وصف' } };
+assert.throws(() => context.planArtistExistingChanges_('works', [refRow, refRow], [change]), /conflict/);
+assert.throws(() => context.planArtistExistingChanges_('works', [{ ...refRow, 'الوصف (عربي)': 'مختلف' }], [change]), /conflict/);
+assert.throws(() => context.planArtistExistingChanges_('works', [refRow], [{ ...change, fields: { 'رابط الصورة': 'replace' } }]), /invalid/);
+assert.throws(() => context.planArtistExistingChanges_('works', [refRow], [change, change]), /conflict/);
+assert.equal(refRow['الوصف (عربي)'], undefined, 'planning cannot modify the original row');
+
+// Exercise the gated approval path end to end in the in-memory Sheets mock.
+// This gate is never advertised to the production UI while release checks remain.
+assert.equal(getJsonp({ action: 'capabilities' }, 'correctionCapabilityOff').artistExistingEditProtocol, 0);
+scriptProperties.set('ARTIST_EXISTING_EDIT_EXPERIMENTAL', '1');
+assert.equal(getJsonp({ action: 'capabilities' }, 'correctionCapabilityOn').artistExistingEditProtocol, 1);
+function stageOldWorkCorrection(id, description, addWork = false) {
+  const current = getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, `editor${id.replace(/-/g, '')}`);
+  const work = current.existingItems.works[0];
+  assert.equal(post({ action: 'artist-edit-start', requestId: editRequestId, token: editLink.token, changeId: id,
+    profile: { exhibitionCount: 8 }, worksCount: addWork ? 1 : 0, existingItemChanges: { works: [{ order: work.order, revision: work.revision, fields: { 'الوصف (عربي)': description } }] }
+  }).ok, true);
+  if (addWork) assert.equal(post({ action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: id, kind: 'works', items: [{ ...makeWork(0), title: { ar: 'عمل 5', en: 'Work 5' } }] }).ok, true);
+  assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: id }).ok, true);
+}
+const unknownCorrectionId = 'EDIT-UNKNOWN-CORRECTION';
+stageOldWorkCorrection(unknownCorrectionId, 'مقترح ينتظر التحقق');
+const countColumns = [15, 16, 19, 22, 23];
+const requestBeforeUnknown = requestsSheet.rows.find((row) => row[0] === editRequestId);
+const countsBeforeUnknown = countColumns.map((index) => requestBeforeUnknown[index]);
+let correctionCalls = 0;
+mockCorrectionCommit = () => { correctionCalls += 1; throw new Error('connection lost before possible commit'); };
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: unknownCorrectionId, decision: 'approve' }, 'oldDashboardCorrectionApproval').error,
+  'artist-edit-review-outdated', 'an old dashboard must not silently approve a correction it cannot show');
+const uncertainApproval = getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: unknownCorrectionId, decision: 'approve', correctionReviewVersion: 1 }, 'uncertainCorrectionApproval');
+assert.equal(uncertainApproval.error, 'artist-edit-commit-unknown');
+assert.deepEqual(countColumns.map((index) => requestBeforeUnknown[index]), countsBeforeUnknown,
+  'an uncertain approval must not publish counts or exhibition changes before its atomic commit');
+assert.equal(editsSheetForCorrection.rows.find((row) => row[0] === unknownCorrectionId)[3], 'جارٍ الاعتماد');
+const unknownAdminList = getJsonp({ action: 'list', key: 'test-admin-key' }, 'unknownCorrectionList');
+assert.equal(unknownAdminList.artistExistingEditProtocol, 1);
+assert.equal(unknownAdminList.edits.find((row) => row['رقم التعديل'] === unknownCorrectionId)['تعذر تأكيد الاعتماد'], true);
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: unknownCorrectionId, decision: 'approve', correctionReviewVersion: 1 }, 'blockedDuplicateCorrection').error, 'artist-edit-commit-unknown');
+assert.equal(correctionCalls, 1, 'an uncertain prior request must not be sent a second time');
+assert.equal(getJsonp({ action: 'profiles' }, 'uncertainPublicProfile').artists.find((artist) => artist.id === editRequestId).works[0].description.ar,
+  afterReject.works[0].description.ar, 'before-commit failure must not publish the correction');
+// Test-only cleanup after the mock proves that no remote request was sent.
+editsSheetForCorrection.rows.find((row) => row[0] === unknownCorrectionId)[3] = 'مرفوض';
+scriptProperties.delete('ARTIST_CORRECTION_COMMIT_' + unknownCorrectionId);
+const lostResponseCorrectionId = 'EDIT-LOST-RESPONSE-CORRECTION';
+stageOldWorkCorrection(lostResponseCorrectionId, 'وصف معتمد', true);
+const beforeMixedApproval = getJsonp({ action: 'profiles' }, 'beforeMixedCorrectionApproval').artists.find((artist) => artist.id === editRequestId);
+assert.equal(beforeMixedApproval.works.length, 3, 'new work remains private before approval');
+const originalFileForCorrection = sheets.get('الأعمال').rows.find((row) => row[0] === editRequestId)[9];
+mockCorrectionCommit = (_url, options) => {
+  const batch = JSON.parse(options.payload);
+  for (const entry of batch.data) {
+    const match = entry.range.match(/^'([^']+)'!([A-Z]+)([0-9]+)$/);
+    const sheet = sheets.get(match[1]);
+    const row = Number(match[3]) - 1;
+    const column = [...match[2]].reduce((value, char) => value * 26 + char.charCodeAt(0) - 64, 0) - 1;
+    sheet.rows[row][column] = entry.values[0][0];
+  }
+  throw new Error('response lost after commit');
+};
+const recoveredApproval = getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: lostResponseCorrectionId, decision: 'approve', correctionReviewVersion: 1 }, 'recoveredCorrectionApproval');
+assert.equal(recoveredApproval.ok, true, 'an atomic commit with a lost response should be verified rather than rolled back');
+const finalCorrectionPublic = getJsonp({ action: 'profiles' }, 'afterCorrectionPublic').artists.find((artist) => artist.id === editRequestId);
+assert.equal(finalCorrectionPublic.works[0].description.ar, 'وصف معتمد');
+assert.equal(finalCorrectionPublic.works.length, 4, 'the new work and correction become visible together');
+assert.equal(Number(requestBeforeUnknown[15]), 4, 'the approved count is committed with the correction');
+assert.equal(Number(requestBeforeUnknown[19]), 8, 'the exhibition count is committed with the correction');
+assert.equal(finalCorrectionPublic.works.filter((item) => item.title.ar === 'عمل 5').length, 1, 'a mixed approval must not duplicate the new work');
+assert.equal(sheets.get('الأعمال').rows.find((row) => row[0] === editRequestId)[9], originalFileForCorrection);
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: lostResponseCorrectionId, decision: 'approve' }, 'repeatedCorrectionApproval').ok, true,
+  'repeated approval of a verified committed correction must be idempotent');
+mockCorrectionCommit = null;
+scriptProperties.delete('ARTIST_EXISTING_EDIT_EXPERIMENTAL');
 
 const rotatedLink = getJsonp({ action: 'artist-edit-link', key: 'test-admin-key', requestId: editRequestId }, 'rotatedArtistEditLinkCallback');
 assert.notEqual(rotatedLink.token, editLink.token);

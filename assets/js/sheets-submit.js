@@ -308,6 +308,8 @@ export async function submitArtistEditInChunks(url, {
   token,
   changeId = createArtistEditId(),
   profile,
+  profileChanges,
+  existingItemChanges,
   works: workRecords = [],
   certificates: certificateRecords = [],
   interviews: interviewRecordsInput = [],
@@ -333,10 +335,16 @@ export async function submitArtistEditInChunks(url, {
     throw new Error('application-files-missing');
   }
 
+  const hasExistingChanges = Boolean(profileChanges) || Boolean(existingItemChanges
+    && Object.values(existingItemChanges).some((items) => !Array.isArray(items) || items.length));
   let batchSize = BATCH_SIZE;
+  // Older deployments silently ignore unknown fields. Never send edits to an
+  // endpoint unless it explicitly guarantees complete correction support.
+  if (!url && hasExistingChanges) throw new Error('artist-existing-edit-unavailable');
   if (url) {
     const capabilities = await loadSubmissionCapabilities();
     batchSize = Math.min(BATCH_SIZE, capabilities.maxItemsPerChunk);
+    if (hasExistingChanges && Number(capabilities.artistExistingEditProtocol) !== 1) throw new Error('artist-existing-edit-unavailable');
     if (interviews.length && Number(capabilities.interviewProtocol) !== 1) throw new Error('sheets-interviews-outdated');
     if (releases.length && Number(capabilities.releaseProtocol) !== 1) throw new Error('sheets-releases-outdated');
   }
@@ -344,6 +352,8 @@ export async function submitArtistEditInChunks(url, {
   const start = await postArtistEditAction(url, {
     action: 'artist-edit-start', requestId, token, changeId,
     profile,
+    ...(profileChanges ? { profileChanges } : {}),
+    ...(hasExistingChanges && existingItemChanges ? { existingItemChanges } : {}),
     worksCount: works.length,
     certificatesCount: certificates.length,
     interviewsCount: interviews.length,

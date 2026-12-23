@@ -147,19 +147,31 @@ function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Experimental only: not advertised to the website while end-to-end recovery
+// and real deployment permissions remain unverified.
+function artistCorrectionExperimentEnabled_() {
+  return PropertiesService.getScriptProperties().getProperty('ARTIST_EXISTING_EDIT_EXPERIMENTAL') === '1';
+}
+function artistCorrectionConsistentRead_(params, handler) {
+  if (!artistCorrectionExperimentEnabled_()) return handler(params);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return reply_(params, { ok: false, error: 'artist-edit-service-busy' });
+  try { return handler(params); } finally { lock.releaseLock(); }
+}
+
 function doGet(e) {
   const params = (e && e.parameter) || {};
-  if (params.action === 'list') return listRequests_(params);
+  if (params.action === 'list') return artistCorrectionConsistentRead_(params, listRequests_);
   if (params.action === 'admin-drafts') return listApplicationDraftsForAdmin_(params);
   if (params.action === 'update') return updateRequest_(params);
   if (params.action === 'approval-start') return startRequestApproval_(params);
   if (params.action === 'approval-step') return stepRequestApproval_(params);
   if (params.action === 'publish-interviews') return updateInterviewPublication_(params);
-  if (params.action === 'profiles') return publicProfiles_(params);
+  if (params.action === 'profiles') return artistCorrectionConsistentRead_(params, publicProfiles_);
   if (params.action === 'artist-edit-link') return createArtistEditLink_(params);
   if (params.action === 'artist-account-status') return setArtistAccountActive_(params);
   if (params.action === 'artist-login-redeem') return redeemArtistLogin_(params);
-  if (params.action === 'artist-editor') return artistEditor_(params);
+  if (params.action === 'artist-editor') return artistCorrectionConsistentRead_(params, artistEditor_);
   if (params.action === 'artist-edit-status') return artistEditStatus_(params);
   if (params.action === 'review-artist-edit') return reviewArtistEdit_(params);
   if (params.action === 'application-completion') return applicationCompletion_(params);
@@ -179,6 +191,7 @@ function doGet(e) {
     publicSocialsProtocol: 1,
     artistLogin: 1,
     artistEditSessions: 1,
+    artistExistingEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
     applicationCompletion: 1,
     approvalProtocol: REQUEST_APPROVAL_PROTOCOL,
     applicationDrafts: applicationDraftsEnabled_() ? 1 : 0
@@ -446,11 +459,16 @@ function listRequests_(params) {
         : row);
     const reviewableStatuses = new Set(['بانتظار الموافقة', 'جارٍ الاعتماد']);
     const edits = readSheet_(TABS.edits, HEADERS.edits)
-      .filter((row) => reviewableStatuses.has(row['الحالة']));
+      .filter((row) => reviewableStatuses.has(row['الحالة']))
+      .map((row) => Object.assign({}, row, {
+        'تعذر تأكيد الاعتماد': row['الحالة'] === 'جارٍ الاعتماد'
+          && Boolean(PropertiesService.getScriptProperties().getProperty('ARTIST_CORRECTION_COMMIT_' + row['رقم التعديل']))
+      }));
     const editIds = new Set(edits.map((row) => row['رقم التعديل']));
     const approvedEditIds = approvedEditIds_();
     return reply_(params, {
       ok: true,
+      artistExistingEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
       requests,
       works: readSheet_(TABS.works, HEADERS.works).filter((row) => editItemIsVisible_(row, approvedEditIds)),
       certificates: readSheet_(TABS.certificates, HEADERS.certificates).filter((row) => editItemIsVisible_(row, approvedEditIds)),
@@ -1453,6 +1471,350 @@ function artistItemReferences_(kind, rows) {
   });
 }
 
+// Build a private field-level proposal without touching published data. Legacy
+// items can have incomplete fields, so validate only values actually changed.
+const ARTIST_ITEM_EDIT_FIELDS = {
+    works: { 'العنوان (عربي)': 120, 'العنوان (إنجليزي)': 120, 'السنة': 4, 'الوسيط (عربي)': 120, 'الوسيط (إنجليزي)': 120, 'الوصف (عربي)': 500, 'الوصف (إنجليزي)': 500 },
+    certificates: { 'العنوان (عربي)': 120, 'العنوان (إنجليزي)': 120, 'الجهة (عربي)': 120, 'الجهة (إنجليزي)': 120, 'السنة': 4 },
+    interviews: { 'العنوان (عربي)': 180, 'العنوان (إنجليزي)': 180, 'الرابط': 2048 },
+    releases: { 'النوع (عربي)': 60, 'النوع (إنجليزي)': 60, 'العنوان (عربي)': 120, 'العنوان (إنجليزي)': 120, 'الوصف (عربي)': 300, 'الوصف (إنجليزي)': 300, 'الرابط': 2048 }
+  };
+
+function planArtistExistingChanges_(kind, rows, changes) {
+  if (!Object.prototype.hasOwnProperty.call(ARTIST_ITEM_EDIT_FIELDS, kind) || !Array.isArray(changes)) throw new Error('artist-edit-item-invalid');
+  const targets = new Map();
+  artistItemReferences_(kind, rows).forEach((ref, index) => { if (ref.editable) targets.set(ref.order, { ref, row: rows[index] }); });
+  const seen = new Set();
+  return changes.map((change) => {
+    if (!change || typeof change !== 'object' || Array.isArray(change)
+      || Object.keys(change).some((key) => !['order', 'revision', 'fields'].includes(key))
+      || typeof change.order !== 'string' || typeof change.revision !== 'string'
+      || !change.fields || typeof change.fields !== 'object' || Array.isArray(change.fields)) throw new Error('artist-edit-item-invalid');
+    const target = targets.get(change.order);
+    if (!target || seen.has(change.order) || target.ref.revision !== change.revision) throw new Error('artist-edit-item-conflict');
+    seen.add(change.order);
+    const fields = {};
+    Object.keys(change.fields).forEach((header) => {
+      const value = change.fields[header];
+      if (!Object.prototype.hasOwnProperty.call(ARTIST_ITEM_EDIT_FIELDS[kind], header) || typeof value !== 'string'
+        || value.length > ARTIST_ITEM_EDIT_FIELDS[kind][header] || cleanEditText_(value, ARTIST_ITEM_EDIT_FIELDS[kind][header]) !== value) throw new Error('artist-edit-item-invalid');
+      if (header === 'السنة' && value && cleanEditYear_(value) !== value) throw new Error('artist-edit-item-invalid');
+      if (header === 'الرابط' && (kind === 'interviews' ? !cleanInterviewUrl_(value) : cleanReleaseUrl_(value) === null)) throw new Error('artist-edit-item-invalid');
+      const before = String(target.row[header] == null ? '' : target.row[header]);
+      if (value !== before) fields[header] = { before, after: value };
+    });
+    if (!Object.keys(fields).length) throw new Error('artist-edit-item-unchanged');
+    return { order: change.order, revision: change.revision, fields };
+  });
+}
+
+const ARTIST_PROFILE_EDIT_FIELDS = {
+  'الاسم (عربي)': 100, 'الاسم (إنجليزي)': 100, 'المدينة (عربي)': 70, 'المدينة (إنجليزي)': 70,
+  'التخصص (عربي)': 100, 'التخصص (إنجليزي)': 100, 'النبذة (عربي)': 900, 'النبذة (إنجليزي)': 900
+};
+function artistProfileRevision_(request) {
+  return editTokenHash_(JSON.stringify(Object.keys(ARTIST_PROFILE_EDIT_FIELDS).map((key) => String(request[key] == null ? '' : request[key]))));
+}
+function planArtistProfileChanges_(request, change) {
+  if (!change || typeof change !== 'object' || Array.isArray(change)
+    || Object.keys(change).some((key) => !['revision', 'fields'].includes(key))
+    || typeof change.revision !== 'string' || !change.fields || typeof change.fields !== 'object' || Array.isArray(change.fields)) throw new Error('artist-edit-profile-invalid');
+  if (change.revision !== artistProfileRevision_(request)) throw new Error('artist-edit-profile-conflict');
+  const fields = {};
+  Object.keys(change.fields).forEach((header) => {
+    const value = change.fields[header];
+    if (!Object.prototype.hasOwnProperty.call(ARTIST_PROFILE_EDIT_FIELDS, header) || typeof value !== 'string'
+      || value.length > ARTIST_PROFILE_EDIT_FIELDS[header] || cleanEditText_(value, ARTIST_PROFILE_EDIT_FIELDS[header]) !== value) throw new Error('artist-edit-profile-invalid');
+    const before = String(request[header] == null ? '' : request[header]);
+    if (before !== value) fields[header] = { before, after: value };
+  });
+  if (!Object.keys(fields).length) throw new Error('artist-edit-profile-unchanged');
+  return { revision: change.revision, fields };
+}
+
+// Revalidate a stored proposal under the script lock immediately before a future
+// approval. The proposal is never trusted as a sheet-write instruction: only
+// the same field whitelist used at submission is accepted, and all old values
+// and whole-row revisions must still match. This function makes no writes.
+function validateStoredArtistCorrections_(request, rowsByKind, proposal) {
+  if (!request || !request['رقم الطلب'] || !rowsByKind || !proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+    throw new Error('artist-edit-correction-invalid');
+  }
+  const toInput = (saved) => {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !saved.fields
+      || typeof saved.fields !== 'object' || Array.isArray(saved.fields)) throw new Error('artist-edit-correction-invalid');
+    const fields = {};
+    Object.keys(saved.fields).forEach((header) => {
+      const pair = saved.fields[header];
+      if (!pair || typeof pair !== 'object' || Array.isArray(pair)
+        || Object.keys(pair).length !== 2 || typeof pair.before !== 'string' || typeof pair.after !== 'string') {
+        throw new Error('artist-edit-correction-invalid');
+      }
+      fields[header] = pair.after;
+    });
+    return fields;
+  };
+  const sameFields = (saved, validated) => {
+    const headers = Object.keys(saved.fields);
+    return headers.length === Object.keys(validated.fields).length
+      && headers.every((header) => validated.fields[header]
+        && saved.fields[header].before === validated.fields[header].before
+        && saved.fields[header].after === validated.fields[header].after);
+  };
+  let profileChanges = null;
+  if (Object.prototype.hasOwnProperty.call(proposal, 'profileChanges')) {
+    const saved = proposal.profileChanges;
+    if (Object.keys(saved || {}).some((key) => !['revision', 'fields'].includes(key))) throw new Error('artist-edit-correction-invalid');
+    profileChanges = planArtistProfileChanges_(request, { revision: saved?.revision, fields: toInput(saved) });
+    if (!sameFields(saved, profileChanges)) throw new Error('artist-edit-profile-conflict');
+  }
+  const itemChanges = {};
+  if (Object.prototype.hasOwnProperty.call(proposal, 'existingItemChanges')) {
+    const savedItems = proposal.existingItemChanges;
+    if (!savedItems || typeof savedItems !== 'object' || Array.isArray(savedItems)
+      || Object.keys(savedItems).some((kind) => !['works', 'certificates', 'interviews', 'releases'].includes(kind))) throw new Error('artist-edit-correction-invalid');
+    ['works', 'certificates', 'interviews', 'releases'].forEach((kind) => {
+      const rows = rowsByKind[kind];
+      const savedList = savedItems[kind];
+      if (!Array.isArray(rows) || !Array.isArray(savedList)
+        || rows.some((row) => row['رقم الطلب'] !== request['رقم الطلب'])) throw new Error('artist-edit-correction-invalid');
+      const inputs = savedList.map((saved) => {
+        if (!saved || Object.keys(saved).some((key) => !['order', 'revision', 'fields'].includes(key))) throw new Error('artist-edit-correction-invalid');
+        return { order: saved.order, revision: saved.revision, fields: toInput(saved) };
+      });
+      itemChanges[kind] = planArtistExistingChanges_(kind, rows, inputs);
+      if (savedList.some((saved, index) => !sameFields(saved, itemChanges[kind][index]))) throw new Error('artist-edit-item-conflict');
+    });
+  }
+  return { profileChanges, existingItemChanges: itemChanges };
+}
+
+// During recovery a crash may have left a mixture of old and proposed cells.
+// Reconstruct the pre-approval baseline in memory only. Every edited cell must
+// still be either the exact old or exact proposed value, and the reconstructed
+// whole-row revisions must match; unrelated concurrent changes remain conflicts.
+function validateInterruptedArtistCorrections_(request, rowsByKind, proposal) {
+  if (!request || !rowsByKind || !proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+    throw new Error('artist-edit-correction-invalid');
+  }
+  const baseRequest = Object.assign({}, request);
+  const baseRows = {};
+  const checkAndRestore = (row, fields, whitelist) => {
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new Error('artist-edit-correction-invalid');
+    Object.keys(fields).forEach((header) => {
+      const pair = fields[header];
+      if (!Object.prototype.hasOwnProperty.call(whitelist, header) || !pair || typeof pair !== 'object'
+        || typeof pair.before !== 'string' || typeof pair.after !== 'string') throw new Error('artist-edit-correction-invalid');
+      const actual = String(row[header] == null ? '' : row[header]);
+      if (actual !== pair.before && actual !== pair.after) throw new Error('artist-edit-correction-conflict');
+      row[header] = pair.before;
+    });
+  };
+  if (Object.prototype.hasOwnProperty.call(proposal, 'profileChanges')) {
+    if (!proposal.profileChanges || typeof proposal.profileChanges !== 'object') throw new Error('artist-edit-correction-invalid');
+    checkAndRestore(baseRequest, proposal.profileChanges.fields, ARTIST_PROFILE_EDIT_FIELDS);
+  }
+  const kinds = { works: 'ترتيب العمل', certificates: 'ترتيب الشهادة', interviews: 'ترتيب المقابلة', releases: 'ترتيب الإصدار' };
+  for (const [kind, orderHeader] of Object.entries(kinds)) {
+    if (!Array.isArray(rowsByKind[kind])) throw new Error('artist-edit-correction-invalid');
+    baseRows[kind] = rowsByKind[kind].map((row) => Object.assign({}, row));
+    const changes = proposal.existingItemChanges && proposal.existingItemChanges[kind];
+    if (changes === undefined) continue;
+    if (!Array.isArray(changes)) throw new Error('artist-edit-correction-invalid');
+    changes.forEach((change) => {
+      if (!change || typeof change !== 'object' || typeof change.order !== 'string') throw new Error('artist-edit-correction-invalid');
+      const matches = baseRows[kind].filter((row) => row['رقم الطلب'] === request['رقم الطلب'] && String(row[orderHeader] || '').trim() === change.order);
+      if (matches.length !== 1) throw new Error('artist-edit-correction-conflict');
+      checkAndRestore(matches[0], change.fields, ARTIST_ITEM_EDIT_FIELDS[kind]);
+    });
+  }
+  return validateStoredArtistCorrections_(baseRequest, baseRows, proposal);
+}
+
+// Build a single all-or-nothing Sheets values batch for the final publication
+// transition. Callers must resolve and revalidate row numbers while holding the
+// script lock. RAW is essential: artist text beginning with '=' must remain
+// text, never a spreadsheet formula. This function makes no writes.
+function artistCorrectionCommitBatch_(validated, requestRow, editRow, itemRows, counts) {
+  const rowValid = (row) => Number.isSafeInteger(row) && row >= 2;
+  if (!validated || typeof validated !== 'object' || !rowValid(requestRow) || !rowValid(editRow)
+    || !itemRows || typeof itemRows !== 'object') throw new Error('artist-edit-correction-invalid');
+  const data = [];
+  const written = new Set();
+  const columnName = (index) => {
+    let number = index + 1;
+    let name = '';
+    while (number > 0) { number -= 1; name = String.fromCharCode(65 + number % 26) + name; number = Math.floor(number / 26); }
+    return name;
+  };
+  const add = (tab, headers, row, header, value) => {
+    const column = headers.indexOf(header);
+    if (!rowValid(row) || column < 0 || typeof value !== 'string') throw new Error('artist-edit-correction-invalid');
+    const range = "'" + String(tab).replace(/'/g, "''") + "'!" + columnName(column) + row;
+    if (written.has(range)) throw new Error('artist-edit-correction-invalid');
+    written.add(range);
+    data.push({ range, values: [[value]] });
+  };
+  const profile = validated.profileChanges;
+  if (profile) {
+    if (!profile.fields || typeof profile.fields !== 'object') throw new Error('artist-edit-correction-invalid');
+    Object.keys(profile.fields).forEach((header) => {
+      if (!Object.prototype.hasOwnProperty.call(ARTIST_PROFILE_EDIT_FIELDS, header)) throw new Error('artist-edit-correction-invalid');
+      add(TABS.requests, HEADERS.requests, requestRow, header, profile.fields[header]?.after);
+    });
+  }
+  const kinds = ['works', 'certificates', 'interviews', 'releases'];
+  const changes = validated.existingItemChanges || {};
+  if (Object.keys(changes).some((kind) => !kinds.includes(kind))) throw new Error('artist-edit-correction-invalid');
+  kinds.forEach((kind) => {
+    const items = changes[kind] || [];
+    if (!Array.isArray(items)) throw new Error('artist-edit-correction-invalid');
+    items.forEach((item) => {
+      if (!item || typeof item.order !== 'string' || !item.fields || typeof item.fields !== 'object') throw new Error('artist-edit-correction-invalid');
+      const row = itemRows[kind] && Object.prototype.hasOwnProperty.call(itemRows[kind], item.order) ? itemRows[kind][item.order] : 0;
+      Object.keys(item.fields).forEach((header) => {
+        if (!Object.prototype.hasOwnProperty.call(ARTIST_ITEM_EDIT_FIELDS[kind], header)) throw new Error('artist-edit-correction-invalid');
+        add(TABS[kind], HEADERS[kind], row, header, item.fields[header]?.after);
+      });
+    });
+  });
+  if (!data.length) throw new Error('artist-edit-correction-invalid');
+  if (counts) {
+    const headers = ['عدد الأعمال', 'عدد الشهادات', 'عدد المعارض', 'عدد المقابلات', 'عدد الإصدارات'];
+    if (Object.keys(counts).length !== headers.length) throw new Error('artist-edit-correction-invalid');
+    headers.forEach((header) => {
+      const value = counts[header];
+      if (!Number.isSafeInteger(value) || value < 0) throw new Error('artist-edit-correction-invalid');
+      add(TABS.requests, HEADERS.requests, requestRow, header, String(value));
+    });
+  }
+  add(TABS.edits, HEADERS.edits, editRow, 'الحالة', 'معتمد');
+  return { valueInputOption: 'RAW', data };
+}
+
+// Resolve exact physical target rows, excluding other artists and staged or
+// rejected additions. Call with the script lock held, after setting the review
+// status to approving; no published cells are changed here.
+function prepareArtistCorrectionCommit_(requestId, changeId, requestRow, editRow, proposal, counts) {
+  const requestSheet = sheet_(TABS.requests, HEADERS.requests);
+  const editSheet = sheet_(TABS.edits, HEADERS.edits);
+  const requestValues = requestSheet.getRange(requestRow, 1, 1, HEADERS.requests.length).getDisplayValues()[0];
+  const editValues = editSheet.getRange(editRow, 1, 1, HEADERS.edits.length).getDisplayValues()[0];
+  const asRecord = (headers, values) => headers.reduce((record, header, index) => {
+    record[header] = String(values[index] == null ? '' : values[index]).trim();
+    return record;
+  }, {});
+  const request = asRecord(HEADERS.requests, requestValues);
+  const edit = asRecord(HEADERS.edits, editValues);
+  if (request['رقم الطلب'] !== requestId || request['الحالة'] !== 'معتمد'
+    || edit['رقم الطلب'] !== requestId || edit['رقم التعديل'] !== changeId || edit['الحالة'] !== 'جارٍ الاعتماد') {
+    throw new Error('artist-edit-correction-conflict');
+  }
+  // Re-read the saved proposal, not a browser-supplied copy, before building
+  // the commit. A changed proposal must be reviewed again.
+  if (edit['بيانات الملف المقترحة'] !== JSON.stringify(proposal)) throw new Error('artist-edit-correction-conflict');
+  const approvedIds = approvedEditIds_();
+  const kinds = { works: 'ترتيب العمل', certificates: 'ترتيب الشهادة', interviews: 'ترتيب المقابلة', releases: 'ترتيب الإصدار' };
+  const rowsByKind = {};
+  const itemRows = {};
+  for (const [kind, orderHeader] of Object.entries(kinds)) {
+    const itemSheet = sheet_(TABS[kind], HEADERS[kind]);
+    const count = Math.max(0, itemSheet.getLastRow() - 1);
+    const values = count ? itemSheet.getRange(2, 1, count, HEADERS[kind].length).getDisplayValues() : [];
+    rowsByKind[kind] = [];
+    itemRows[kind] = Object.create(null);
+    values.forEach((raw, index) => {
+      const row = asRecord(HEADERS[kind], raw);
+      if (row['رقم الطلب'] !== requestId || !editItemIsVisible_(row, approvedIds)) return;
+      rowsByKind[kind].push(row);
+      const order = String(row[orderHeader] || '').trim();
+      // Never guess a target if legacy data has a duplicate order.
+      if (Object.prototype.hasOwnProperty.call(itemRows[kind], order)) itemRows[kind][order] = 0;
+      else itemRows[kind][order] = index + 2;
+    });
+  }
+  const validated = validateStoredArtistCorrections_(request, rowsByKind, proposal);
+  return artistCorrectionCommitBatch_(validated, requestRow, editRow, itemRows, counts);
+}
+
+// Publish the already-validated cell changes and approval marker in one Sheets
+// API batch. Any request failure is deliberately reported as UNKNOWN: a lost
+// response can occur after Google has committed. The caller must inspect the
+// persisted state before retrying or rolling back. Never log the OAuth token.
+function commitArtistCorrectionBatch_(batch) {
+  if (!batch || batch.valueInputOption !== 'RAW' || !Array.isArray(batch.data) || !batch.data.length) {
+    throw new Error('artist-edit-correction-invalid');
+  }
+  const spreadsheetId = String(spreadsheet_().getId() || '');
+  if (!/^[A-Za-z0-9_-]+$/.test(spreadsheetId)) throw new Error('artist-edit-correction-invalid');
+  let response;
+  try {
+    response = UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/' + spreadsheetId + '/values:batchUpdate', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+      payload: JSON.stringify(batch),
+      muteHttpExceptions: true,
+      followRedirects: false
+    });
+    if (response.getResponseCode() !== 200) throw new Error('uncertain');
+    const result = JSON.parse(response.getContentText());
+    if (String(result.spreadsheetId || '') !== spreadsheetId || Number(result.totalUpdatedCells) !== batch.data.length) {
+      throw new Error('uncertain');
+    }
+  } catch (ignored) {
+    throw new Error('artist-edit-commit-unknown');
+  }
+  return { ok: true };
+}
+
+// After a timeout, distinguish an atomically committed batch from one that
+// did not commit. Do not guess on mixed data, a changed original, or an
+// unexpected status. No cells are changed by this inspection.
+function artistCorrectionCommitOutcome_(request, rowsByKind, proposal, status) {
+  try {
+    validateInterruptedArtistCorrections_(request, rowsByKind, proposal);
+    let allBefore = true;
+    let allAfter = true;
+    let count = 0;
+    const check = (row, fields) => {
+      Object.keys(fields).forEach((header) => {
+        const current = String(row[header] == null ? '' : row[header]);
+        allBefore = allBefore && current === fields[header].before;
+        allAfter = allAfter && current === fields[header].after;
+        count += 1;
+      });
+    };
+    if (proposal.profileChanges) check(request, proposal.profileChanges.fields);
+    const kinds = { works: 'ترتيب العمل', certificates: 'ترتيب الشهادة', interviews: 'ترتيب المقابلة', releases: 'ترتيب الإصدار' };
+    for (const [kind, header] of Object.entries(kinds)) {
+      const items = proposal.existingItemChanges && proposal.existingItemChanges[kind] || [];
+      items.forEach((item) => {
+        const matches = rowsByKind[kind].filter((row) => row['رقم الطلب'] === request['رقم الطلب'] && String(row[header] || '').trim() === item.order);
+        if (matches.length !== 1) throw new Error('artist-edit-correction-conflict');
+        check(matches[0], item.fields);
+      });
+    }
+    if (!count) return 'conflict';
+    if (status === 'معتمد' && allAfter) return 'committed';
+    if (status === 'جارٍ الاعتماد' && allBefore) return 'not-committed';
+    return 'conflict';
+  } catch (ignored) {
+    return 'conflict';
+  }
+}
+
+// Inspect persisted state after an uncertain atomic request. The caller holds
+// the same lock as approval and must not blindly write a status on failure.
+function artistCorrectionOutcomeFromSheets_(requestId, changeId, proposal) {
+  const request = findRequestRecord_(requestId);
+  const edit = readSheet_(TABS.edits, HEADERS.edits).find((row) => row['رقم التعديل'] === changeId && row['رقم الطلب'] === requestId);
+  if (!request || !edit || edit['بيانات الملف المقترحة'] !== JSON.stringify(proposal)) return 'conflict';
+  const rows = {};
+  for (const kind of ['works', 'certificates', 'interviews', 'releases']) rows[kind] = visibleItemsForRequest_(kind, requestId);
+  return artistCorrectionCommitOutcome_(request, rows, proposal, edit['الحالة']);
+}
+
 function artistEditor_(params) {
   const auth = validateArtistEditToken_(params.requestId, params.token);
   if (!auth.ok) return reply_(params, auth);
@@ -1473,6 +1835,7 @@ function artistEditor_(params) {
     ok: true,
     requestId: request['رقم الطلب'],
     cardNumber: request['رقم البطاقة'] || '',
+    profileRevision: artistProfileRevision_(request),
     profile: {
       displayName: bilingual_(request['الاسم (عربي)'], request['الاسم (إنجليزي)']),
       city: bilingual_(request['المدينة (عربي)'], request['المدينة (إنجليزي)']),
@@ -1630,6 +1993,20 @@ function startArtistEdit_(body) {
     const currentCertificates = visibleItemsForRequest_('certificates', requestId);
     const currentInterviews = visibleItemsForRequest_('interviews', requestId);
     const currentReleases = visibleItemsForRequest_('releases', requestId);
+    if (body.profileChanges !== undefined) profile.profileChanges = planArtistProfileChanges_(auth.request, body.profileChanges);
+    // Staging only. Approval is deliberately blocked below until review and
+    // recoverable application of old-item changes are implemented.
+    if (body.existingItemChanges !== undefined) {
+      const changes = body.existingItemChanges;
+      if (!changes || typeof changes !== 'object' || Array.isArray(changes)
+        || Object.keys(changes).some((kind) => !['works', 'certificates', 'interviews', 'releases'].includes(kind))) throw new Error('artist-edit-item-invalid');
+      const current = { works: currentWorks, certificates: currentCertificates, interviews: currentInterviews, releases: currentReleases };
+      const plans = {};
+      ['works', 'certificates', 'interviews', 'releases'].forEach((kind) => {
+        plans[kind] = planArtistExistingChanges_(kind, current[kind], changes[kind] === undefined ? [] : changes[kind]);
+      });
+      if (Object.keys(plans).some((kind) => plans[kind].length)) profile.existingItemChanges = plans;
+    }
     const currentExhibitionCount = safeCount_(auth.request['عدد المعارض']);
     if (!Number.isSafeInteger(currentWorks.length + expectedWorks)
       || !Number.isSafeInteger(currentCertificates.length + expectedCertificates)
@@ -1641,6 +2018,7 @@ function startArtistEdit_(body) {
     const edits = sheet_(TABS.edits, HEADERS.edits);
     const existing = readSheet_(TABS.edits, HEADERS.edits);
     const proposalJson = JSON.stringify(profile);
+    if (proposalJson.length > 45000) throw new Error('artist-edit-proposal-too-large');
     const sameChange = existing.find((edit) => edit['رقم التعديل'] === changeId);
     if (sameChange) {
       if (sameChange['رقم الطلب'] === requestId && sameChange['الحالة'] === 'جارٍ الرفع'
@@ -1669,7 +2047,7 @@ function startArtistEdit_(body) {
     }
 
     edits.appendRow([
-      changeId, requestId, new Date(), 'جارٍ الرفع', JSON.stringify(profile),
+      changeId, requestId, new Date(), 'جارٍ الرفع', proposalJson,
       currentWorks.length, currentCertificates.length, expectedWorks, expectedCertificates, '', currentExhibitionCount,
       currentInterviews.length, expectedInterviews, '', currentReleases.length, expectedReleases
     ]);
@@ -1933,6 +2311,9 @@ function reviewArtistEdit_(params) {
   let editSheet = null;
   let editRow = 0;
   let approvalStarted = false;
+  let correctionCommitAttempted = false;
+  let storedProposal = null;
+  let correctionRequestId = '';
   try {
     editSheet = sheet_(TABS.edits, HEADERS.edits);
     const found = editSheet.getRange('A:A').createTextFinder(changeId).matchEntireCell(true).findNext();
@@ -1947,8 +2328,29 @@ function reviewArtistEdit_(params) {
       SpreadsheetApp.flush();
       return reply_(params, { ok: true, changeId, status: 'rejected' });
     }
+    storedProposal = JSON.parse(editValues[HEADERS.edits.indexOf('بيانات الملف المقترحة')] || '{}');
+    const hasCorrections = Boolean(storedProposal.existingItemChanges || storedProposal.profileChanges);
+    correctionRequestId = String(editValues[1] || '');
+    if (status === 'معتمد' && hasCorrections && artistCorrectionExperimentEnabled_()) {
+      const outcome = artistCorrectionOutcomeFromSheets_(correctionRequestId, changeId, storedProposal);
+      return reply_(params, outcome === 'committed'
+        ? { ok: true, changeId, requestId: correctionRequestId, status: 'approved' }
+        : { ok: false, error: 'artist-edit-correction-conflict' });
+    }
     if (!['بانتظار الموافقة', 'جارٍ الاعتماد'].includes(status)) {
       return reply_(params, { ok: false, error: 'طلب التعديل ليس بانتظار الموافقة.' });
+    }
+    if (hasCorrections && !artistCorrectionExperimentEnabled_()) return reply_(params, { ok: false, error: 'artist-edit-corrections-not-ready' });
+    if (hasCorrections && String(params.correctionReviewVersion || '') !== '1') {
+      // An old dashboard cannot show the before/after fields and must never
+      // silently approve corrections the administrator has not reviewed.
+      return reply_(params, { ok: false, error: 'artist-edit-review-outdated' });
+    }
+    const correctionAttemptKey = 'ARTIST_CORRECTION_COMMIT_' + changeId;
+    if (hasCorrections && PropertiesService.getScriptProperties().getProperty(correctionAttemptKey)) {
+      // A prior request may still be executing remotely. Retrying could later
+      // overwrite a newer approval; keep it blocked for administrative review.
+      return reply_(params, { ok: false, error: 'artist-edit-commit-unknown' });
     }
     const interviewSelection = artistEditInterviewSelection_(changeId, params, editValues, status);
     if (!interviewSelection.ok) return reply_(params, { ok: false, error: interviewSelection.error });
@@ -1983,11 +2385,32 @@ function reviewArtistEdit_(params) {
     editSheet.getRange(editRow, 4).setValue('جارٍ الاعتماد');
     editSheet.getRange(editRow, 10).setValue(cleanEditText_(params.note, 600));
     SpreadsheetApp.flush();
-    applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSheet);
-    editSheet.getRange(editRow, 4).setValue('معتمد');
-    SpreadsheetApp.flush();
+    if (hasCorrections) prepareArtistCorrectionCommit_(requestId, changeId, requestRow, editRow, storedProposal);
+    const counts = applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSheet, hasCorrections);
+    if (hasCorrections) {
+      const batch = prepareArtistCorrectionCommit_(requestId, changeId, requestRow, editRow, storedProposal, counts);
+      // Write a durable marker before sending. Even if execution is terminated
+      // at the worst point, another request cannot issue an unsafe duplicate.
+      PropertiesService.getScriptProperties().setProperty(correctionAttemptKey, '1');
+      correctionCommitAttempted = true;
+      commitArtistCorrectionBatch_(batch);
+      try { PropertiesService.getScriptProperties().deleteProperty(correctionAttemptKey); } catch (ignored) { /* Approved status remains authoritative. */ }
+    } else {
+      editSheet.getRange(editRow, 4).setValue('معتمد');
+      SpreadsheetApp.flush();
+    }
     return reply_(params, { ok: true, changeId, requestId, status: 'approved' });
   } catch (error) {
+    if (correctionCommitAttempted) {
+      // A timeout is ambiguous, even if a read still shows the old values: a
+      // remote request might complete later. Never undo or reset its status.
+      try {
+        if (artistCorrectionOutcomeFromSheets_(correctionRequestId, changeId, storedProposal) === 'committed') {
+          return reply_(params, { ok: true, changeId, requestId: correctionRequestId, status: 'approved' });
+        }
+      } catch (ignored) { /* Keep the saved state for a later safe retry. */ }
+      return reply_(params, { ok: false, error: 'artist-edit-commit-unknown' });
+    }
     if (approvalStarted && editSheet && editRow) {
       try {
         /* Keep staged rows private while rolling back any partial profile writes. */
@@ -2019,7 +2442,7 @@ function reviewArtistEdit_(params) {
   }
 }
 
-function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSheet) {
+function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSheet, deferCounts) {
   const edit = HEADERS.edits.reduce((record, header, index) => {
     record[header] = String(editValues[index] || '').trim();
     return record;
@@ -2111,7 +2534,6 @@ function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSh
     certificateMarkers.add(marker);
   });
 
-  requestSheet.getRange(requestRow, 16).setValue(workBase + proposedWorks.length);
   const interviewsSheet = sheet_(TABS.interviews, HEADERS.interviews);
   proposedInterviews.forEach((interview) => {
     const index = Number(interview['ترتيب المقابلة']) || 0;
@@ -2144,12 +2566,20 @@ function applyArtistEdit_(changeId, requestId, requestRow, editValues, requestSh
     releaseMarkers.add(marker);
   });
 
-  requestSheet.getRange(requestRow, 16).setValue(workBase + proposedWorks.length);
-  requestSheet.getRange(requestRow, 17).setValue(certificateBase + proposedCertificates.length);
-  requestSheet.getRange(requestRow, 20).setValue(profile.exhibitionCount);
-  requestSheet.getRange(requestRow, 23).setValue(interviewBase + proposedInterviews.length);
-  requestSheet.getRange(requestRow, 24).setValue(releaseBase + proposedReleases.length);
+  const counts = {
+    'عدد الأعمال': workBase + proposedWorks.length,
+    'عدد الشهادات': certificateBase + proposedCertificates.length,
+    'عدد المعارض': profile.exhibitionCount,
+    'عدد المقابلات': interviewBase + proposedInterviews.length,
+    'عدد الإصدارات': releaseBase + proposedReleases.length
+  };
+  // For corrections, counts and the approval status must become visible in
+  // the same atomic batch. A timeout must not leak an unapproved count.
+  if (!deferCounts) {
+    Object.keys(counts).forEach((header) => requestSheet.getRange(requestRow, HEADERS.requests.indexOf(header) + 1).setValue(counts[header]));
+  }
   SpreadsheetApp.flush();
+  return counts;
 }
 
 function bilingual_(arabic, english) {

@@ -7,6 +7,7 @@ import { createMockStore, mockSeed } from './mock-store.mjs';
 import { pickText } from '../assets/js/i18n.js';
 import { addOneCalendarYear } from '../assets/js/artist-validity.js';
 import { demoArtist } from '../demo-profile/data.js';
+import { artistEditComparisons } from '../assets/js/artist-edit-comparison.js';
 import { mapPendingArtistEdits, mapSheetData, toSheetStatus } from '../assets/js/sheets-admin.js';
 
 function testArtistRecord(id, cardNumber) {
@@ -655,7 +656,7 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cr/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cs/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -683,7 +684,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cr/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cs/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -706,7 +707,7 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209ce/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209cf/, 'the application must bypass stale cached submission code');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load the request-completion endpoint');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load current Sheets capabilities');
   assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ce/, 'submission code must use the current capability mapper');
@@ -733,7 +734,7 @@ try {
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209bf/);
+  assert.match(adminHtml, /admin\.js\?v=20261209bg/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
     'draft recovery links should have their own admin tab');
   assert.match(adminHtml, /id="drafts-view"[^>]*role="tabpanel"/);
@@ -1226,6 +1227,30 @@ try {
     title: { ar: 'مختبر الألوان', en: 'Color Lab' }, description: { ar: 'برنامج اختبار', en: 'Test program' },
     url: 'https://example.org/releases/color-lab', public: true
   }], 'the admin mapper should preserve request releases and their public state');
+  const correctionReview = artistEditComparisons({
+    profileChanges: { fields: { 'النبذة (عربي)': { before: 'سابق', after: 'جديد' }, 'البريد': { before: 'private', after: 'other' } } },
+    existingItemChanges: { works: [{ order: '1', fields: { 'الوصف (عربي)': { before: '', after: '<script>bad</script>' } } }] }
+  });
+  assert.equal(correctionReview.hasCorrections, true);
+  assert.equal(correctionReview.comparisons.length, 2);
+  assert.equal(correctionReview.comparisons[0].before, 'سابق');
+  assert.equal(correctionReview.comparisons[1].after, '<script>bad</script>', 'the renderer must escape all artist text');
+  assert.match(artistEditComparisons({ existingItemChanges: { works: [{ order: '1', fields: { 'الوصف (عربي)': { before: '', after: 'Description' } } }] } }, 'en').comparisons[0].label, /Artwork 1 · Arabic description/);
+  assert.equal(artistEditComparisons({ profileChanges: null }).hasCorrections, true, 'malformed correction proposals must still fail closed');
+  assert.equal(artistEditComparisons({ exhibitionCount: 3 }).hasCorrections, false);
+  assert.match(adminScript, /renderEditComparison\(item.label, item.before, item.after\)/);
+  assert.match(adminScript, /correctionBlocked \? 'disabled'/);
+
+  const guardedCorrection = mapPendingArtistEdits({ artistExistingEditProtocol: 1, edits: [{
+    'رقم التعديل': 'EDIT-CORRECTION', 'رقم الطلب': 'REQ-TEST-001', 'الحالة': 'جارٍ الاعتماد',
+    'تعذر تأكيد الاعتماد': true, 'بيانات الملف المقترحة': JSON.stringify({ profileChanges: { fields: { 'النبذة (عربي)': { before: 'قديم', after: 'جديد' } } } })
+  }] })[0];
+  assert.equal(guardedCorrection.correctionApprovalSupported, true);
+  assert.equal(guardedCorrection.correctionRecoveryRequired, true);
+  assert.equal(mapPendingArtistEdits({ edits: [{ 'الحالة': 'بانتظار الموافقة', 'رقم التعديل': 'EDIT-OLD' }] })[0].correctionApprovalSupported, false);
+  assert.match(adminScript, /correctionReviewVersion: reviewsCorrections \? 1 : undefined/);
+  assert.match(adminScript, /edit.correctionRecoveryRequired/);
+
   const interruptedSheetEdit = mapPendingArtistEdits({
     edits: [{
       'رقم التعديل': 'EDIT-RECOVERY-0001', 'رقم الطلب': 'REQ-TEST-001', 'تاريخ الإرسال': '2026-12-09',

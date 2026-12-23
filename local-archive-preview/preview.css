@@ -111,6 +111,12 @@
   margin: 0 auto 20px;
 }
 
+/* The supporting copy is shown only where there is room beside the files. */
+.local-archive-preview-page .profile-archive-intro,
+.local-archive-preview-page .profile-archive-arrow {
+  display: none;
+}
+
 .local-archive-preview-page .profile-archive-layout {
   display: flex;
   flex-direction: column;
@@ -962,4 +968,74 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
 .local-archive-preview-page .profile-tabs:has(> .profile-tab[aria-expanded="true"]) > .profile-tab:last-child:not([aria-expanded="true"]) .local-folder-art {
   inset-inline-start: auto;
   inset-inline-end: 8px;
+}
+
+
+
+/* Beside the right-aligned stack, only when at least 300px remain. */
+@media (min-width: 900px) {
+  .local-archive-preview-page .profile-archive { position: relative; }
+  .local-archive-preview-page .profile-archive-intro {
+    margin: 18px 0 0;
+    max-width: 30ch;
+    color: #4a695c;
+    font-size: clamp(15px, 1.3vw, 18px);
+    line-height: 1.9;
+  }
+  .local-archive-preview-page .profile-archive-arrow { direction: ltr; font-size: 23px; line-height: 1; }
+  html[dir="rtl"] .local-archive-preview-page .profile-archive-arrow { order: -1; }
+}
+
+@media (min-width: 900px) {
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:only-child) .profile-archive-heading,
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(2):last-child) .profile-archive-heading {
+    position: absolute;
+    top: calc(clamp(24px, 4vw, 46px) + clamp(500px, 60vw, 620px) / 2 + 26px);
+    left: max(32px, calc((100vw - var(--archive-desktop-width) - 64px - 420px) / 2));
+    width: min(420px, calc(100vw - var(--archive-desktop-width) - 96px));
+    margin: 0;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:only-child) :is(.profile-archive-intro, .profile-archive-arrow),
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(2):last-child) :is(.profile-archive-intro, .profile-archive-arrow) { display: block; }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:only-child) .profile-archive-heading .profile-archive-hint,
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(2):last-child) .profile-archive-heading .profile-archive-hint { margin-top: 30px; color: #234c3d; font-size: 13px; gap: 14px; }
+}
+
+@media (min-width: 1140px) {
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(3):last-child) .profile-archive-heading {
+    position: absolute;
+    top: calc(clamp(24px, 4vw, 46px) + clamp(500px, 60vw, 620px) / 2 + 26px);
+    left: max(32px, calc((100vw - var(--archive-desktop-width) - 64px - 420px) / 2));
+    width: min(420px, calc(100vw - var(--archive-desktop-width) - 96px));
+    margin: 0;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(3):last-child) :is(.profile-archive-intro, .profile-archive-arrow) { display: block; }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(3):last-child) .profile-archive-heading .profile-archive-hint { margin-top: 30px; color: #234c3d; font-size: 13px; gap: 14px; }
+}
+
+@media (min-width: 1360px) {
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(4):last-child) .profile-archive-heading {
+    position: absolute;
+    top: calc(clamp(24px, 4vw, 46px) + clamp(500px, 60vw, 620px) / 2 + 26px);
+    left: max(32px, calc((100vw - var(--archive-desktop-width) - 64px - 420px) / 2));
+    width: min(420px, calc(100vw - var(--archive-desktop-width) - 96px));
+    margin: 0;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(4):last-child) :is(.profile-archive-intro, .profile-archive-arrow) { display: block; }
+  .local-archive-preview-page .profile-archive:has(.profile-tabs > .profile-tab:nth-child(4):last-child) .profile-archive-heading .profile-archive-hint { margin-top: 30px; color: #234c3d; font-size: 13px; gap: 14px; }
 }

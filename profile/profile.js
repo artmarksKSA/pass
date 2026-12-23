@@ -40,6 +40,7 @@ const strings = {
     profileArchiveKicker: 'الأرشيف الفني',
     profileSections: 'أقسام الملف الفني',
     profileSectionsHint: 'اختر ملفًا لعرض محتواه',
+    profileSectionsIntro: 'استكشف أعمال الفنان وحضوره الفني من خلال ملفات الأرشيف.',
     worksTab: 'الأعمال',
     certificatesTab: 'الشهادات',
     interviewsTab: 'الحضور الإعلامي',
@@ -153,6 +154,7 @@ const strings = {
     profileArchiveKicker: 'THE ARTIST ARCHIVE',
     profileSections: 'Inside the portfolio',
     profileSectionsHint: 'Choose a folder to explore',
+    profileSectionsIntro: 'Explore the artist’s work and creative presence through the archive.',
     worksTab: 'Artworks',
     certificatesTab: 'Certificates',
     interviewsTab: 'Media',
@@ -713,7 +715,8 @@ function renderProfile(artist) {
   const profileArchive = profileSections.length ? `<section class="profile-archive" aria-labelledby="profile-sections-heading">
           <div class="profile-archive-heading">
             <div><span class="section-kicker">${escapeHtml(t('profileArchiveKicker'))}</span><h2 id="profile-sections-heading">${escapeHtml(t('profileSections'))}</h2></div>
-            <p class="profile-archive-hint">${escapeHtml(t('profileSectionsHint'))}</p>
+            <p class="profile-archive-intro">${escapeHtml(t('profileSectionsIntro'))}</p>
+            <p class="profile-archive-hint">${escapeHtml(t('profileSectionsHint'))}<span class="profile-archive-arrow" aria-hidden="true">→</span></p>
           </div>
           <div class="profile-archive-layout">
             <div class="profile-tabs" role="group" aria-labelledby="profile-sections-heading">${profileFolders}</div>

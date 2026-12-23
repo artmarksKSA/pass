@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223c', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223c', '/local-archive-preview/preview.js?v=20261222f', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223d', '/profile/archive.js?v=20261222f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223d', '/local-archive-preview/preview.js?v=20261223a', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,23 +307,23 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261223c/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261223d/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261222f/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209ct/);
-  assert.match(profileHtml, /profile\.js\?v=20261209br/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cu/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bs/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
   assert.match(demoHtml, /demo-notice/);
-  assert.match(demoHtml, /demo-api\.js\?v=20261209f/);
-  assert.match(demoHtml, /profile\.css\?v=20261209ct/);
+  assert.match(demoHtml, /demo-api\.js\?v=20261209g/);
+  assert.match(demoHtml, /profile\.css\?v=20261209cu/);
   assert.match(demoHtml, /demo\.css\?v=20261209c/);
   assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
     'the standalone demo URL should work without manually adding a profile ID');
   assert.match(demoApiScript, /url\.searchParams\.get\('id'\) === demoArtist\.id/);
   assert.match(demoApiScript, /import \{ demoArtist \} from '\.\/data\.js\?v=20261209c'/);
-  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209br'\)/,
+  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bs'\)/,
     'the isolated demo adapter should load the real profile renderer only after installing its local sample response');
   assert.match(demoDataScript, /export const demoArtist/);
   assert.match(demoDataScript, /const portrait = 'data:image\/jpeg;base64,/);
@@ -378,9 +378,9 @@ try {
   assert.match(localArchivePreviewHtml, /name="robots" content="noindex, nofollow"/,
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
-  assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209ct/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223c/);
-  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261222f/);
+  assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209cu/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223d/);
+  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261223a/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
   assert.match(localArchivePreviewHtml, /class="profile-footer"[\s\S]*?profile-footer-socials[\s\S]*?data-profile-barcode[\s\S]*?basamat-mark-black\.png[\s\S]*?C\.R\.1010867661[\s\S]*?qr-platform\.svg/,
@@ -393,7 +393,7 @@ try {
     'the preview must not connect to the published artist registry');
   assert.match(localArchivePreviewScript, /url\.pathname\.endsWith\('\/api\/public-profile'\)[\s\S]*?new Response\(JSON\.stringify\(\{ ok: true, artist: demoArtist \}\)/,
     'the real profile renderer should receive only the local fictional artist record');
-  assert.match(localArchivePreviewScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209br'\)/,
+  assert.match(localArchivePreviewScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bs'\)/,
     'the independent preview should render through the established artist-profile model');
   assert.doesNotMatch(localArchivePreviewScript, /worksTab\.click\(\)|openedInitialFolder/,
     'the local preview must not open a folder automatically');
@@ -445,6 +445,9 @@ try {
   assert.match(localArchivePreviewCss, /\.profile-tabs:has\(> \.profile-tab\[aria-expanded="true"\]\) > \.profile-tab:last-child:not\(\[aria-expanded="true"\]\) \{[^}]*flex-grow: 1;/,
     'the featured cover should return to normal width when another folder opens');
   for (const css of [localArchivePreviewCss, await fetch(`${base}/profile/archive.css`).then((response) => response.text())]) {
+    assert.match(css, /\.profile-archive-intro,[\s\S]*?\.profile-archive-arrow \{\s*display: none;/, 'desktop guide stays hidden on mobile');
+    assert.match(css, /@media \(min-width: 900px\)[\s\S]*?\.profile-archive-heading \{\s*position: absolute;/, 'desktop guide uses the space beside the folders');
+    assert.match(css, /html\[dir="rtl"\][^}]*\.profile-archive-arrow \{ order: -1; \}/, 'the Arabic arrow points towards the files');
     assert.match(css, /\.profile-archive:has\(\.profile-tabs > \.profile-tab:only-child\) \{\s*--archive-desktop-width: 360px;/,
       'a single visible folder should use a narrow desktop row');
     assert.match(css, /\.profile-archive:has\(\.profile-tabs > \.profile-tab:nth-child\(2\):last-child\) \{\s*--archive-desktop-width: 560px;/,
@@ -802,6 +805,8 @@ try {
   assert.doesNotMatch(profileScript, /اعتماد وخصوصية|هذا الملف والملفات الظاهرة فيه منشورة بعد مراجعة الإدارة/, 'the scanned profile must not show the application privacy note');
   assert.match(profileScript, /artist-portrait/, 'the scanned profile should open with the artist photo or logo');
   assert.match(profileScript, /const profileSections = \[[\s\S]*?\]\.filter\(\(section\) => section\.count > 0\)/, 'empty artist categories should not create tabs');
+  assert.match(profileScript, /class="profile-archive-arrow" aria-hidden="true">→/, 'the directional arrow must be decorative');
+  assert.match(profileScript, /profileSectionsIntro:/, 'the archive guide must have localized copy');
   assert.match(profileScript, /class="profile-tabs" role="group" aria-labelledby="profile-sections-heading"/, 'the vertically ordered artist folders should have an accessible group label');
   assert.doesNotMatch(profileScript, /role="tablist"|role="tabpanel"|profile-tab-content/, 'the archive should no longer use a detached horizontal tab panel');
   const profileFolderRenderer = profileScript.slice(profileScript.indexOf('const profileFolders ='), profileScript.indexOf('const profileArchive ='));

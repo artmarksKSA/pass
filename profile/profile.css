@@ -340,6 +340,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .profile-archive-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; width: min(1200px, calc(100% - 64px)); margin: 0 auto 18px; }
 .profile-archive-heading .section-kicker { color: var(--profile-olive); font-size: 19px; font-weight: 800; line-height: 1.4; letter-spacing: 0; }
 .profile-archive-heading h2 { margin: 4px 0 0; color: var(--profile-ink); font-family: var(--font-display); font-size: clamp(24px, 3vw, 36px); font-weight: 800; line-height: 1.2; }
+.profile-archive-intro, .profile-archive-arrow { display: none; }
 .profile-archive-hint { display: flex; align-items: center; gap: 8px; margin: 0 0 3px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .profile-archive-layout {
   display: grid;

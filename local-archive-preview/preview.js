@@ -125,14 +125,14 @@ function decorateFolderButton(button) {
   detail.className = 'local-folder-detail';
   detail.setAttribute('aria-hidden', 'true');
   detail.setAttribute('translate', 'no');
-  detail.textContent = `FILE / ${visual.code.slice(-2)}`;
+  detail.textContent = `FILE . ${visual.code.slice(-2)}`;
   button.append(detail);
 
   const specification = document.createElement('span');
   specification.className = 'local-folder-specification';
   specification.setAttribute('aria-hidden', 'true');
   specification.setAttribute('translate', 'no');
-  specification.textContent = `COLLECTION / ${visual.category}`;
+  specification.textContent = `COLLECTION . ${visual.category}`;
   button.append(specification);
 
   const technical = document.createElement('span');
@@ -140,11 +140,12 @@ function decorateFolderButton(button) {
   technical.setAttribute('aria-hidden', 'true');
   technical.setAttribute('translate', 'no');
   const type = document.createElement('span');
-  type.textContent = `SET / ${visual.category}`;
+  type.textContent = `SET . ${visual.category}`;
   const registry = document.createElement('span');
-  registry.textContent = `AM / ${visual.code.slice(-2)}`;
+  registry.textContent = `AM . ${visual.code.slice(-2)}`;
   const collectionMark = document.createElement('span');
-  collectionMark.textContent = 'SERIES / ARTS';
+  collectionMark.className = 'local-folder-series';
+  collectionMark.textContent = 'SERIES . ARTS';
   technical.append(type, registry, collectionMark);
   button.append(technical);
 

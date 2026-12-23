@@ -166,7 +166,7 @@ preview ${index + 1}`)], { type: 'application/pdf' }), `certificate-${index + 1}
 }
 
 try {
-  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223n', '/profile/archive.js?v=20261223f', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223n', '/local-archive-preview/preview.js?v=20261223g', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
+  for (const route of ['/', '/apply/', '/apply/?mode=ad', '/artist-access/', '/admin/', '/profile/', '/profile/?id=TEST-ARTIST', '/profile/archive.css?v=20261223o', '/profile/archive.js?v=20261223g', '/demo-profile/', '/local-archive-preview/', '/local-archive-preview/preview.css?v=20261223o', '/local-archive-preview/preview.js?v=20261223h', '/assets/textures/flecked-paper.png?v=20261222a', '/assets/preview/archive-works.jpg', '/assets/preview/archive-certificates.jpg', '/assets/preview/archive-interviews.jpg', '/assets/preview/archive-releases.jpg', '/assets/icons/artist-at-work.svg?v=20261209bc', '/assets/brand/qr-platform.svg?v=20261209be', '/assets/brand/qr-gallery.svg?v=20261209be']) {
     const response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `${route} should serve`);
     assert.ok(response.headers.get('content-security-policy'));
@@ -307,8 +307,8 @@ try {
   assert.doesNotMatch(profileHtml, /href=["']\/apply\//i, 'scanning a card must not show the join-artist application');
   assert.doesNotMatch(profileHtml, /<small>\s*ملف الفنان\s*<\/small>/, 'remove the generic label under the brand title');
   assert.match(profileHtml, /theme-color" content="#022E24"/, 'the artist profile browser chrome should match the adopted deep forest color');
-  assert.match(profileHtml, /profile\/archive\.css\?v=20261223n/);
-  assert.match(profileHtml, /profile\/archive\.js\?v=20261223f/);
+  assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
+  assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
   assert.match(profileHtml, /profile\.css\?v=20261209cu/);
   assert.match(profileHtml, /profile\.js\?v=20261209bs/);
@@ -379,8 +379,8 @@ try {
     'the separate local archive preview should not be indexed');
   assert.match(localArchivePreviewHtml, /styles\.css\?v=20261209bl/);
   assert.match(localArchivePreviewHtml, /profile\/profile\.css\?v=20261209cu/);
-  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223n/);
-  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261223g/);
+  assert.match(localArchivePreviewHtml, /preview\.css\?v=20261223o/);
+  assert.match(localArchivePreviewHtml, /preview\.js\?v=20261223h/);
   assert.match(localArchivePreviewHtml, /class="profile-topbar"[\s\S]*?class="profile-home-link"[\s\S]*?data-profile-lang="ar"/,
     'the independent preview should reuse the approved artist-profile masthead');
   assert.match(localArchivePreviewHtml, /class="profile-footer"[\s\S]*?profile-footer-socials[\s\S]*?data-profile-barcode[\s\S]*?basamat-mark-black\.png[\s\S]*?C\.R\.1010867661[\s\S]*?qr-platform\.svg/,
@@ -451,6 +451,7 @@ try {
       'RTL shadows must extend past the tab onto the underlying cover');
     assert.match(css, /\.local-folder-surface \{[^}]*clip-path: url\(#archive-folder-shape-ltr\);[^}]*pointer-events: auto;/,
       'the visible shaped surface must remain clickable');
+    assert.match(css, /\.local-folder-series::after \{[^}]*bottom: -24px;[^}]*width: 1px;[^}]*background: currentColor;/, 'the series underline extends past the vertical text');
     assert.match(css, /\.local-folder-boundary-type \{[^}]*bottom: 14px;[^}]*right: calc\(var\(--folder-photo-width\) - 22px\);/, 'cover title should sit at the bottom photo edge');
     assert.match(css, /\.local-folder-photo-copy \{[^}]*top: 16px;[^}]*writing-mode: horizontal-tb;/, 'small archive lettering should be horizontal at the top of the photo');
     assert.match(css, /html\[dir="rtl"\][^}]*\.local-folder-photo-copy \{ left: 12px; \}/, 'photo notes should be at the physical left edge in RTL');

@@ -656,7 +656,7 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209cs/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cw/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cx/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -684,7 +684,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cs/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cw/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cx/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -707,7 +707,7 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209ch/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209ci/, 'the application must bypass stale cached submission code');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load the request-completion endpoint');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load current Sheets capabilities');
   assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ce/, 'submission code must use the current capability mapper');

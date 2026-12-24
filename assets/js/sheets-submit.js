@@ -37,13 +37,50 @@ function createRequestId() {
   return `REQ-${year}-${suffix}`;
 }
 
-function readAsBase64(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-    reader.onerror = () => reject(new Error('file-read-failed'));
-    reader.readAsDataURL(blob);
-  });
+async function readAsBase64(blob) {
+  try {
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        const comma = result.indexOf(',');
+        const encoded = comma >= 0 ? result.slice(comma + 1) : '';
+        if (!encoded) reject(new Error('file-read-failed'));
+        else resolve(encoded);
+      };
+      reader.onerror = reader.onabort = () => reject(new Error('file-read-failed'));
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    // Some browsers cannot read a selected file via FileReader even though
+    // Blob.arrayBuffer can still access it. Never treat a failed/empty read as
+    // a successful upload. Limit chunks to avoid exceeding call stack limits.
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (!bytes.length) throw new Error('empty');
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+      }
+      return btoa(binary);
+    } catch {
+      throw new Error('file-read-failed');
+    }
+  }
+}
+
+async function readAttachment(file, prepared) {
+  try {
+    try { return { base64: await readAsBase64(prepared), source: prepared }; } catch (error) {
+      // If a generated canvas blob is unreadable, retry the original file.
+      if (prepared === file) throw error;
+      return { base64: await readAsBase64(file), source: file };
+    }
+  } catch {
+    const error = new Error('file-read-failed');
+    error.attachment = file;
+    throw error;
+  }
 }
 
 async function compressImage(file) {
@@ -70,13 +107,14 @@ async function compressImage(file) {
 async function filePart(file, name) {
   if (!file) return null;
   const prepared = await compressImage(file);
-  const mime = prepared.type || file.type || 'application/octet-stream';
+  const { base64, source } = await readAttachment(file, prepared);
+  const mime = source.type || file.type || 'application/octet-stream';
   const originalExtension = String(file.name || '').match(/\.[A-Za-z0-9]{1,5}$/)?.[0] || '';
   const baseName = String(name || file.name || 'attachment').replace(/\.[A-Za-z0-9]{1,5}$/, '') || 'attachment';
   return {
     name: `${baseName}${EXTENSION_BY_MIME.get(mime) || originalExtension}`,
     type: mime,
-    base64: await readAsBase64(prepared)
+    base64
   };
 }
 
@@ -194,7 +232,8 @@ export function createApplicationDraftToken() {
 
 async function draftFilePart(file) {
   const prepared = await compressImage(file);
-  const mime = prepared.type || file.type || 'application/octet-stream';
+  const { base64, source } = await readAttachment(file, prepared);
+  const mime = source.type || file.type || 'application/octet-stream';
   const fallbackExtensions = new Map([
     ['image/jpeg', '.jpg'], ['image/png', '.png'], ['image/webp', '.webp'], ['application/pdf', '.pdf']
   ]);
@@ -203,7 +242,7 @@ async function draftFilePart(file) {
   return {
     name: `${baseName}${fallbackExtensions.get(mime) || ''}`.slice(0, 120),
     type: mime,
-    base64: await readAsBase64(prepared)
+    base64
   };
 }
 

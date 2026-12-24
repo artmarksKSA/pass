@@ -417,6 +417,16 @@ async function translateProfileContent(lang, requestId) {
   else if (result.translatedCount) showToast(t('translationReview'));
 }
 
+function renderArtworkDialog() {
+  return `<dialog class="artwork-preview-dialog" data-artwork-dialog aria-label="${escapeHtml(t('previewDialogLabel'))}">
+    <div class="artwork-preview-content">
+      <button class="artwork-preview-close" type="button" data-close-artwork-preview aria-label="${escapeHtml(t('closeWorkPreview'))}"><span aria-hidden="true">×</span></button>
+      <img class="artwork-preview-image" data-artwork-preview-image alt="" />
+      <p class="artwork-preview-caption" data-artwork-preview-caption></p>
+    </div>
+  </dialog>`;
+}
+
 function renderWork(work, index) {
   const imageUrl = mediaUrl(work.imageUrl);
   const title = pickText(work.title, currentLang) || t('defaultWorkTitle');
@@ -425,14 +435,14 @@ function renderWork(work, index) {
   const previewCaption = [[title, medium, work.year].filter(Boolean).join(' · '), description].filter(Boolean).join('\n');
   const media = imageUrl
     ? `<figure class="work-media"><a class="work-preview-trigger" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(previewCaption)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></a></figure>`
-    : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
+    : `<span class="work-media public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   const number = String(index + 1).padStart(2, '0');
   const descriptionIsLong = description.length > 160;
   const descriptionIsOpen = expandedDescriptions.has(index);
   const descriptionBody = description
     ? `<p dir="auto" class="work-description${descriptionIsLong && !descriptionIsOpen ? ' is-clamped' : ''}">${escapeHtml(description)}</p>${descriptionIsLong ? `<button class="read-more" type="button" data-expand-description="${index}">${escapeHtml(descriptionIsOpen ? t('readLess') : t('readMore'))}</button>` : ''}`
     : '';
-  return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
+  return `<article class="public-work public-work--${index % 3 + 1}">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
 }
 
 function renderInterview(interview) {
@@ -663,7 +673,7 @@ function renderCollection(artist, kind) {
   updateCoverValidity(artist);
   document.title = `${heading} | ${artistName} | ${t('profileTitle')}`;
   stopProfileStatsAnimation();
-  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>`;
+  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>${kind === 'works' ? renderArtworkDialog() : ''}`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
@@ -765,13 +775,7 @@ function renderProfile(artist) {
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>
-    <dialog class="artwork-preview-dialog" data-artwork-dialog aria-label="${escapeHtml(t('previewDialogLabel'))}">
-      <div class="artwork-preview-content">
-        <button class="artwork-preview-close" type="button" data-close-artwork-preview aria-label="${escapeHtml(t('closeWorkPreview'))}"><span aria-hidden="true">×</span></button>
-        <img class="artwork-preview-image" data-artwork-preview-image alt="" />
-        <p class="artwork-preview-caption" data-artwork-preview-caption></p>
-      </div>
-    </dialog>`;
+    ${renderArtworkDialog()}`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;

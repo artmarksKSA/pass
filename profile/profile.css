@@ -555,3 +555,26 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 @media (prefers-reduced-motion: reduce) {
   .profile-tab { transition: none; }
 }
+
+/* Editorial artwork plates. The style follows the absolute work index across pages. */
+.public-work-list { gap: clamp(44px, 7vw, 100px); }
+.public-work, .public-work:nth-child(even) { align-items: center; padding: 0; border: 0; }
+.public-work--1, .public-work--1:nth-child(even) { grid-template-areas: "media copy"; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+.public-work--2, .public-work--2:nth-child(even) { grid-template-areas: "copy media"; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); padding: clamp(24px, 4.5vw, 60px); background: #ebece1; }
+.public-work--3, .public-work--3:nth-child(even) { grid-template-areas: "media" "copy"; grid-template-columns: minmax(0, 1fr); gap: 25px; }
+.public-work--3 .public-work-copy { max-width: 76ch; }
+.public-work-copy { align-self: center; }
+.work-index { margin-block-end: clamp(20px, 3vw, 42px); color: var(--profile-ink); font-size: clamp(76px, 10vw, 136px); font-weight: 400; line-height: .9; direction: ltr; text-align: start; letter-spacing: -.07em; }
+.public-work--2 .work-index, .public-work--3 .work-index { color: #73502e; }
+.public-work-copy h3 { font-size: clamp(30px, 3.8vw, 52px); line-height: 1.25; }
+.work-description { max-width: 58ch; font-size: 14px; line-height: 2; }
+.profile-collection-view .public-work-list { padding-block-start: 32px; }
+.profile-collection-view .profile-pagination { margin-block-start: clamp(60px, 8vw, 110px); border-top: 0; }
+@media (max-width: 760px) {
+  .public-work--1, .public-work--1:nth-child(even), .public-work--2, .public-work--2:nth-child(even), .public-work--3, .public-work--3:nth-child(even) { grid-template-areas: "media" "copy"; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .public-work--2, .public-work--2:nth-child(even) { padding: 24px; }
+  .public-work-copy h3 { font-size: clamp(26px, 7vw, 36px); }
+  .work-index { font-size: clamp(70px, 18vw, 96px); margin-block-end: 18px; }
+}
+/* Give the image link a definite available width so flex sizing never collapses it. */
+.work-preview-trigger { width: 100%; }

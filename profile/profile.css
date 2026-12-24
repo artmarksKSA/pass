@@ -579,12 +579,20 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 /* Give the image link a definite available width so flex sizing never collapses it. */
 .work-preview-trigger { width: 100%; }
 
-/* A fine marginal note inspired by the first editorial plate. */
-.public-work--1, .public-work--1:nth-child(even) { position: relative; padding-inline-start: 35px; }
+/* Fine editorial notes shift position with each artwork layout. */
+.public-work { position: relative; }
+.public-work--1, .public-work--1:nth-child(even), .public-work--3, .public-work--3:nth-child(even) { padding-inline-start: 35px; }
+.public-work--2, .public-work--2:nth-child(even) { padding-inline-end: calc(clamp(24px, 4.5vw, 60px) + 30px); }
 .work-editorial-note { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: flex-start; gap: 8px; padding-right: 7px; border-right: 1px solid #82998a; color: #355647; writing-mode: vertical-rl; font-size: 10px; font-weight: 700; line-height: 1.4; letter-spacing: .04em; }
-.public-work--1:dir(rtl) .work-editorial-note { right: 0; left: auto; padding-left: 7px; padding-right: 0; border-left: 1px solid #82998a; border-right: 0; }
+.public-work:dir(rtl) .work-editorial-note { right: 0; left: auto; padding-left: 7px; padding-right: 0; border-left: 1px solid #82998a; border-right: 0; }
+.public-work--2 .work-editorial-note { top: 24px; bottom: 24px; right: 24px; left: auto; justify-content: flex-end; padding-left: 7px; padding-right: 0; border-left: 1px solid #82998a; border-right: 0; }
+.public-work--2:dir(rtl) .work-editorial-note { right: auto; left: 24px; padding-left: 0; padding-right: 7px; border-left: 0; border-right: 1px solid #82998a; }
+.public-work--3 .work-editorial-note { top: auto; height: min(35%, 260px); justify-content: flex-end; }
 .work-editorial-note span { unicode-bidi: isolate; }
 @media (max-width: 760px) {
-  .public-work--1, .public-work--1:nth-child(even) { padding-inline-start: 26px; }
+  .public-work--1, .public-work--1:nth-child(even), .public-work--3, .public-work--3:nth-child(even) { padding-inline-start: 26px; }
+  .public-work--2, .public-work--2:nth-child(even) { padding-inline-end: 48px; }
+  .public-work--2 .work-editorial-note { right: 16px; }
+  .public-work--2:dir(rtl) .work-editorial-note { left: 16px; right: auto; }
   .work-editorial-note { font-size: 9px; }
 }

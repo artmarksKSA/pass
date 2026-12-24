@@ -34,8 +34,10 @@ assert.match(source, /<p dir="auto" class="work-description/);
 assert.match(source, /\$\{description \? `<p dir="auto">/);
 for (const selector of ['.profile-bio', '.work-description', '.public-release p']) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(css, new RegExp(`${escaped}\\s*\\{[^}]*text-align:\\s*justify;[^}]*text-align-last:\\s*start;`), `${selector} should justify paragraphs with a natural final line`);
+  assert.match(css, new RegExp(`${escaped}\\s*\\{[^}]*text-align:\\s*start;[^}]*text-align-last:\\s*start;`), `${selector} should retain natural spacing by default and a natural final line`);
 }
+assert.match(css, /\.profile-bio:dir\(ltr\),\s*\.work-description:dir\(ltr\),\s*\.public-release p:dir\(ltr\)\s*\{\s*text-align:\s*justify;/,
+  'only left-to-right paragraphs receive justification');
 assert.match(html, /data-i18n="platformLabel"/);
 assert.match(html, /data-i18n="galleryLabel"/);
 console.log('OK artist profile labels match across languages, Arabic counts agree, and artist text preserves its own direction');

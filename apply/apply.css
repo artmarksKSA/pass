@@ -132,6 +132,8 @@ body.ad-mode #artist-edit-success .button-secondary { display: none; }
 .upload-remove[hidden] { display: none; }
 .upload-field.has-file .upload-action { border-color: transparent; background: transparent; padding-inline: 8px; }
 .upload-field.has-file .upload-copy strong { font-weight: 700; }
+.limit-message { margin: 12px 0 0; color: var(--danger); font-size: 13.5px; }
+.limit-message[hidden] { display: none; }
 .section-hint { margin: 12px 0 0; color: var(--muted); font-size: 13.5px; }
 .consent-check { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border-radius: var(--r-sm); color: var(--ink-soft); background: var(--surface-soft); font-size: 14.5px; line-height: 1.85; cursor: pointer; }
 .consent-check input { width: 21px; height: 21px; flex: none; margin: 2px 0 0; accent-color: var(--petrol); }

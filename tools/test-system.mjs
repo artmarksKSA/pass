@@ -311,7 +311,7 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209cx/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cy/);
   assert.match(profileHtml, /profile\.js\?v=20261209bu/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
@@ -655,8 +655,8 @@ try {
     assert.match(html, /qr-platform\.svg\?v=20261209be/, 'all footers should use the recolored platform QR');
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
-  assert.match(applyHtml, /apply\.css\?v=20261209cs/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cx/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ct/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cy/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -683,8 +683,8 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cs/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cx/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ct/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cy/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -734,7 +734,7 @@ try {
   assert.match(accessStyles, /\.access-profile/);
   assert.match(accessStyles, /\.access-card \{[^}]*background-image: linear-gradient/, 'the artist access card should keep only its soft color highlight without texture');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cs/);
+  assert.match(applyHtml, /apply\.css\?v=20261209ct/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209bi/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
@@ -974,9 +974,10 @@ try {
   assert.match(adminScript, /store: 'المتجر الإلكتروني'.*whatsapp: 'واتساب العام'.*email: 'البريد العام'/, 'admin review should identify the added public contact links');
   assert.doesNotMatch(applyScript, /const maxWorks =|const maxCertificates =|maxNewWorks|maxNewCertificates/);
   assert.doesNotMatch(applyHtml, /حتى 500 عمل|الحد الأقصى 500 شهادة/);
-  assert.match(applyScript, /لا يوجد حد عددي ثابت للأعمال والشهادات/);
-  assert.match(applyScript, /Artworks and certificates have no fixed item-count cap/);
-  assert.match(applyScript, /up to 5 MB per file/);
+  assert.doesNotMatch(applyScript, /artistEditCapacity:|لا يوجد حد عددي ثابت للأعمال والشهادات|Artworks and certificates have no fixed item-count cap/);
+  assert.match(applyScript, /uploadTooLarge: 'حجم الملف أكبر من 5 MB/);
+  assert.match(applyHtml, /id="interview-limit-message"[^>]*hidden/);
+  assert.match(applyHtml, /id="release-limit-message"[^>]*hidden/);
   assert.match(applyHtml, /name="exhibitionCount" type="number" min="0"/, 'the application form should collect an independent exhibition count');
   assert.match(applyHtml, /id="application-draft-tools"/, 'the application form should expose draft actions');
   assert.match(applyHtml, /id="save-draft-button"/);

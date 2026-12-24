@@ -87,11 +87,14 @@ body.profile-ad-mode a[href*="/apply/"] { display: none; }
 .public-work { display: grid; grid-template-areas: "media copy"; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: clamp(20px, 3.4vw, 54px); align-items: end; padding: clamp(22px, 3vw, 38px) 0; }
 .public-work + .public-work { border-top: 1px solid var(--line); }
 .public-work:nth-child(even) { grid-template-areas: "copy media"; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
-.work-media { grid-area: media; display: block; overflow: hidden; margin: 0; border-radius: 2px; }
-.work-preview-trigger { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 2px; color: inherit; background: transparent; cursor: zoom-in; text-decoration: none; }
-.work-preview-trigger:focus-visible { outline: 3px solid var(--petrol); outline-offset: -3px; }
-.public-work img, .public-file-placeholder { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 2px; color: var(--petrol); background: var(--surface-soft); font-size: 13px; font-weight: 700; text-align: center; }
-.public-work img { height: auto; max-height: 70vh; }
+.work-media { grid-area: media; display: flex; justify-content: center; margin: 0; }
+.work-preview-trigger { display: inline-flex; justify-content: center; max-width: 100%; padding: 0; border: 0; color: inherit; background: transparent; cursor: zoom-in; text-decoration: none; }
+.work-preview-trigger:focus-visible { outline: 3px solid var(--petrol); outline-offset: 4px; }
+.public-work img { display: block; width: auto; height: auto; max-width: 100%; max-height: 70vh; object-fit: contain; background: transparent; transition: transform .25s ease, filter .25s ease; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .work-preview-trigger:hover img { transform: translateY(-3px); filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .16)); }
+}
+.public-file-placeholder { display: grid; place-items: center; width: 100%; min-height: 180px; color: var(--petrol); background: transparent; font-size: 13px; font-weight: 700; text-align: center; }
 .artwork-preview-dialog { width: min(96vw, 1440px); max-width: calc(100vw - 24px); max-height: 96vh; max-height: 96dvh; margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 2px; color: #fff; background: #202020; }
 .artwork-preview-dialog::backdrop { background: rgba(0, 0, 0, .9); backdrop-filter: blur(2px); }
 .artwork-preview-content { position: relative; display: grid; justify-items: center; gap: 12px; padding: clamp(12px, 2.6vw, 28px); }

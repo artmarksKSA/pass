@@ -311,8 +311,8 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209cw/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bt/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cx/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bu/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');

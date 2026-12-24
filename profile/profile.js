@@ -32,6 +32,15 @@ let activeSection = '';
 const expanded = { bio: false };
 const expandedDescriptions = new Set();
 
+// Arabic number agreement depends on the last two digits, not just 1 and 2.
+function arabicCount(count, { zero, one, two, few, many, other }) {
+  if (count === 0) return zero;
+  if (count === 1) return one;
+  if (count === 2) return two;
+  const lastTwo = count % 100;
+  return `${count} ${lastTwo >= 3 && lastTwo <= 10 ? few : lastTwo >= 11 && lastTwo <= 99 ? many : other}`;
+}
+
 const strings = {
   ar: {
     brandName: 'بصمات فن',
@@ -57,7 +66,7 @@ const strings = {
     unknownLocation: 'الموقع غير محدد',
     worksKicker: 'المعرض الفني',
     worksTitle: 'أعمال مختارة',
-    worksCount: (count) => (count === 1 ? 'عمل واحد' : count === 2 ? 'عملان' : `${count} أعمال`),
+    worksCount: (count) => arabicCount(count, { zero: 'لا توجد أعمال', one: 'عمل واحد', two: 'عملان', few: 'أعمال', many: 'عملًا', other: 'عمل' }),
     certificatesKicker: 'الإنجازات',
     certificatesTitle: 'الشهادات والاعتمادات',
     profileStatsTitle: 'ملخص الملف الفني',
@@ -70,13 +79,13 @@ const strings = {
     interviewsKicker: 'مشاركة إعلامية',
     interviewsTitle: 'الحضور الإعلامي',
     interviewLink: 'فتح الرابط',
-    interviewsCount: (count) => (count === 1 ? 'مشاركة إعلامية واحدة' : count === 2 ? 'مشاركتان إعلاميتان' : `${count} مشاركات إعلامية`),
+    interviewsCount: (count) => arabicCount(count, { zero: 'لا توجد مشاركات إعلامية', one: 'مشاركة إعلامية واحدة', two: 'مشاركتان إعلاميتان', few: 'مشاركات إعلامية', many: 'مشاركة إعلامية', other: 'مشاركة إعلامية' }),
     interviewsPagination: 'صفحات الحضور الإعلامي',
     previousInterviews: 'صفحة المشاركات الإعلامية السابقة',
     nextInterviews: 'صفحة المشاركات الإعلامية التالية',
     releasesKicker: 'إصدارات الفنان',
     releasesTitle: 'الإصدارات والبرامج',
-    releasesCount: (count) => (count === 1 ? 'إصدار واحد' : count === 2 ? 'إصداران' : `${count} إصدارات`),
+    releasesCount: (count) => arabicCount(count, { zero: 'لا توجد إصدارات', one: 'إصدار واحد', two: 'إصداران', few: 'إصدارات', many: 'إصدارًا', other: 'إصدار' }),
     releasesPagination: 'صفحات الإصدارات',
     previousReleases: 'صفحة الإصدارات السابقة',
     nextReleases: 'صفحة الإصدارات التالية',
@@ -84,7 +93,7 @@ const strings = {
     certificateCol: 'الشهادة',
     issuerCol: 'الجهة',
     yearCol: 'السنة',
-    certificatesCount: (count) => (count === 1 ? 'شهادة واحدة' : count === 2 ? 'شهادتان' : `${count} شهادات`),
+    certificatesCount: (count) => arabicCount(count, { zero: 'لا توجد شهادات', one: 'شهادة واحدة', two: 'شهادتان', few: 'شهادات', many: 'شهادة', other: 'شهادة' }),
     translationLoading: 'جارٍ ترجمة المعلومات الناقصة…',
     translationReview: 'هذه ترجمة آلية؛ قد لا تعبّر تمامًا عن المقصود.',
     translationUnavailable: 'تعذرت الترجمة الآن؛ يُعرض النص المتاح كما هو.',
@@ -101,7 +110,7 @@ const strings = {
     certificatesPagination: 'صفحات الشهادات',
     pageCount: (current, total) => `الصفحة ${current} من ${total}`,
     readMore: 'اقرأ المزيد',
-    readLess: 'أقل',
+    readLess: 'عرض أقل',
     showMoreWorks: (count) => `عرض باقي الأعمال (${count})`,
     showMoreCertificates: (count) => `عرض باقي الشهادات (${count})`,
     showMoreInterviews: (count) => `عرض باقي المشاركات الإعلامية (${count})`,
@@ -131,7 +140,11 @@ const strings = {
     socialSnapchat: 'سناب شات',
     socialWebsite: 'موقع الفنان',
     socialStore: 'المتجر الإلكتروني',
-    socialsKicker: 'مواقع التواصل',
+    socialsKicker: 'روابط التواصل',
+    platformLabel: 'المنصة',
+    galleryLabel: 'الجالري',
+    platformAria: 'المنصة — artmarks.net',
+    galleryAria: 'الجالري — artmarksgallary.shop',
     demoNoticeTitle: 'عرض تجريبي',
     demoNoticeText: 'هذا ملف افتراضي؛ الفنان والأعمال والشهادات والروابط المعروضة أمثلة خيالية وليست سجلات حقيقية.',
     socialsEmpty: 'لا توجد روابط تواصل مضافة.',
@@ -218,6 +231,8 @@ const strings = {
     worksPagination: 'Artwork pages',
     certificatesPagination: 'Certificate pages',
     pageCount: (current, total) => `Page ${current} of ${total}`,
+    readMore: 'Read more',
+    readLess: 'Show less',
     portraitAlt: 'Artist photo or logo',
     workAlt: (title) => `Artwork image: ${title}`,
     openWorkPreview: 'Open full artwork preview',
@@ -243,7 +258,11 @@ const strings = {
     socialSnapchat: 'Snapchat',
     socialWebsite: 'Artist website',
     socialStore: 'Online store',
-    socialsKicker: 'Social links',
+    socialsKicker: 'Contact links',
+    platformLabel: 'Platform',
+    galleryLabel: 'Gallery',
+    platformAria: 'Platform — artmarks.net',
+    galleryAria: 'Gallery — artmarksgallary.shop',
     demoNoticeTitle: 'Demo profile',
     demoNoticeText: 'This is a fictional sample. The artist, artworks, certificates, and links are examples—not real records.',
     socialsEmpty: 'No social links added.',
@@ -411,7 +430,7 @@ function renderWork(work, index) {
   const descriptionIsLong = description.length > 160;
   const descriptionIsOpen = expandedDescriptions.has(index);
   const descriptionBody = description
-    ? `<p class="work-description${descriptionIsLong && !descriptionIsOpen ? ' is-clamped' : ''}">${escapeHtml(description)}</p>${descriptionIsLong ? `<button class="read-more" type="button" data-expand-description="${index}">${escapeHtml(descriptionIsOpen ? t('readLess') : t('readMore'))}</button>` : ''}`
+    ? `<p dir="auto" class="work-description${descriptionIsLong && !descriptionIsOpen ? ' is-clamped' : ''}">${escapeHtml(description)}</p>${descriptionIsLong ? `<button class="read-more" type="button" data-expand-description="${index}">${escapeHtml(descriptionIsOpen ? t('readLess') : t('readMore'))}</button>` : ''}`
     : '';
   return `<article class="public-work">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
 }
@@ -431,7 +450,7 @@ function renderRelease(release) {
   const link = url
     ? `<a class="certificate-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('releaseLink'))} <span aria-hidden="true">↗</span></a>`
     : '';
-  return `<article class="public-release"><div class="public-release-copy">${type ? `<span class="section-kicker">${escapeHtml(type)}</span>` : ''}<h3>${escapeHtml(title)}</h3>${description ? `<p>${escapeHtml(description)}</p>` : ''}</div>${link}</article>`;
+  return `<article class="public-release"><div class="public-release-copy">${type ? `<span class="section-kicker">${escapeHtml(type)}</span>` : ''}<h3>${escapeHtml(title)}</h3>${description ? `<p dir="auto">${escapeHtml(description)}</p>` : ''}</div>${link}</article>`;
 }
 
 function renderCertificate(certificate) {
@@ -734,7 +753,7 @@ function renderProfile(artist) {
         <figure class="artist-portrait"${mediaEntrance}>${portrait}</figure>
         <div class="artist-hero-copy"${entrance}>
           <h1 class="profile-name" id="artist-name" tabindex="-1">${escapeHtml(displayName)}</h1>
-          ${bio ? `<p class="profile-bio${bio.length > 260 && !expanded.bio ? ' is-clamped' : ''}">${escapeHtml(bio)}</p>${bio.length > 260 ? `<button class="read-more" type="button" data-expand="bio">${escapeHtml(expanded.bio ? t('readLess') : t('readMore'))}</button>` : ''}` : ''}
+          ${bio ? `<p dir="auto" class="profile-bio${bio.length > 260 && !expanded.bio ? ' is-clamped' : ''}">${escapeHtml(bio)}</p>${bio.length > 260 ? `<button class="read-more" type="button" data-expand="bio">${escapeHtml(expanded.bio ? t('readLess') : t('readMore'))}</button>` : ''}` : ''}
           <p class="profile-specialty">${escapeHtml(specialty)}</p>
           <div class="profile-meta"><span>${escapeHtml(city)}</span><span>${escapeHtml(t('cardNumber'))}</span><strong dir="ltr">${escapeHtml(artist.cardNumber || '—')}</strong></div>
           <div class="profile-actions"><button class="button button-primary" type="button" data-share-profile>${escapeHtml(t('share'))} <span aria-hidden="true">↗</span></button></div>

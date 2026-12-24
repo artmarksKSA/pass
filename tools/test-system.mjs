@@ -311,14 +311,14 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209db/);
+  assert.match(profileHtml, /profile\.css\?v=20261209dc/);
   assert.match(profileHtml, /profile\.js\?v=20261209bx/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
   assert.match(demoHtml, /demo-notice/);
   assert.match(demoHtml, /demo-api\.js\?v=20261209j/);
-  assert.match(demoHtml, /profile\.css\?v=20261209db/);
+  assert.match(demoHtml, /profile\.css\?v=20261209dc/);
   assert.match(demoHtml, /demo\.css\?v=20261209c/);
   assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
     'the standalone demo URL should work without manually adding a profile ID');
@@ -1158,9 +1158,10 @@ try {
   assert.match(appsScript, /safeCount_\(profile\.exhibitionCount\)/, 'the Sheets submission should persist the exhibition count');
   assert.match(appsScript, /certificates: \(certificatesByRequest\[id\] \|\| \[\]\)\.length/, 'the public Sheets profile should count certificates');
   assert.doesNotMatch(profileStyles.replace(/[^{}]*\.work-editorial-note[^{}]*\{[^}]*\}/g, ''), /border-inline-start/, 'the privacy note must not use a side line');
-  assert.match(profileStyles, /\.work-editorial-note \{[^}]*border-right: 1px solid/, 'the first artwork layout includes the requested fine marginal rule');
+  assert.match(profileStyles, /\.work-editorial-note::before \{[^}]*width: 1px/, 'the editorial rule remains fine');
+  assert.match(profileStyles, /\.work-editorial-note \{[^}]*align-items: center/, 'the label and line share an axis');
   assert.match(profileScript, /const editorialNote = `<span class="work-editorial-note"/, 'every artwork layout includes its editorial note');
-  assert.match(profileStyles, /\.public-work--2 \.work-editorial-note \{[^}]*justify-content: flex-end/, 'the second layout places its note differently');
+  assert.match(profileStyles, /\.public-work--2 \.work-editorial-note \{[^}]*left: 16px/, 'the second layout places its note differently');
   assert.match(profileStyles, /\.public-work--3 \.work-editorial-note \{[^}]*height: min/, 'the third layout uses a shorter marginal note');
   assert.match(profileHtml, /data-profile-lang="ar"/, 'the artist page should offer an Arabic language button');
   assert.match(profileHtml, /data-profile-lang="en"/, 'the artist page should offer an English language button');

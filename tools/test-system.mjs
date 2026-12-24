@@ -294,7 +294,7 @@ try {
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.png" alt="بطاقتا جواز فني من بصمات فن بتصميم عاجي ونقش بارز"/, 'the homepage should show the attached art-passport card mockup');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-grain|woven-texture\.webp/, 'the rejected woven texture should be removed from every stylesheet');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-collage|paper-collage-texture/, 'the updated design must not include torn edges or visible cracks');
-  assert.doesNotMatch(`${profileStyles.replace(/\.work-editorial-note \{[^}]*\}/, '').replace(/\.public-work--1:dir\(rtl\) \.work-editorial-note \{[^}]*\}/, '')}${applyStyles}${adminStyles}${accessStyles}`, /(?:border-inline-start|border-left|border-right):\s*[1-9]\d*px\s+solid/, 'decorative vertical side rules should be removed across the program');
+  assert.doesNotMatch(`${profileStyles.replace(/[^{}]*\.work-editorial-note[^{}]*\{[^}]*\}/g, '')}${applyStyles}${adminStyles}${accessStyles}`, /(?:border-inline-start|border-left|border-right):\s*[1-9]\d*px\s+solid/, 'decorative vertical side rules should be removed across the program');
   assert.match(baseStyles, /body \{[^}]*background-image: radial-gradient/, 'the site interface should retain a simple, untextured color wash');
   assert.doesNotMatch(homeHtml, /نموذج أولي|mode-badge/, 'the homepage should not show the prototype badge');
   assert.doesNotMatch(homeHtml, /AM-AP-0001|AM-ARTIST-2026-0001|REQ-DEMO-001|profile\/\?id=|ملف تجريبي|جرّب مسح البطاقة/, 'the homepage must not expose sample profile links or identifiers');
@@ -311,20 +311,20 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209da/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bw/);
+  assert.match(profileHtml, /profile\.css\?v=20261209db/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bx/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
   assert.match(demoHtml, /demo-notice/);
-  assert.match(demoHtml, /demo-api\.js\?v=20261209i/);
-  assert.match(demoHtml, /profile\.css\?v=20261209da/);
+  assert.match(demoHtml, /demo-api\.js\?v=20261209j/);
+  assert.match(demoHtml, /profile\.css\?v=20261209db/);
   assert.match(demoHtml, /demo\.css\?v=20261209c/);
   assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
     'the standalone demo URL should work without manually adding a profile ID');
   assert.match(demoApiScript, /url\.searchParams\.get\('id'\) === demoArtist\.id/);
   assert.match(demoApiScript, /import \{ demoArtist \} from '\.\/data\.js\?v=20261209c'/);
-  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bw'\)/,
+  assert.match(demoApiScript, /await import\('\.\.\/profile\/profile\.js\?v=20261209bx'\)/,
     'the isolated demo adapter should load the real profile renderer only after installing its local sample response');
   assert.match(demoDataScript, /export const demoArtist/);
   assert.match(demoDataScript, /const portrait = 'data:image\/jpeg;base64,/);
@@ -1157,9 +1157,11 @@ try {
   assert.match(sheetsSubmit, /loadSubmissionStatus\(requestId\)/);
   assert.match(appsScript, /safeCount_\(profile\.exhibitionCount\)/, 'the Sheets submission should persist the exhibition count');
   assert.match(appsScript, /certificates: \(certificatesByRequest\[id\] \|\| \[\]\)\.length/, 'the public Sheets profile should count certificates');
-  assert.doesNotMatch(profileStyles.replace(/\.work-editorial-note \{[^}]*\}/, '').replace(/\.public-work--1:dir\(rtl\) \.work-editorial-note \{[^}]*\}/, ''), /border-inline-start/, 'the privacy note must not use a side line');
+  assert.doesNotMatch(profileStyles.replace(/[^{}]*\.work-editorial-note[^{}]*\{[^}]*\}/g, ''), /border-inline-start/, 'the privacy note must not use a side line');
   assert.match(profileStyles, /\.work-editorial-note \{[^}]*border-right: 1px solid/, 'the first artwork layout includes the requested fine marginal rule');
-  assert.match(profileScript, /index % 3 === 0 \? `<span class="work-editorial-note"/, 'the marginal note belongs only to the first layout in each cycle');
+  assert.match(profileScript, /const editorialNote = `<span class="work-editorial-note"/, 'every artwork layout includes its editorial note');
+  assert.match(profileStyles, /\.public-work--2 \.work-editorial-note \{[^}]*justify-content: flex-end/, 'the second layout places its note differently');
+  assert.match(profileStyles, /\.public-work--3 \.work-editorial-note \{[^}]*height: min/, 'the third layout uses a shorter marginal note');
   assert.match(profileHtml, /data-profile-lang="ar"/, 'the artist page should offer an Arabic language button');
   assert.match(profileHtml, /data-profile-lang="en"/, 'the artist page should offer an English language button');
   assert.match(profileScript, /pickText/, 'the artist page should read bilingual content with fallback');

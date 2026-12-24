@@ -64,7 +64,7 @@ body.profile-ad-mode a[href*="/apply/"] { display: none; }
   line-height: 1.06;
   overflow-wrap: anywhere;
 }
-.profile-bio { max-width: 56ch; margin: 16px 0 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.95; white-space: pre-wrap; }
+.profile-bio { text-align: justify; text-align-last: start; overflow-wrap: anywhere; max-width: 56ch; margin: 16px 0 0; color: var(--ink-soft); font-size: 14.5px; line-height: 1.95; white-space: pre-wrap; }
 .profile-specialty { margin: 12px 0 0; color: var(--petrol); font-size: 15px; font-weight: 800; }
 .profile-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; width: 100%; max-width: 56ch; margin-block-start: 18px; padding-block-start: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; font-weight: 700; }
 .profile-meta span + span::before { margin-inline-end: 10px; color: var(--line); content: "·"; }
@@ -108,7 +108,7 @@ body.profile-ad-mode a[href*="/apply/"] { display: none; }
 .work-index { display: block; margin-block-end: 6px; color: var(--petrol); font-size: clamp(40px, 5.2vw, 66px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .public-work-copy h3 { margin: 0; color: var(--petrol); font-family: var(--font-display); font-size: clamp(26px, 3.2vw, 40px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .work-meta { margin: 12px 0 0; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; }
-.work-description { margin: 12px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.9; }
+.work-description { text-align: justify; text-align-last: start; overflow-wrap: anywhere; white-space: pre-wrap; margin: 12px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.9; }
 .profile-bio.is-clamped, .work-description.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .profile-bio.is-clamped { -webkit-line-clamp: 4; }
 .work-description.is-clamped { -webkit-line-clamp: 3; }
@@ -162,7 +162,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .public-release-copy { min-width: 0; }
 .public-release .section-kicker { font-size: 9px; }
 .public-release h3 { margin: 3px 0 0; color: var(--ink); font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
-.public-release p { max-width: 72ch; margin: 6px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.public-release p { text-align: justify; text-align-last: start; overflow-wrap: anywhere; max-width: 72ch; margin: 6px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 .public-release .certificate-link { flex: none; }
 .empty-message { margin: 0; padding: 18px 0; color: var(--muted); font-size: 13px; }
 

@@ -646,7 +646,7 @@ try {
     assert.ok(profileScript.includes(`data-target-count="\${${countName}}"`), `${countName} should be available as an animated stat target`);
   }
   for (const html of [homeHtml, applyHtml, adminHtml, profileHtml, demoHtml]) {
-    assert.match(html, /static-api\.js\?v=20261209ce/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
+    assert.match(html, /static-api\.js\?v=20261209cf/, 'every page should load the browser fallback version that refuses to simulate remote drafts');
   }
   const systemPages = [homeHtml, applyHtml, accessHtml, adminHtml, profileHtml, demoHtml];
   for (const html of systemPages) {
@@ -655,8 +655,8 @@ try {
     assert.match(html, /qr-platform\.svg\?v=20261209be/, 'all footers should use the recolored platform QR');
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
-  assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cv/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cs/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cw/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
@@ -683,8 +683,8 @@ try {
   assert.ok(profileScript.includes("value.startsWith('/assets/icons/')"), 'the public profile should permit the bundled artist icon');
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cv/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cs/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cw/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -707,7 +707,7 @@ try {
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-home-link/, 'the ad profile should hide its homepage button');
   assert.match(profileStyles, /body\.profile-ad-mode \.profile-footer \.footer-qr-group/, 'the ad profile should hide unrelated footer navigation');
   assert.match(profileStyles, /\.profile-thanks h2 \{ font-size: 15px; \}/);
-  assert.match(applyScript, /sheets-submit\.js\?v=20261209cg/, 'the application must bypass stale cached submission code');
+  assert.match(applyScript, /sheets-submit\.js\?v=20261209ch/, 'the application must bypass stale cached submission code');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load the request-completion endpoint');
   assert.match(applyScript, /sheets-public\.js\?v=20261209ce/, 'the application must load current Sheets capabilities');
   assert.match(sheetsSubmit, /sheets-public\.js\?v=20261209ce/, 'submission code must use the current capability mapper');
@@ -734,7 +734,7 @@ try {
   assert.match(accessStyles, /\.access-profile/);
   assert.match(accessStyles, /\.access-card \{[^}]*background-image: linear-gradient/, 'the artist access card should keep only its soft color highlight without texture');
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
-  assert.match(applyHtml, /apply\.css\?v=20261209cr/);
+  assert.match(applyHtml, /apply\.css\?v=20261209cs/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
   assert.match(adminHtml, /admin\.js\?v=20261209bi/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
@@ -1695,6 +1695,22 @@ try {
   assert.equal(afterRejectedEdit.artist.stats.exhibitions, 9, 'a rejected proposal must leave published data unchanged');
   assert.equal(afterRejectedEdit.artist.works.length, 2);
 
+  const cancelChangeId = 'EDIT-TEST-MOCK-CANCEL01';
+  const cancelAction = async (action, overrides = {}) => fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, requestId: editLink.requestId, token: editLink.token, changeId: cancelChangeId, ...overrides })
+  }).then((response) => response.json());
+  assert.equal((await cancelAction('artist-edit-start', { profile: { exhibitionCount: 11 }, worksCount: 0, certificatesCount: 0 })).ok, true);
+  assert.equal((await cancelAction('artist-edit-cancel')).ok, false, 'uploading proposal cannot be withdrawn');
+  assert.equal((await cancelAction('artist-edit-complete')).ok, true);
+  assert.equal((await cancelAction('artist-edit-cancel', { token: 'bad' })).ok, false);
+  assert.equal((await cancelAction('artist-edit-cancel')).status, 'cancelled');
+  assert.equal((await cancelAction('artist-edit-cancel')).status, 'cancelled', 'withdrawal must be idempotent');
+  assert.equal((await fetch(`${base}/api/admin/artist-edits/${cancelChangeId}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision: 'approve' })
+  }).then((response) => response.json())).ok, false);
+  assert.equal((await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json())).artist.stats.exhibitions, 9);
+
   const retryChangeId = 'EDIT-TEST-MOCK-RETRY01';
   assert.equal((await fetch(`${base}/api/artist-edits`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1740,6 +1756,10 @@ try {
   assert.match(simulatedMockInterruption?.message || '', /simulated interruption/, 'the mock should encounter a simulated mid-approval interruption');
   const interruptedMockDashboard = await fetch(`${base}/api/admin/dashboard`).then((response) => response.json());
   assert.equal(interruptedMockDashboard.pendingEdits.find((edit) => edit.changeId === retryChangeId)?.status, 'approving');
+  assert.equal((await fetch(`${base}/api/artist-edits`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'artist-edit-cancel', requestId: editLink.requestId, token: editLink.token, changeId: retryChangeId })
+  }).then((response) => response.json())).ok, false, 'approval in progress cannot be withdrawn');
   const mockProfileDuringRetry = await fetch(`${base}/api/public-profile?id=${encodeURIComponent(approved.artist.id)}`).then((response) => response.json());
   assert.equal(mockProfileDuringRetry.artist.stats.exhibitions, 9, 'mock approval interruptions must retain the previous public exhibition count');
   assert.equal(mockProfileDuringRetry.artist.works.length, 2, 'partially staged mock works must remain private');

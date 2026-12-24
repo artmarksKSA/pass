@@ -396,6 +396,7 @@ assert.deepEqual(capabilities, {
   publicSocialsProtocol: 1,
   artistLogin: 1,
   artistEditSessions: 1,
+  artistEditCancelProtocol: 1,
   artistExistingEditProtocol: 0,
   artistSocialEditProtocol: 0,
   applicationCompletion: 1,
@@ -1172,6 +1173,12 @@ assert.equal(JSON.parse(sentAtomicRequest.options.payload).valueInputOption, 'RA
 assert.equal(JSON.parse(sentAtomicRequest.options.payload).data.length, preparedBatch.data.length);
 mockCorrectionCommit = () => { throw new Error('simulated network loss after a possible commit'); };
 assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/, 'a lost response must never be mistaken for a definite failure');
+for (const [status, reason] of [[400, 'INVALID_ARGUMENT'], [401, 'UNAUTHENTICATED'], [403, 'PERMISSION_DENIED'], [404, 'NOT_FOUND']]) {
+  mockCorrectionCommit = () => ({ getResponseCode: () => status, getContentText: () => JSON.stringify({ error: { code: status, status: reason } }) });
+  assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-rejected/, 'a definite API rejection must not become an indefinite unknown');
+}
+mockCorrectionCommit = () => ({ getResponseCode: () => 403, getContentText: () => '{}' });
+assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/, 'unstructured failures must remain uncertain');
 mockCorrectionCommit = () => ({ getResponseCode: () => 503, getContentText: () => '' });
 assert.throws(() => context.commitArtistCorrectionBatch_(preparedBatch), /commit-unknown/);
 mockCorrectionCommit = () => ({ getResponseCode: () => 200, getContentText: () => '{}' });
@@ -1271,6 +1278,33 @@ function stageOldWorkCorrection(id, description, addWork = false) {
   if (addWork) assert.equal(post({ action: 'artist-edit-append', requestId: editRequestId, token: editLink.token, changeId: id, kind: 'works', items: [{ ...makeWork(0), title: { ar: 'عمل 5', en: 'Work 5' } }] }).ok, true);
   assert.equal(post({ action: 'artist-edit-complete', requestId: editRequestId, token: editLink.token, changeId: id }).ok, true);
 }
+const rejectedCorrectionId = 'EDIT-REJECTED-CORRECTION';
+stageOldWorkCorrection(rejectedCorrectionId, 'تصحيح لم يطبق بعد');
+mockCorrectionCommit = () => ({ getResponseCode: () => 403, getContentText: () => JSON.stringify({error: {code: 403, status: 'PERMISSION_DENIED'}}) });
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: rejectedCorrectionId, decision: 'approve', correctionReviewVersion: 1 }, 'definiteRejection').error, 'artist-edit-commit-rejected');
+assert.equal(editsSheetForCorrection.rows.find((row) => row[0] === rejectedCorrectionId)[3], 'بانتظار الموافقة', 'a definite rejection returns the proposal to review');
+assert.equal(scriptProperties.has('ARTIST_CORRECTION_COMMIT_' + rejectedCorrectionId), false, 'a definite rejection must not leave a permanent unknown marker');
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: rejectedCorrectionId, decision: 'reject' }, 'rejectAfterDefiniteFailure').ok, true);
+const cancelEditId = 'EDIT-CANCEL-BY-ARTIST';
+const visibleBeforeCancel = getJsonp({ action: 'profiles' }, 'beforeCancelProfile').artists.find((artist) => artist.id === editRequestId);
+stageOldWorkCorrection(cancelEditId, 'طلب يمكن سحبه', true);
+const cancelBody = { action: 'artist-edit-cancel', requestId: editRequestId, token: editLink.token, changeId: cancelEditId };
+assert.equal(post({ ...cancelBody, token: '0'.repeat(64) }).ok, false, 'a different token cannot cancel an edit');
+assert.equal(post({ ...cancelBody, requestId: 'OTHER-REQUEST' }).ok, false, 'another artist cannot cancel an edit');
+scriptProperties.set('ARTIST_CORRECTION_COMMIT_' + cancelEditId, '1');
+assert.equal(post(cancelBody).ok, false, 'an uncertain commit marker must block cancellation');
+scriptProperties.delete('ARTIST_CORRECTION_COMMIT_' + cancelEditId);
+const cancelRow = editsSheetForCorrection.rows.find((row) => row[0] === cancelEditId);
+cancelRow[3] = 'جارٍ الاعتماد';
+assert.equal(post(cancelBody).ok, false, 'an approval in progress cannot be cancelled');
+cancelRow[3] = 'بانتظار الموافقة';
+assert.equal(post(cancelBody).status, 'cancelled');
+assert.equal(post(cancelBody).status, 'cancelled', 'a lost response can be retried safely');
+assert.equal(getJsonp({ action: 'review-artist-edit', key: 'test-admin-key', changeId: cancelEditId, decision: 'approve', correctionReviewVersion: 1 }, 'cancelledCannotApprove').ok, false);
+assert.notEqual(getJsonp({ action: 'artist-editor', requestId: editRequestId, token: editLink.token }, 'editorAfterCancel').pendingEdit?.changeId, cancelEditId);
+const canceledArchive = sheets.get('أعمال التعديل').rows.filter((row) => row[0] === cancelEditId);
+assert.equal(canceledArchive.length, 1, 'withdrawing preserves staged attachment rows');
+assert.deepEqual(getJsonp({ action: 'profiles' }, 'afterCancelProfile').artists.find((artist) => artist.id === editRequestId), visibleBeforeCancel, 'withdrawing must not change the published profile');
 const unknownCorrectionId = 'EDIT-UNKNOWN-CORRECTION';
 stageOldWorkCorrection(unknownCorrectionId, 'مقترح ينتظر التحقق');
 const countColumns = [15, 16, 19, 22, 23];

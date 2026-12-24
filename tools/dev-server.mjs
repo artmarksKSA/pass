@@ -516,7 +516,9 @@ export function createPortalServer({ store = createMockStore(), files = new Map(
       if (request.method === 'POST' && pathname === '/api/artist-edits') {
         const body = await readJson(request, 32 * 1024 * 1024);
         let result;
-        if (body.action === 'artist-edit-start') {
+        if (body.action === 'artist-edit-cancel') {
+          result = store.cancelArtistEdit(body);
+        } else if (body.action === 'artist-edit-start') {
           result = store.startArtistEdit(body);
         } else if (body.action === 'artist-edit-append') {
           const kind = String(body.kind || '');

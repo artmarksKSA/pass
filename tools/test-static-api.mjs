@@ -372,6 +372,20 @@ assert.equal(publicAfterRecovery.artist.stats.exhibitions, 7);
 assert.equal(publicAfterRecovery.artist.works.length, 3, 'the retry should expose exactly one recovery work');
 assert.equal(publicAfterRecovery.artist.works.at(-1).id, recoveryWorkId);
 
+const cancelId = 'EDIT-STATIC-CANCEL01';
+const recoveryPost = async (body) => recoveryWindow.fetch('/api/artist-edits', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+}).then((response) => response.json());
+const cancelBody = { requestId: link.requestId, token: link.token, changeId: cancelId };
+assert.equal((await recoveryPost({ ...cancelBody, action: 'artist-edit-start', profile: { exhibitionCount: 8 }, worksCount: 0, certificatesCount: 0 })).ok, true);
+assert.equal((await recoveryPost({ ...cancelBody, action: 'artist-edit-cancel' })).ok, false);
+assert.equal((await recoveryPost({ ...cancelBody, action: 'artist-edit-complete' })).ok, true);
+assert.equal((await recoveryPost({ ...cancelBody, token: 'wrong', action: 'artist-edit-cancel' })).ok, false);
+assert.equal((await recoveryPost({ ...cancelBody, action: 'artist-edit-cancel' })).status, 'cancelled');
+assert.equal((await recoveryPost({ ...cancelBody, action: 'artist-edit-cancel' })).status, 'cancelled');
+assert.equal((await recoveryPatch(`/api/admin/artist-edits/${cancelId}`, { decision: 'approve' }).then((response) => response.json())).ok, false);
+assert.equal((await recoveryGet(`/api/public-profile?id=${encodeURIComponent(artistId)}`).then((response) => response.json())).artist.stats.exhibitions, 7);
+
 const stateBeforeExpiry = JSON.parse(storage.get('basamat.artist-registry.v1'));
 const artistBeforeExpiry = stateBeforeExpiry.artists.find((entry) => entry.id === artistId);
 artistBeforeExpiry.expiresAt = '2000-01-01';

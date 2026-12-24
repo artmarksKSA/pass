@@ -191,6 +191,7 @@ function doGet(e) {
     publicSocialsProtocol: 1,
     artistLogin: 1,
     artistEditSessions: 1,
+    artistEditCancelProtocol: 1,
     artistExistingEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
     artistSocialEditProtocol: artistCorrectionExperimentEnabled_() ? 1 : 0,
     applicationCompletion: 1,
@@ -1746,9 +1747,9 @@ function prepareArtistCorrectionCommit_(requestId, changeId, requestRow, editRow
 }
 
 // Publish the already-validated cell changes and approval marker in one Sheets
-// API batch. Any request failure is deliberately reported as UNKNOWN: a lost
-// response can occur after Google has committed. The caller must inspect the
-// persisted state before retrying or rolling back. Never log the OAuth token.
+// API batch. Only a structured, definitive client rejection is safe to retry;
+// a lost or unexpected response remains UNKNOWN because Google may have
+// committed. Never log the OAuth token.
 function commitArtistCorrectionBatch_(batch) {
   if (!batch || batch.valueInputOption !== 'RAW' || !Array.isArray(batch.data) || !batch.data.length) {
     throw new Error('artist-edit-correction-invalid');
@@ -1765,12 +1766,24 @@ function commitArtistCorrectionBatch_(batch) {
       muteHttpExceptions: true,
       followRedirects: false
     });
-    if (response.getResponseCode() !== 200) throw new Error('uncertain');
-    const result = JSON.parse(response.getContentText());
-    if (String(result.spreadsheetId || '') !== spreadsheetId || Number(result.totalUpdatedCells) !== batch.data.length) {
-      throw new Error('uncertain');
-    }
   } catch (ignored) {
+    throw new Error('artist-edit-commit-unknown');
+  }
+  // A structured, definitive rejection from the Sheets API means this atomic
+  // batch was not applied. Do not classify timeouts, 5xx, malformed replies,
+  // redirects, or unexpected status bodies as safe to retry.
+  const rejections = { 400: 'INVALID_ARGUMENT', 401: 'UNAUTHENTICATED', 403: 'PERMISSION_DENIED', 404: 'NOT_FOUND' };
+  try {
+    const status = Number(response.getResponseCode());
+    const result = JSON.parse(response.getContentText());
+    if (rejections[status] && result.error && Number(result.error.code) === status
+      && result.error.status === rejections[status]) {
+      throw new Error('artist-edit-commit-rejected');
+    }
+    if (status !== 200 || String(result.spreadsheetId || '') !== spreadsheetId
+      || Number(result.totalUpdatedCells) !== batch.data.length) throw new Error('uncertain');
+  } catch (error) {
+    if (error && error.message === 'artist-edit-commit-rejected') throw error;
     throw new Error('artist-edit-commit-unknown');
   }
   return { ok: true };
@@ -1976,6 +1989,39 @@ function cleanArtistEditProfile_(value) {
   const exhibitionCount = Number(profile.exhibitionCount);
   if (!Number.isSafeInteger(exhibitionCount) || exhibitionCount < 0 || exhibitionCount > 9999) return null;
   return { exhibitionCount };
+}
+
+// The artist may withdraw a proposal only while it is waiting for review.
+// The same script lock serializes this with admin approval. An approving or
+// uncertain commit must never be cancelled here; uploaded rows are retained.
+function cancelArtistEdit_(body) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ ok: false, error: 'artist-edit-service-busy' });
+  try {
+    const requestId = String(body.requestId || '').trim();
+    const changeId = String(body.changeId || '').trim();
+    const auth = validateArtistEditToken_(requestId, body.token);
+    if (!auth.ok) return json_(auth);
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId)) return json_({ ok: false, error: 'artist-edit-change-invalid' });
+    const sheet = sheet_(TABS.edits, HEADERS.edits);
+    const match = sheet.getRange('A:A').createTextFinder(changeId).matchEntireCell(true).findNext();
+    if (!match) return json_({ ok: false, error: 'artist-edit-cancel-unavailable' });
+    const row = match.getRow();
+    if (sheet.getRange(row, 2).getDisplayValue() !== requestId) return json_({ ok: false, error: 'artist-edit-cancel-unavailable' });
+    const status = sheet.getRange(row, 4).getDisplayValue();
+    if (status === 'ملغي') return json_({ ok: true, requestId, changeId, status: 'cancelled' });
+    if (status !== 'بانتظار الموافقة'
+      || PropertiesService.getScriptProperties().getProperty('ARTIST_CORRECTION_COMMIT_' + changeId)) {
+      return json_({ ok: false, error: 'artist-edit-cancel-unavailable' });
+    }
+    sheet.getRange(row, 4).setValue('ملغي');
+    SpreadsheetApp.flush();
+    return json_({ ok: true, requestId, changeId, status: 'cancelled' });
+  } catch (error) {
+    return json_({ ok: false, error: 'artist-edit-cancel-unavailable' });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function startArtistEdit_(body) {
@@ -2412,6 +2458,15 @@ function reviewArtistEdit_(params) {
     }
     return reply_(params, { ok: true, changeId, requestId, status: 'approved' });
   } catch (error) {
+    if (correctionCommitAttempted && error && error.message === 'artist-edit-commit-rejected') {
+      // Only an explicit Sheets API rejection proves no remote write is still
+      // possible. Clear the marker before the ordinary rollback; if this
+      // fails, retain the conservative unknown state instead.
+      try {
+        PropertiesService.getScriptProperties().deleteProperty('ARTIST_CORRECTION_COMMIT_' + changeId);
+        correctionCommitAttempted = false;
+      } catch (ignored) { /* Preserve the durable marker. */ }
+    }
     if (correctionCommitAttempted) {
       // A timeout is ambiguous, even if a read still shows the old values: a
       // remote request might complete later. Never undo or reset its status.
@@ -2787,6 +2842,7 @@ function doPost(e) {
   if (body.action === 'start') return startApplication_(body);
   if (body.action === 'append') return appendApplicationItems_(body);
   if (body.action === 'complete') return completeApplication_(body);
+  if (body.action === 'artist-edit-cancel') return cancelArtistEdit_(body);
   if (body.action === 'artist-edit-start') return startArtistEdit_(body);
   if (body.action === 'artist-edit-append') return appendArtistEditItems_(body);
   if (body.action === 'artist-edit-complete') return completeArtistEdit_(body);

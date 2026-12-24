@@ -303,6 +303,13 @@ async function postArtistEditAction(url, payload) {
   return result;
 }
 
+export async function cancelPendingArtistEdit(url, { requestId, token, changeId }) {
+  if (!requestId || !token || !/^[A-Za-z0-9-]{8,80}$/.test(String(changeId || ''))) {
+    throw new Error('artist-edit-cancel-unavailable');
+  }
+  return postArtistEditAction(url, { action: 'artist-edit-cancel', requestId, token, changeId });
+}
+
 export async function submitArtistEditInChunks(url, {
   requestId,
   token,

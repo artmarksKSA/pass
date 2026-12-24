@@ -644,6 +644,16 @@
     return { ok: true, requestId: resolved.requestId, changeId: body.changeId, kind, saved: body.items.length };
   }
 
+  function cancelArtistEdit(current, body) {
+    const resolved = validArtistEditor(current, body.requestId, body.token);
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    const edit = (current.artistEdits || []).find((item) => item.changeId === body.changeId && item.requestId === resolved.requestId);
+    if (!edit || !['pending', 'cancelled'].includes(edit.status)) return { ok: false, error: 'artist-edit-cancel-unavailable' };
+    edit.status = 'cancelled';
+    save(current);
+    return { ok: true, requestId: resolved.requestId, changeId: body.changeId, status: 'cancelled' };
+  }
+
   function completeArtistEdit(current, body) {
     const resolved = validArtistEditor(current, body.requestId, body.token);
     if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
@@ -799,7 +809,8 @@
     if (path === '/api/artist-edits' && init?.method === 'POST') {
       const body = JSON.parse(init.body || '{}');
       let result;
-      if (body.action === 'artist-edit-start') result = startArtistEdit(current, body);
+      if (body.action === 'artist-edit-cancel') result = cancelArtistEdit(current, body);
+      else if (body.action === 'artist-edit-start') result = startArtistEdit(current, body);
       else if (body.action === 'artist-edit-append') result = appendArtistEdit(current, body);
       else if (body.action === 'artist-edit-complete') result = completeArtistEdit(current, body);
       else return jsonResponse(400, { ok: false, error: 'إجراء التعديل غير معروف.' });

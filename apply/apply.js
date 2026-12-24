@@ -1,5 +1,5 @@
 import { artistEditFormChanges } from '../assets/js/artist-edit-model.js?v=20261209b';
-import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cg';
+import { cancelPendingArtistEdit, createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ch';
 import { loadApplicationCompletion, loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209ce';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209am';
 
@@ -33,6 +33,7 @@ const completionRequestMessage = document.querySelector('#request-completion-mes
 const completionLinkStatus = document.querySelector('#completion-link-status');
 const editBanner = document.querySelector('#artist-edit-banner');
 const editLockMessage = document.querySelector('#artist-edit-lock-message');
+const cancelPendingEditButton = document.querySelector('#cancel-pending-artist-edit');
 const editCapacity = document.querySelector('#artist-edit-capacity');
 const editSuccessPanel = document.querySelector('#artist-edit-success');
 const editParams = new URLSearchParams(location.search);
@@ -166,6 +167,7 @@ let artistEditSnapshot = null;
 let artistEditInterviewsAvailable = true;
 let artistEditReleasesAvailable = true;
 let artistEditLockKey = '';
+let artistPendingChangeId = '';
 let artistEditMessageKey = 'artistEditIntro';
 let artistEditLimits = { maxNewInterviews: maxInterviews, maxNewReleases: maxReleases };
 let draftTranslationPromise = Promise.resolve();
@@ -190,7 +192,12 @@ const strings = {
     artistEditExhibitionsHint: 'يمكنك تحديث عدد المعارض وإضافة مشاركات إعلامية أو أعمال أو شهادات أو إصدارات. لا يمكن تعديل البيانات الأساسية أو العناصر المنشورة من هذا الرابط.',
     artistEditLoading: 'جارٍ التحقق من رابط الدخول…',
     artistEditInvalid: 'رابط الدخول غير صالح أو لم يعد مفعّلًا. تواصل مع المسؤول لطلب رابط جديد.',
-    artistEditPending: 'لديك تعديل بانتظار مراجعة الإدارة. لن تتمكن من إرسال تعديل آخر حتى يُراجع المقترح الحالي.',
+    artistEditPending: 'لديك تعديل بانتظار مراجعة الإدارة. يمكنك الانتظار أو سحب المقترح السابق لإرسال تعديل جديد.',
+    artistEditApproving: 'جارٍ اعتماد تعديلك أو التحقق من نتيجته. لا يمكن سحبه الآن؛ تواصل مع الإدارة.',
+    artistEditPendingLegacy: 'لديك تعديل بانتظار مراجعة الإدارة. تواصل مع الإدارة إذا أردت سحبه.',
+    artistEditCancel: 'سحب التعديل السابق',
+    artistEditCancelConfirm: 'هل تريد سحب التعديل السابق؟ لن تراجعه الإدارة ولن يتغير المنشور. ستحتاج لإعادة إدخال التغييرات وإرفاق الملفات الجديدة مجددًا عند إرسال طلب جديد.',
+    artistEditCancelFailed: 'تعذر سحب التعديل. قد تكون الإدارة بدأت مراجعته؛ أعد فتح الصفحة للتحقق.',
     artistEditUploading: 'يبدو أن محاولة رفع سابقة لم تكتمل. يمكنك إعادة إرسال التعديل؛ ستبقى الملفات غير منشورة حتى الاعتماد.',
     artistEditCapacity: (works, certificates, interviews, releases, interviewsRoom, releasesRoom) => `في الملف ${works} عمل و${certificates} شهادة و${interviews} ظهور إعلامي و${releases} إصدار. لا يوجد حد عددي ثابت للأعمال والشهادات؛ والمتاح إضافة ${interviewsRoom} ظهور إعلامي و${releasesRoom} إصدار.`,
     artistEditSubmit: 'إرسال التعديلات للمراجعة',
@@ -424,7 +431,12 @@ const strings = {
     artistEditExhibitionsHint: 'Update your exhibition count or add media appearances, artworks, certificates, and releases. Profile details and published items cannot be changed through this link.',
     artistEditLoading: 'Checking your access link…',
     artistEditInvalid: 'This access link is invalid or no longer active. Ask the admin for a new link.',
-    artistEditPending: 'You already have a proposal waiting for admin review. You can send another after it has been reviewed.',
+    artistEditPending: 'A proposal is waiting for review. You can wait or withdraw it to send a new one.',
+    artistEditApproving: 'Your proposal is being approved or its outcome is being checked. It cannot be withdrawn now; contact the admin.',
+    artistEditPendingLegacy: 'A proposal is waiting for review. Contact the admin if you want to withdraw it.',
+    artistEditCancel: 'Withdraw previous proposal',
+    artistEditCancelConfirm: 'Withdraw the previous proposal? It will no longer be reviewed, and published content will not change. You will need to re-enter your changes and attach any new files again when submitting a new proposal.',
+    artistEditCancelFailed: 'Could not withdraw the proposal. The admin may have started reviewing it; reload the page to check.',
     artistEditUploading: 'A previous upload may not have finished. You can submit the proposal again; files stay unpublished until approval.',
     artistEditCapacity: (works, certificates, interviews, releases, interviewsRoom, releasesRoom) => `Your profile has ${works} artworks, ${certificates} certificates, ${interviews} media appearances, and ${releases} releases. Artworks and certificates have no fixed item-count cap; you can add up to ${interviewsRoom} media appearances and ${releasesRoom} releases.`,
     artistEditSubmit: 'Send changes for review',
@@ -857,6 +869,7 @@ function updateArtistEditCopy() {
   }
   editLockMessage.hidden = !artistEditLockKey;
   editLockMessage.textContent = artistEditLockKey ? t(artistEditLockKey) : '';
+  cancelPendingEditButton.textContent = t('artistEditCancel');
   document.querySelector('#artist-edit-success-eyebrow').textContent = t('artistEditSuccessEyebrow');
   document.querySelector('#artist-edit-success-title').textContent = t('artistEditSuccessTitle');
   document.querySelector('#artist-edit-success-copy').textContent = t('artistEditSuccessText');
@@ -2161,8 +2174,8 @@ async function initializeArtistEdit() {
     const editor = await loadArtistEditor(artistEditRequestId, artistEditToken);
     artistEditMessageKey = 'artistEditIntro';
     artistEditProfile = editor.profile || {};
-    let capabilities = null;
-    try { capabilities = await loadSubmissionCapabilities(); } catch { /* Keep the existing add-only editor when capability checking fails. */ }
+    let capabilities = window.SHEETS_WEB_APP_URL ? null : { artistEditCancelProtocol: 1 };
+    try { if (window.SHEETS_WEB_APP_URL) capabilities = await loadSubmissionCapabilities(); } catch { /* Keep the existing add-only editor when capability checking fails. */ }
     if (Number(capabilities?.artistExistingEditProtocol) === 1) populateArtistEditForm(editor, capabilities);
     const counts = editor.counts || { works: 0, certificates: 0, interviews: 0, releases: 0 };
     const limits = editor.limits || {};
@@ -2182,7 +2195,10 @@ async function initializeArtistEdit() {
 
     const pendingStatus = editor.pendingEdit?.status || '';
     if (['بانتظار الموافقة', 'جارٍ الاعتماد', 'pending', 'approving'].includes(pendingStatus)) {
-      artistEditLockKey = 'artistEditPending';
+      const awaitingReview = ['بانتظار الموافقة', 'pending'].includes(pendingStatus);
+      artistPendingChangeId = awaitingReview && Number(capabilities?.artistEditCancelProtocol) === 1 ? String(editor.pendingEdit.changeId || '') : '';
+      artistEditLockKey = awaitingReview ? (artistPendingChangeId ? 'artistEditPending' : 'artistEditPendingLegacy') : 'artistEditApproving';
+      cancelPendingEditButton.hidden = !artistPendingChangeId;
       form.hidden = true;
       updateArtistEditCopy();
       return;
@@ -2353,6 +2369,23 @@ form.addEventListener('submit', async (event) => {
   } finally {
     submitButton.disabled = false;
     submitButton.removeAttribute('aria-busy');
+  }
+});
+
+cancelPendingEditButton.addEventListener('click', async () => {
+  if (!artistPendingChangeId || !window.confirm(t('artistEditCancelConfirm'))) return;
+  cancelPendingEditButton.disabled = true;
+  try {
+    await cancelPendingArtistEdit(window.SHEETS_WEB_APP_URL, {
+      requestId: artistEditRequestId, token: artistEditToken, changeId: artistPendingChangeId
+    });
+    // A cross-origin response can be opaque; reload and verify server state
+    // instead of claiming cancellation succeeded.
+    location.reload();
+  } catch {
+    cancelPendingEditButton.disabled = false;
+    editLockMessage.hidden = false;
+    editLockMessage.textContent = t('artistEditCancelFailed');
   }
 });
 

@@ -653,6 +653,15 @@ export function createMockStore(seed = seedData) {
     return { ok: true, requestId: resolved.requestId, changeId, kind, saved: items.length };
   }
 
+  function cancelArtistEdit({ requestId, token, changeId }) {
+    const resolved = validArtistEditToken(requestId, token);
+    if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
+    const edit = artistEdits.find((entry) => entry.changeId === changeId && entry.requestId === resolved.requestId);
+    if (!edit || !['pending', 'cancelled'].includes(edit.status)) return { ok: false, error: 'artist-edit-cancel-unavailable' };
+    edit.status = 'cancelled';
+    return { ok: true, requestId: resolved.requestId, changeId, status: 'cancelled' };
+  }
+
   function completeArtistEdit({ requestId, token, changeId }) {
     const resolved = validArtistEditToken(requestId, token);
     if (!resolved) return { ok: false, error: 'artist-edit-link-invalid' };
@@ -882,6 +891,7 @@ export function createMockStore(seed = seedData) {
     startArtistEdit,
     appendArtistEditItems,
     completeArtistEdit,
+    cancelArtistEdit,
     getArtistEditStatus,
     reviewArtistEdit,
     setArtistActive,

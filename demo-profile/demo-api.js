@@ -216,4 +216,4 @@ if (profileMount) {
   window.addEventListener('resize', scheduleDemoArchiveEnhancement, { passive: true });
 }
 
-await import('../profile/profile.js?v=20261209bx');
+await import('../profile/profile.js?v=20261209by');

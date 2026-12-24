@@ -582,18 +582,16 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 /* The line and its small label share one vertical axis. */
 .public-work { position: relative; }
 .public-work--1, .public-work--1:nth-child(even), .public-work--3, .public-work--3:nth-child(even) { padding-inline-start: 35px; }
-.public-work--2, .public-work--2:nth-child(even) { padding-inline-start: calc(clamp(24px, 4.5vw, 60px) + 25px); }
 .work-editorial-note { position: absolute; top: 0; bottom: 0; left: 0; width: 20px; display: flex; flex-direction: column; align-items: center; gap: 7px; color: #355647; font-size: 10px; font-weight: 700; line-height: 1.4; letter-spacing: .04em; }
 .work-editorial-note::before { content: ""; display: block; flex: 1 1 auto; min-height: 20px; width: 1px; background: #82998a; }
 .work-editorial-note span { writing-mode: vertical-rl; unicode-bidi: isolate; }
 .public-work:dir(rtl) .work-editorial-note { right: 0; left: auto; }
-.public-work--2 .work-editorial-note { top: 24px; bottom: auto; left: 16px; height: min(45%, 230px); flex-direction: column-reverse; }
-.public-work--2:dir(rtl) .work-editorial-note { right: 16px; left: auto; }
-.public-work--3 .work-editorial-note { top: auto; height: min(35%, 260px); }
+.public-work--2 .work-image-frame { display: inline-block; position: relative; width: min(100%, var(--artwork-natural-width, 100%), var(--artwork-height-width, 70vh)); max-width: 100%; padding-top: 24px; }
+.public-work--2 .work-editorial-note, .public-work--2:dir(rtl) .work-editorial-note { position: absolute; top: 0; left: 0; right: auto; bottom: auto; width: 100%; height: 14px; display: flex; flex-direction: row; align-items: center; gap: 7px; }
+.public-work--2 .work-editorial-note::before { min-height: 0; height: 1px; width: auto; flex: 1 0 12px; }
+.public-work--2 .work-editorial-note span { writing-mode: horizontal-tb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.public-work--3 .work-editorial-note { top: auto; bottom: 28px; height: min(35%, 260px); }
 @media (max-width: 760px) {
   .public-work--1, .public-work--1:nth-child(even), .public-work--3, .public-work--3:nth-child(even) { padding-inline-start: 26px; }
-  .public-work--2, .public-work--2:nth-child(even) { padding-inline-start: 48px; }
-  .public-work--2 .work-editorial-note { left: 12px; }
-  .public-work--2:dir(rtl) .work-editorial-note { right: 12px; left: auto; }
   .work-editorial-note { font-size: 9px; }
 }

@@ -433,18 +433,21 @@ function renderWork(work, index) {
   const medium = pickText(work.medium, currentLang) || t('defaultMedium');
   const description = pickText(work.description, currentLang);
   const previewCaption = [[title, medium, work.year].filter(Boolean).join(' · '), description].filter(Boolean).join('\n');
-  const media = imageUrl
-    ? `<figure class="work-media"><a class="work-preview-trigger" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(previewCaption)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></a></figure>`
-    : `<span class="work-media public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   const number = String(index + 1).padStart(2, '0');
+  const layout = index % 3;
+  const noteLabel = [t('worksKicker'), t('worksTab'), t('worksTab')][layout];
+  const editorialNote = `<span class="work-editorial-note" aria-hidden="true"><span>${escapeHtml(noteLabel)}</span><span dir="ltr">${number}</span></span>`;
+  const artworkImage = `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" />`;
+  const artworkContent = layout === 1 ? `<span class="work-image-frame">${editorialNote}${artworkImage}</span>` : artworkImage;
+  const media = imageUrl
+    ? `<figure class="work-media"><a class="work-preview-trigger" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(previewCaption)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}">${artworkContent}</a></figure>`
+    : `<span class="work-media public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   const descriptionIsLong = description.length > 160;
   const descriptionIsOpen = expandedDescriptions.has(index);
   const descriptionBody = description
     ? `<p dir="auto" class="work-description${descriptionIsLong && !descriptionIsOpen ? ' is-clamped' : ''}">${escapeHtml(description)}</p>${descriptionIsLong ? `<button class="read-more" type="button" data-expand-description="${index}">${escapeHtml(descriptionIsOpen ? t('readLess') : t('readMore'))}</button>` : ''}`
     : '';
-  const noteLabel = [t('worksKicker'), t('worksTitle'), t('worksTab')][index % 3];
-  const editorialNote = `<span class="work-editorial-note" aria-hidden="true"><span>${escapeHtml(noteLabel)}</span><span dir="ltr">${number}</span></span>`;
-  return `<article class="public-work public-work--${index % 3 + 1}">${editorialNote}${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
+  return `<article class="public-work public-work--${index % 3 + 1}">${layout === 1 ? '' : editorialNote}${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
 }
 
 function renderInterview(interview) {
@@ -956,6 +959,16 @@ async function loadProfile() {
     showError(error instanceof Error ? error.message : t('errorFallback'));
   }
 }
+
+/* Keep the second layout's note aligned to the actual, uncropped artwork. */
+mount.addEventListener('load', (event) => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) return;
+  const frame = image.closest('.work-image-frame');
+  if (!frame) return;
+  frame.style.setProperty('--artwork-natural-width', `${image.naturalWidth}px`);
+  frame.style.setProperty('--artwork-height-width', `${70 * image.naturalWidth / image.naturalHeight}vh`);
+}, true);
 
 /* Drive thumbnails can fail when a file is still private; never leave a
    broken image on a printed card's page. */

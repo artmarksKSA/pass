@@ -1,6 +1,6 @@
 import { artistEditComparisons } from '../assets/js/artist-edit-comparison.js?v=20261209b';
 import { pickText } from '../assets/js/i18n.js';
-import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
+import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209am';
 import { createArtistEditLink, mapPendingArtistEdits, readApplicationDrafts, readSheet, reviewArtistEdit, setArtistAccountActive, writeSheet, mapSheetData, driveThumb } from '../assets/js/sheets-admin.js?v=20261209ap';
 
 const listMount = document.querySelector('#application-list');

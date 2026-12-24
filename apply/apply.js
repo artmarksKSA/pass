@@ -1,7 +1,7 @@
 import { artistEditFormChanges } from '../assets/js/artist-edit-model.js?v=20261209b';
 import { createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209cg';
 import { loadApplicationCompletion, loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209ce';
-import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209al';
+import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209am';
 
 const form = document.querySelector('#application-form');
 const worksList = document.querySelector('#works-list');

@@ -311,8 +311,8 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209cu/);
-  assert.match(profileHtml, /profile\.js\?v=20261209bs/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cv/);
+  assert.match(profileHtml, /profile\.js\?v=20261209bt/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
@@ -656,14 +656,14 @@ try {
     assert.match(html, /qr-gallery\.svg\?v=20261209be/, 'all footers should use the recolored gallery QR');
   }
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cu/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cv/);
   assert.match(accessHtml, /access\.css\?v=20261209k/);
   assert.match(adminHtml, /admin\.css\?v=20261209as/, 'the admin page should load the refreshed responsive tab layout');
   assert.match(profileHtml, /data-validity-label[^>]*data-i18n="validityLabel">Ext\./);
   assert.match(profileHtml, /data-validity-date[^>]*dir="auto"/);
   assert.doesNotMatch(profileHtml, /data-cover-year/);
   assert.match(profileHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(profileScript, /sheets-public\.js\?v=20261209bb/, 'the public profile must load the updated Sheets mapper');
+  assert.match(profileScript, /sheets-public\.js\?v=20261209bd/, 'the public profile must load the updated Sheets mapper');
   assert.doesNotMatch(profileScript, /demo-profile|loadDemoProfile|AM-AP-0001|AM-ARTIST-2026-0001/, 'the public profile must not contain or fall back to sample data');
   assert.match(profileScript, /artist-validity\.js\?v=20261209ak/, 'the profile should load the shared ISO expiry date formatter');
   assert.match(profileScript, /const requestedId = \(profileParams\.get\('id'\) \|\| ''\)\.trim\(\)/, 'the profile must not select a default sample artist');
@@ -684,7 +684,7 @@ try {
   assert.ok(adminScript.includes("url.startsWith('/assets/icons/')"), 'admin previews should permit the bundled artist icon');
   assert.doesNotMatch(adminScript, /DEMO_ARTIST_IDS|assets\/demo/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
-  assert.match(applyHtml, /apply\.js\?v=20261209cu/);
+  assert.match(applyHtml, /apply\.js\?v=20261209cv/);
   assert.match(applyHtml, /<h2 id="draft-tools-title" data-i18n="draftToolsTitle">تنبيه<\/h2>/);
   assert.match(applyScript, /draftToolsTitle: 'تنبيه'/);
   assert.match(applyScript, /draftToolsTitle: 'Notice'/);
@@ -736,7 +736,7 @@ try {
   assert.match(applyHtml, /name="referrer" content="no-referrer"/);
   assert.match(applyHtml, /apply\.css\?v=20261209cr/);
   assert.match(applyHtml, /sheets-config\.js\?v=20261209an/);
-  assert.match(adminHtml, /admin\.js\?v=20261209bh/);
+  assert.match(adminHtml, /admin\.js\?v=20261209bi/);
   assert.match(adminHtml, /id="tab-drafts"[^>]*aria-controls="drafts-view"/,
     'draft recovery links should have their own admin tab');
   assert.match(adminHtml, /id="drafts-view"[^>]*role="tabpanel"/);
@@ -936,6 +936,8 @@ try {
   assert.match(profileStyles, /\.profile-validity-label \{[^}]*font-size: var\(--profile-validity-font-size\);/);
   assert.match(profileStyles, /\.profile-validity-date \{[^}]*font-size: var\(--profile-validity-font-size\);/, 'Ext. and the expiry date should use the same font size');
   assert.doesNotMatch(profileStyles, /\.profile-topbar \{[^}]*border-bottom/, 'the header must not have a full-width divider');
+  assert.match(profileStyles, /\.public-work img, \.public-file-placeholder \{[^}]*object-fit: contain;/, 'artwork thumbnails should not crop images');
+  assert.match(profileScript, /data-preview-caption="\$\{escapeHtml\(previewCaption\)\}"/, 'the artwork preview should include its details');
   assert.match(profileStyles, /\.artwork-preview-image \{[^}]*object-fit: contain;/, 'the preview should show the entire artwork without cropping');
   assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');
   assert.doesNotMatch(profileScript, /aboutKicker|عن الفنان|About the artist/, 'the scanned profile should begin with the artist name, not an about label');

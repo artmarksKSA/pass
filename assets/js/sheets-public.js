@@ -45,13 +45,8 @@ function publicRequest(params, { timeout = 15000 } = {}) {
     const script = document.createElement('script');
     script.referrerPolicy = 'no-referrer';
     let timer = 0;
-    const onWindowError = () => {
-      cleanup();
-      reject(new Error('sheets-script-invalid'));
-    };
     const cleanup = () => {
       window.clearTimeout(timer);
-      window.removeEventListener('error', onWindowError);
       script.remove();
       if (previous === undefined) delete window[callbackName];
       else window[callbackName] = previous;
@@ -64,7 +59,6 @@ function publicRequest(params, { timeout = 15000 } = {}) {
       cleanup();
       reject(new Error('sheets-timeout'));
     }, timeout);
-    window.addEventListener('error', onWindowError);
     script.addEventListener('error', () => {
       cleanup();
       reject(new Error('sheets-network'));

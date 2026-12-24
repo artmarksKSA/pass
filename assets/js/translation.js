@@ -98,14 +98,9 @@ function requestTranslationBatch(texts, source, target, { timeout = 30000 } = {}
     let timer = 0;
     const cleanup = () => {
       window.clearTimeout(timer);
-      window.removeEventListener('error', onWindowError);
       script.remove();
       if (previous === undefined) delete window[callbackName];
       else window[callbackName] = previous;
-    };
-    const onWindowError = () => {
-      cleanup();
-      reject(new Error('translation-script-invalid'));
     };
     window[callbackName] = (payload) => {
       cleanup();
@@ -119,7 +114,6 @@ function requestTranslationBatch(texts, source, target, { timeout = 30000 } = {}
       cleanup();
       reject(new Error('translation-timeout'));
     }, timeout);
-    window.addEventListener('error', onWindowError);
     script.addEventListener('error', () => {
       cleanup();
       reject(new Error('translation-network'));
@@ -224,7 +218,7 @@ export async function translateTexts(values, {
   return { results, requested, translatedCount, failedCount };
 }
 
-function collectMissingFields(root, targetLanguage, skipKeys = []) {
+function collectMissingFields(root, targetLanguage, skipKeys = [], translateDuplicatedSource = false) {
   const sourceLanguage = targetLanguage === 'ar' ? 'en' : 'ar';
   const skipped = new Set(skipKeys);
   const entries = [];
@@ -241,7 +235,8 @@ function collectMissingFields(root, targetLanguage, skipKeys = []) {
     if (isBilingualValue) {
       const source = String(value[sourceLanguage] || '').trim();
       const target = String(value[targetLanguage] || '').trim();
-      if (!skipped.has(key) && source && !target) entries.push({ value, source });
+      const duplicated = translateDuplicatedSource && target === source && hasSourceScript(source, sourceLanguage);
+      if (!skipped.has(key) && source && (!target || duplicated)) entries.push({ value, source, target });
       return;
     }
     Object.entries(value).forEach(([childKey, child]) => visit(child, childKey));
@@ -253,12 +248,12 @@ function collectMissingFields(root, targetLanguage, skipKeys = []) {
 
 export function countMissingBilingualFields(root, targetLanguage, options = {}) {
   if (!['ar', 'en'].includes(targetLanguage)) return 0;
-  return collectMissingFields(root, targetLanguage, options.skipKeys).length;
+  return collectMissingFields(root, targetLanguage, options.skipKeys, options.translateDuplicatedSource).length;
 }
 
-/** Fill only missing translations; existing, human-edited values are never overwritten. */
+/** Fill missing translations. Identical source copies can optionally be translated for display only. */
 export async function translateMissingBilingualFields(root, targetLanguage, options = {}) {
-  const entries = collectMissingFields(root, targetLanguage, options.skipKeys);
+  const entries = collectMissingFields(root, targetLanguage, options.skipKeys, options.translateDuplicatedSource);
   if (!entries.length) return { requested: 0, translatedCount: 0, failedCount: 0 };
   const source = targetLanguage === 'ar' ? 'en' : 'ar';
   const result = await translateTexts(entries.map((entry) => entry.source), {
@@ -266,8 +261,8 @@ export async function translateMissingBilingualFields(root, targetLanguage, opti
     target: targetLanguage,
     onProgress: options.onProgress
   });
-  entries.forEach(({ value }, index) => {
-    if (!result.results[index].translated || String(value[targetLanguage] || '').trim()) return;
+  entries.forEach(({ value, target }, index) => {
+    if (!result.results[index].translated || String(value[targetLanguage] || '').trim() !== target) return;
     value[targetLanguage] = result.results[index].text;
   });
   return result;

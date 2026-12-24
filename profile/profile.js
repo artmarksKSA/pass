@@ -1,8 +1,8 @@
 import { pickText } from '../assets/js/i18n.js';
 import { artistExpiryDate, formatArtistExpiry } from '../assets/js/artist-validity.js?v=20261209ak';
-import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209al';
+import { countMissingBilingualFields, translateMissingBilingualFields } from '../assets/js/translation.js?v=20261209am';
 import { mountBarcode } from '../assets/js/barcode.js';
-import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209bb';
+import { loadPublishedArtist } from '../assets/js/sheets-public.js?v=20261209bd';
 
 const siteBaseUrl = new URL('../', import.meta.url);
 const artistPortraitFallbackUrl = new URL('assets/icons/artist-at-work.svg?v=20261209bc', siteBaseUrl).href;
@@ -386,10 +386,12 @@ function setLanguage(lang) {
 }
 
 async function translateProfileContent(lang, requestId) {
-  const skipKeys = ['displayName'];
-  if (!artistCache || !countMissingBilingualFields(artistCache, lang, { skipKeys })) return;
+  // Older submissions sometimes saved the Arabic value in both columns.
+  // Translate those copies in this public in-memory view, never in the sheet.
+  const options = { skipKeys: ['displayName'], translateDuplicatedSource: true };
+  if (!artistCache || !countMissingBilingualFields(artistCache, lang, options)) return;
   showToast(t('translationLoading'));
-  const result = await translateMissingBilingualFields(artistCache, lang, { skipKeys });
+  const result = await translateMissingBilingualFields(artistCache, lang, options);
   if (requestId !== translationSequence || currentLang !== lang) return;
   if (result.translatedCount) renderProfile(artistCache);
   if (result.failedCount) showToast(t('translationUnavailable'));
@@ -401,8 +403,9 @@ function renderWork(work, index) {
   const title = pickText(work.title, currentLang) || t('defaultWorkTitle');
   const medium = pickText(work.medium, currentLang) || t('defaultMedium');
   const description = pickText(work.description, currentLang);
+  const previewCaption = [[title, medium, work.year].filter(Boolean).join(' · '), description].filter(Boolean).join('\n');
   const media = imageUrl
-    ? `<figure class="work-media"><a class="work-preview-trigger" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(title)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></a></figure>`
+    ? `<figure class="work-media"><a class="work-preview-trigger" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer" data-work-preview data-preview-src="${escapeHtml(imageUrl)}" data-preview-alt="${escapeHtml(t('workAlt', title))}" data-preview-caption="${escapeHtml(previewCaption)}" aria-label="${escapeHtml(`${t('openWorkPreview')}: ${title}`)}" title="${escapeHtml(t('openWorkPreview'))}"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(t('workAlt', title))}" loading="lazy" /></a></figure>`
     : `<span class="public-file-placeholder" aria-hidden="true">${escapeHtml(t('defaultWorkTitle'))}</span>`;
   const number = String(index + 1).padStart(2, '0');
   const descriptionIsLong = description.length > 160;
@@ -923,6 +926,7 @@ async function loadProfile() {
     }
     artistCache = result.artist;
     renderProfile(artistCache);
+    void translateProfileContent(currentLang, ++translationSequence);
   } catch (error) {
     showError(error instanceof Error ? error.message : t('errorFallback'));
   }

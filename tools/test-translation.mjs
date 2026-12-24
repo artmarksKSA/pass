@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 
 const requests = [];
+const windowErrorListeners = new Set();
 globalThis.window = {
   SHEETS_WEB_APP_URL: 'https://script.google.com/macros/s/test-deployment/exec',
   setTimeout,
   clearTimeout,
-  addEventListener() {},
-  removeEventListener() {}
+  addEventListener(type, listener) { if (type === 'error') windowErrorListeners.add(listener); },
+  removeEventListener(type, listener) { if (type === 'error') windowErrorListeners.delete(listener); }
 };
 globalThis.document = {
   createElement(tag) {
@@ -25,12 +26,16 @@ globalThis.document = {
       const source = url.searchParams.get('source');
       const target = url.searchParams.get('target');
       requests.push({ texts, source, target, urlLength: script.src.length });
-      queueMicrotask(() => window[callback]({
+      queueMicrotask(() => {
+        // An unrelated script error must not cancel this translation.
+        for (const listener of windowErrorListeners) listener({ message: 'unrelated error' });
+        window[callback]({
         ok: true,
         source,
         target,
         translations: texts.map((text) => `${target.toUpperCase()}: ${text}`)
-      }));
+        });
+      });
     }
   }
 };
@@ -64,6 +69,19 @@ assert.equal(artist.specialty.en, 'Contemporary art', 'existing human translatio
 assert.equal(artist.works[0].title.en, 'EN: عنوان العمل');
 assert.equal(artist.works[1].title.en, 'EN: عنوان العمل');
 assert.equal(requests.length, 1, 'identical fields should be deduplicated into one translation request');
+
+// Legacy entries may have copied Arabic into both language columns. Only the
+// public profile opts in; artist drafts and admin keep their saved values.
+const legacy = { title: { ar: 'عنوان عربي', en: 'عنوان عربي' }, displayName: { ar: 'اسم عربي', en: 'اسم عربي' }, human: { ar: 'مدينة', en: 'City' } };
+assert.equal(countMissingBilingualFields(legacy, 'en'), 0);
+const publicOptions = { skipKeys: ['displayName'], translateDuplicatedSource: true };
+assert.equal(countMissingBilingualFields(legacy, 'en', publicOptions), 1);
+await translateMissingBilingualFields(legacy, 'en', publicOptions);
+assert.equal(legacy.title.en, 'EN: عنوان عربي');
+assert.equal(legacy.title.ar, 'عنوان عربي');
+assert.equal(legacy.displayName.en, 'اسم عربي');
+assert.equal(legacy.human.en, 'City');
+requests.pop();
 
 const reverse = { title: { ar: '', en: 'English title' } };
 const reverseResult = await translateMissingBilingualFields(reverse, 'ar');

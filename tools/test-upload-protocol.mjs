@@ -181,6 +181,69 @@ try {
     workFiles: makeFiles(1, 'image/png'), certificateFiles: []
   }), /application-item-limit/, 'the 500-item cap remains scoped to interviews, not artworks or certificates');
 
+  // A FileReader failure can be a browser-specific API failure rather than an
+  // inaccessible file. The arrayBuffer fallback must preserve exact bytes.
+  const normalReader = globalThis.FileReader;
+  globalThis.FileReader = class {
+    readAsDataURL() { queueMicrotask(() => this.onerror?.()); }
+  };
+  state = emptyState();
+  postedPayloads.length = 0;
+  const fallbackPdf = new Blob(['fallback-pdf'], { type: 'application/pdf' });
+  await submitApplicationInChunks('https://example.test/macros/s/test/exec', {
+    requestId: 'REQ-FILEREADER-FALLBACK',
+    payload: { profile: {}, contact: {}, works: makeItems('works', 1), certificates: makeItems('certificates', 1) },
+    workFiles: makeFiles(1, 'image/png'), certificateFiles: [fallbackPdf]
+  });
+  const fallbackBatch = postedPayloads.find((payload) => payload.action === 'append' && payload.kind === 'certificates');
+  assert.equal(fallbackBatch.items[0].file.base64, Buffer.from('fallback-pdf').toString('base64'));
+  globalThis.FileReader = normalReader;
+
+  // Simulate a genuinely inaccessible file in a later batch. No partial batch
+  // or completion is sent; the precise file is reported, and a replacement
+  // can resume earlier batches with the same ID without duplicating orders.
+  state = emptyState();
+  postedPayloads.length = 0;
+  const inaccessible = new Blob(['unavailable'], { type: 'application/pdf' });
+  inaccessible.arrayBuffer = async () => { throw new Error('file unavailable'); };
+  const retryFiles = makeFiles(5, 'application/pdf');
+  retryFiles[4] = inaccessible;
+  const retryRequest = {
+    requestId: 'REQ-FILE-READ-RETRY',
+    payload: { profile: {}, contact: {}, works: makeItems('works', 1), certificates: makeItems('certificates', 5) },
+    workFiles: makeFiles(1, 'image/png'), certificateFiles: retryFiles
+  };
+  await assert.rejects(submitApplicationInChunks('https://example.test/macros/s/test/exec', retryRequest), (error) => {
+    assert.equal(error.message, 'file-read-failed');
+    assert.equal(error.attachment, inaccessible);
+    return true;
+  });
+  assert.equal(state.certificates.size, 4);
+  assert.equal(postedPayloads.some((payload) => payload.action === 'complete'), false);
+  retryFiles[4] = new Blob(['replacement'], { type: 'application/pdf' });
+  const resumedFileRead = await submitApplicationInChunks('https://example.test/macros/s/test/exec', retryRequest);
+  assert.equal(resumedFileRead.verified, true);
+  assert.equal(state.certificates.size, 5);
+  const replacementBatch = postedPayloads.filter((payload) => payload.action === 'append' && payload.kind === 'certificates').at(-1);
+  assert.equal(replacementBatch.items[0].file.base64, Buffer.from('replacement').toString('base64'));
+
+  // Draft errors carry the same attachment identity; an error never claims
+  // that an incomplete draft is saved or sent.
+  const normalFetch = globalThis.fetch;
+  const draftActions = [];
+  globalThis.fetch = async (_url, options = {}) => {
+    const body = JSON.parse(options.body);
+    draftActions.push(body.action);
+    return { ok: true, async text() { return JSON.stringify({ ok: true }); } };
+  };
+  await assert.rejects(saveApplicationDraftInChunks('https://example.test/macros/s/test/exec', {
+    draftId: `DRAFT-${'A'.repeat(32)}`, token: 'B'.repeat(64),
+    data: { profile: {}, works: [], certificates: [{}] },
+    workFiles: [], certificateFiles: [inaccessible]
+  }), (error) => error.message === 'file-read-failed' && error.attachment === inaccessible);
+  assert.deepEqual(draftActions, ['application-draft-start']);
+  globalThis.fetch = normalFetch;
+
   state = emptyState();
   postedPayloads.length = 0;
   publicSocialsProtocol = 0;

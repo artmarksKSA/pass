@@ -1,5 +1,5 @@
 import { artistEditFormChanges } from '../assets/js/artist-edit-model.js?v=20261209b';
-import { cancelPendingArtistEdit, createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ch';
+import { cancelPendingArtistEdit, createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ci';
 import { loadApplicationCompletion, loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209ce';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209am';
 
@@ -153,6 +153,11 @@ const itemNumberFormatters = {
   en: new Intl.NumberFormat('en', { minimumIntegerDigits: 2, useGrouping: false })
 };
 let retryableRequestId = '';
+// Only a file that failed before its batch was sent may be replaced while
+// preserving the retry id and all previously uploaded batches.
+let failedReadInput = null;
+let retryReadSafe = true;
+let submissionRecoveryBlocked = false;
 let retryableEditId = '';
 let applicationDraftId = '';
 let applicationDraftToken = '';
@@ -393,6 +398,9 @@ const strings = {
     certificateFileHint: 'صورة أو PDF · حتى 5 MB',
     chooseFile: 'اختيار ملف',
     replaceFile: 'استبدال',
+    fileReadFailed: 'تعذرت قراءة هذا الملف. نزّله على جهازك وأعد اختياره، ثم حاول مجددًا. لن تُحذف بيانات النموذج.',
+    fileReadUnknown: 'تعذرت قراءة أحد المرفقات. نزّل الملفات على جهازك وأعد اختيارها، ثم حاول مجددًا. لن تُحذف بيانات النموذج.',
+    fileReadNeedsReview: 'تعذرت قراءة ملف بعد محاولة سابقة غير مؤكدة. لا تعِد الإرسال الآن؛ احتفظ بهذه الصفحة وتواصل مع الإدارة للتحقق من الطلب.',
     uploadTooLarge: 'حجم الملف أكبر من 5 MB؛ اختر ملفًا أصغر.',
     uploadInvalidImage: 'اختر صورة JPG أو PNG أو WebP.',
     uploadInvalidFile: 'اختر صورة أو ملف PDF.',
@@ -632,6 +640,9 @@ const strings = {
     certificateFileHint: 'Image or PDF · up to 5 MB',
     chooseFile: 'Choose file',
     replaceFile: 'Replace',
+    fileReadFailed: 'This file could not be read. Download it to your device, select it again, and retry. Your form entries will remain.',
+    fileReadUnknown: 'An attachment could not be read. Download your files to your device, select them again, and retry. Your form entries will remain.',
+    fileReadNeedsReview: 'A file could not be read after an earlier unverified attempt. Do not resubmit yet; keep this page open and contact the admin to check the request.',
     uploadTooLarge: 'The file is larger than 5 MB; choose a smaller file.',
     uploadInvalidImage: 'Choose a JPG, PNG, or WebP image.',
     uploadInvalidFile: 'Choose an image or a PDF file.',
@@ -675,6 +686,37 @@ function readInitialLanguage() {
 function announce(message, isError = false) {
   formStatus.textContent = message;
   formStatus.classList.toggle('is-error', isError);
+}
+
+function reportFileReadFailure(error, submission = false) {
+  if (error?.message !== 'file-read-failed') return false;
+  // Do not display file names in logs or the URL. Find the exact selected
+  // input by identity; if unavailable, show a generic message instead.
+  const inputs = [...form.querySelectorAll('input[type="file"]')];
+  let matches = inputs.filter((input) => input.files?.[0] && input.files[0] === error.attachment);
+  if (!matches.length && error.attachment) {
+    const file = error.attachment;
+    matches = inputs.filter((input) => {
+      const selected = input.files?.[0];
+      return selected && selected.name === file.name && selected.size === file.size
+        && selected.type === file.type && selected.lastModified === file.lastModified;
+    });
+  }
+  const input = matches.length === 1 ? matches[0] : null;
+  const uncertainRetry = submission && !retryReadSafe;
+  if (uncertainRetry) submissionRecoveryBlocked = true;
+  const messageKey = uncertainRetry ? 'fileReadNeedsReview' : input ? 'fileReadFailed' : 'fileReadUnknown';
+  failedReadInput = submission && !uncertainRetry ? input : null;
+  if (input) {
+    const uploadError = input.closest('.upload-field')?.querySelector('[data-upload-error]');
+    if (uploadError) setUploadError(uploadError, messageKey);
+    input.setCustomValidity(t(messageKey));
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input.focus({ preventScroll: true });
+  }
+  announce(t(messageKey), true);
+  if (!input) formStatus.focus();
+  return true;
 }
 
 function setDraftProgress(active, progress = null) {
@@ -1176,6 +1218,7 @@ function makeUploadField({ id, titleKey, hintKey, accept, kind }) {
 }
 
 function resetRetryableId() {
+  retryReadSafe = true;
   if (isArtistEditMode) retryableEditId = '';
   else retryableRequestId = '';
 }
@@ -1390,14 +1433,15 @@ function validatePublicWhatsappLink() {
 }
 
 bioField.addEventListener('input', updateBioCount);
-form.addEventListener('input', () => {
-  if (isArtistEditMode) retryableEditId = '';
-  else retryableRequestId = '';
+form.addEventListener('input', (event) => {
+  if (event.target === failedReadInput) return;
+  failedReadInput = null;
+  resetRetryableId();
 });
 form.addEventListener('change', (event) => {
-  if (isArtistEditMode) retryableEditId = '';
-  else retryableRequestId = '';
   const input = event.target;
+  if (input !== failedReadInput) resetRetryableId();
+  failedReadInput = null;
   if (applicationDraftRestoreFailed && !applicationDraftRestoring && input?.matches?.('input[type="file"]')
     && applicationDraftMissingInputs.has(input) && input.files?.length && input.checkValidity()) {
     applicationDraftMissingInputs.delete(input);
@@ -1852,7 +1896,7 @@ async function saveApplicationDraft() {
     updateDraftControls();
     announce(result.emailSent ? t('draftSavedEmail') : t('draftSavedCopy'));
   } catch (error) {
-    announce(draftErrorMessage(error), true);
+    if (!reportFileReadFailure(error)) announce(draftErrorMessage(error), true);
   } finally {
     setDraftProgress(false);
     saveDraftButton.disabled = Boolean(window.SHEETS_WEB_APP_URL && !applicationDraftServiceEnabled);
@@ -2109,6 +2153,8 @@ async function submitArtistEdit() {
     retryableEditId = '';
     clearArtistEditSession();
   } catch (error) {
+    if (reportFileReadFailure(error, true)) return;
+    retryReadSafe = false;
     const message = error instanceof Error ? error.message : t('unexpectedError');
     if (message === 'artist-existing-edit-unavailable') announce(t('artistEditExistingUnavailable'), true);
     else if (message === 'application-item-limit') announce(t('artistEditItemLimit'), true);
@@ -2218,6 +2264,11 @@ async function initializeArtistEdit() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (submissionRecoveryBlocked) {
+    announce(t('fileReadNeedsReview'), true);
+    formStatus.focus();
+    return;
+  }
   while (true) {
     const pendingTranslation = draftTranslationPromise;
     await pendingTranslation;
@@ -2350,6 +2401,8 @@ form.addEventListener('submit', async (event) => {
     successPanel.hidden = false;
     successPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
+    if (reportFileReadFailure(error, true)) return;
+    retryReadSafe = false;
     let message = error instanceof Error ? error.message : t('unexpectedError');
     if (message === 'sheets-upload-protocol-outdated') message = t('uploadProtocolOutdated');
     if (message === 'sheets-public-socials-outdated') message = t('publicSocialsOutdated');

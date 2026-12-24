@@ -560,7 +560,7 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
 .public-work-list { gap: clamp(44px, 7vw, 100px); }
 .public-work, .public-work:nth-child(even) { align-items: center; padding: 0; border: 0; }
 .public-work--1, .public-work--1:nth-child(even) { grid-template-areas: "media copy"; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
-.public-work--2, .public-work--2:nth-child(even) { grid-template-areas: "copy media"; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); padding: clamp(24px, 4.5vw, 60px); background: #e3f2d1; }
+.public-work--2, .public-work--2:nth-child(even) { grid-template-areas: "copy media"; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); padding: clamp(24px, 4.5vw, 60px); background: var(--paper); }
 .public-work--3, .public-work--3:nth-child(even) { grid-template-areas: "media" "copy"; grid-template-columns: minmax(0, 1fr); gap: 25px; }
 .public-work--3 .public-work-copy { max-width: 76ch; }
 .public-work-copy { align-self: center; }

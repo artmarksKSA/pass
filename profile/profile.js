@@ -442,7 +442,8 @@ function renderWork(work, index) {
   const descriptionBody = description
     ? `<p dir="auto" class="work-description${descriptionIsLong && !descriptionIsOpen ? ' is-clamped' : ''}">${escapeHtml(description)}</p>${descriptionIsLong ? `<button class="read-more" type="button" data-expand-description="${index}">${escapeHtml(descriptionIsOpen ? t('readLess') : t('readMore'))}</button>` : ''}`
     : '';
-  return `<article class="public-work public-work--${index % 3 + 1}">${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
+  const editorialNote = index % 3 === 0 ? `<span class="work-editorial-note" aria-hidden="true"><span>${escapeHtml(t('worksKicker'))}</span><span dir="ltr">${number}</span></span>` : '';
+  return `<article class="public-work public-work--${index % 3 + 1}">${editorialNote}${media}<div class="public-work-copy"><span class="work-index" aria-hidden="true">${number}</span><h3>${escapeHtml(title)}</h3><p class="work-meta">${escapeHtml(medium)}${work.year ? ` · ${escapeHtml(work.year)}` : ''}</p>${descriptionBody}</div></article>`;
 }
 
 function renderInterview(interview) {

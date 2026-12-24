@@ -311,7 +311,7 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209cv/);
+  assert.match(profileHtml, /profile\.css\?v=20261209cw/);
   assert.match(profileHtml, /profile\.js\?v=20261209bt/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
@@ -936,7 +936,8 @@ try {
   assert.match(profileStyles, /\.profile-validity-label \{[^}]*font-size: var\(--profile-validity-font-size\);/);
   assert.match(profileStyles, /\.profile-validity-date \{[^}]*font-size: var\(--profile-validity-font-size\);/, 'Ext. and the expiry date should use the same font size');
   assert.doesNotMatch(profileStyles, /\.profile-topbar \{[^}]*border-bottom/, 'the header must not have a full-width divider');
-  assert.match(profileStyles, /\.public-work img, \.public-file-placeholder \{[^}]*object-fit: contain;/, 'artwork thumbnails should not crop images');
+  assert.match(profileStyles, /\.public-work img \{[^}]*object-fit: contain;[^}]*background: transparent;/, 'artwork thumbnails should remain uncropped and free of a background box');
+  assert.match(profileStyles, /@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\)/, 'artwork hover motion should respect reduced-motion preferences');
   assert.match(profileScript, /data-preview-caption="\$\{escapeHtml\(previewCaption\)\}"/, 'the artwork preview should include its details');
   assert.match(profileStyles, /\.artwork-preview-image \{[^}]*object-fit: contain;/, 'the preview should show the entire artwork without cropping');
   assert.match(profileStyles, /\.work-preview-trigger/, 'artwork previews should be reachable using a keyboard');

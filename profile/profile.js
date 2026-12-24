@@ -95,7 +95,6 @@ const strings = {
     yearCol: 'السنة',
     certificatesCount: (count) => arabicCount(count, { zero: 'لا توجد شهادات', one: 'شهادة واحدة', two: 'شهادتان', few: 'شهادات', many: 'شهادة', other: 'شهادة' }),
     translationLoading: 'جارٍ ترجمة المعلومات الناقصة…',
-    translationReview: 'هذه ترجمة آلية؛ قد لا تعبّر تمامًا عن المقصود.',
     translationUnavailable: 'تعذرت الترجمة الآن؛ يُعرض النص المتاح كما هو.',
     share: 'مشاركة مساحة الفنان',
     home: 'الصفحة الرئيسية',
@@ -213,7 +212,6 @@ const strings = {
     yearCol: 'Year',
     certificatesCount: (count) => (count === 1 ? '1 certificate' : `${count} certificates`),
     translationLoading: 'Translating missing information…',
-    translationReview: 'This is machine-translated text; some wording may not fully reflect the artist’s intent.',
     translationUnavailable: 'Translation is unavailable right now; available text is shown as-is.',
     share: 'Share artist profile',
     home: 'Home',
@@ -414,7 +412,11 @@ async function translateProfileContent(lang, requestId) {
   if (requestId !== translationSequence || currentLang !== lang) return;
   if (result.translatedCount) renderProfile(artistCache);
   if (result.failedCount) showToast(t('translationUnavailable'));
-  else if (result.translatedCount) showToast(t('translationReview'));
+  else if (toast.textContent === t('translationLoading')) {
+    clearTimeout(toastTimer);
+    toast.classList.remove('is-visible');
+    toast.textContent = '';
+  }
 }
 
 function renderArtworkDialog() {

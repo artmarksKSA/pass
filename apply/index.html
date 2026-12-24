@@ -9,11 +9,11 @@
     <link rel="icon" type="image/png" href="../assets/brand/basamat-mark.png" />
     <link rel="preload" href="../assets/fonts/almarai-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css?v=20261209bm" />
-    <link rel="stylesheet" href="../apply/apply.css?v=20261209cs" />
+    <link rel="stylesheet" href="../apply/apply.css?v=20261209ct" />
     <script type="module" src="../assets/js/barcode-mount.js"></script>
     <title>تقديم الفنان | بصمات فن</title>
     <script src="../assets/js/sheets-config.js?v=20261209an"></script>
-    <script type="module" src="../apply/apply.js?v=20261209cx"></script>
+    <script type="module" src="../apply/apply.js?v=20261209cy"></script>
     <script type="module" src="../assets/js/footer-year.js"></script>
     <script src="../assets/js/static-api.js?v=20261209cf"></script>
   </head>
@@ -57,7 +57,6 @@
         <span class="eyebrow" id="artist-edit-eyebrow">تعديل ملف فنان معتمد</span>
         <h1 id="artist-edit-title">تعديل بيانات الملف</h1>
         <p id="artist-edit-message">يمكنك اقتراح تحديث بيانات الملف وإضافة أعمال أو شهادات. تبقى المعلومات المنشورة كما هي حتى تراجع الإدارة التعديل وتعتمده.</p>
-        <p id="artist-edit-capacity" class="artist-edit-capacity"></p>
         <p id="artist-edit-lock-message" class="artist-edit-lock-message" hidden></p>
         <button id="cancel-pending-artist-edit" class="button button-secondary" type="button" hidden>سحب التعديل السابق</button>
       </section>
@@ -76,28 +75,30 @@
         </section>
 
         <section class="form-section" aria-labelledby="works-title">
-          <div class="section-heading"><span class="section-index" data-i18n="num2">٢</span><div><h2 id="works-title" data-i18n="worksTitle">الأعمال الفنية</h2><p data-i18n="worksHint">حقل رفع لكل عمل، أضف أعمالك دون حد عددي ثابت. الصيغ المقبولة: JPG أو PNG أو WebP؛ حتى 5 MB لكل ملف، وقد يستغرق رفع القوائم الكبيرة وقتًا أطول بحسب سعة التخزين المتاحة.</p></div></div>
+          <div class="section-heading"><span class="section-index" data-i18n="num2">٢</span><div><h2 id="works-title" data-i18n="worksTitle">الأعمال الفنية</h2><p data-i18n="worksHint">أضف أعمالك الفنية بصيغة JPG أو PNG أو WebP.</p></div></div>
           <div id="works-list" class="repeat-list"></div>
           <button id="add-work" class="repeat-add" type="button" data-i18n="addWork">+ أضف عملًا آخر</button>
         </section>
 
         <section class="form-section" aria-labelledby="certificates-title">
-          <div class="section-heading"><span class="section-index" data-i18n="num3">٣</span><div><h2 id="certificates-title" data-i18n="certificatesTitle">الشهادات والمستندات</h2><p data-i18n="certificatesHint">اختياري — أضف ما يدعم ملفك الفني. دون حد عددي ثابت، وستراجع الإدارة المستندات قبل النشر.</p></div></div>
+          <div class="section-heading"><span class="section-index" data-i18n="num3">٣</span><div><h2 id="certificates-title" data-i18n="certificatesTitle">الشهادات والمستندات</h2><p data-i18n="certificatesHint">اختياري — أضف ما يدعم ملفك الفني. ستراجع الإدارة المستندات قبل النشر.</p></div></div>
           <div id="certificates-list" class="repeat-list"></div>
           <button id="add-certificate" class="repeat-add" type="button" data-i18n="addCertificate">+ أضف شهادة أخرى</button>
-          <p class="section-hint" data-i18n="certificatesHint2">يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.</p>
+          <p class="section-hint" data-i18n="certificatesHint2">يمكن إرفاق صورة أو ملف PDF.</p>
         </section>
 
         <section class="form-section" aria-labelledby="interviews-title">
           <div class="section-heading"><span class="section-index" data-i18n="num4">٤</span><div><h2 id="interviews-title" data-i18n="interviewsTitle">الحضور الإعلامي</h2><p data-i18n="interviewsHint">اختياري — أضف عنوانًا ورابطًا عامًا يبدأ بـ HTTPS لكل ظهور إعلامي. لن يظهر قبل اعتماد الإدارة.</p></div></div>
           <div id="interviews-list" class="repeat-list"></div>
           <button id="add-interview" class="repeat-add" type="button" data-i18n="addInterview">+ أضف ظهورًا إعلاميًا</button>
+          <p id="interview-limit-message" class="limit-message" role="status" aria-live="polite" data-i18n="interviewLimitReached" hidden>بلغت الحد المسموح للمشاركات الإعلامية؛ لا يمكن إضافة المزيد.</p>
         </section>
 
         <section id="artist-releases-section" class="form-section releases-section" aria-labelledby="releases-title">
           <div class="section-heading"><span class="section-index" data-i18n="num5">٥</span><div><h2 id="releases-title" data-i18n="releasesTitle">إصدارات الفنان</h2><p data-i18n="releasesHint">اختياري — أضف برامج أو كتبًا أو ورشًا أو دورات. يمكنك ترك القسم فارغًا؛ وتظهر الإصدارات في ملفك العام بعد اعتماد الطلب. الرابط اختياري.</p></div></div>
           <div id="releases-list" class="repeat-list"></div>
           <button id="add-release" class="repeat-add" type="button" data-i18n="addRelease">+ أضف إصدارًا</button>
+          <p id="release-limit-message" class="limit-message" role="status" aria-live="polite" data-i18n="releaseLimitReached" hidden>بلغت الحد المسموح للإصدارات؛ لا يمكن إضافة المزيد.</p>
         </section>
 
         <section class="form-section contact-section" aria-labelledby="contact-title">

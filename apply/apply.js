@@ -34,7 +34,6 @@ const completionLinkStatus = document.querySelector('#completion-link-status');
 const editBanner = document.querySelector('#artist-edit-banner');
 const editLockMessage = document.querySelector('#artist-edit-lock-message');
 const cancelPendingEditButton = document.querySelector('#cancel-pending-artist-edit');
-const editCapacity = document.querySelector('#artist-edit-capacity');
 const editSuccessPanel = document.querySelector('#artist-edit-success');
 const editParams = new URLSearchParams(location.search);
 const isAdMode = editParams.get('mode') === 'ad';
@@ -204,7 +203,6 @@ const strings = {
     artistEditCancelConfirm: 'هل تريد سحب التعديل السابق؟ لن تراجعه الإدارة ولن يتغير المنشور. ستحتاج لإعادة إدخال التغييرات وإرفاق الملفات الجديدة مجددًا عند إرسال طلب جديد.',
     artistEditCancelFailed: 'تعذر سحب التعديل. قد تكون الإدارة بدأت مراجعته؛ أعد فتح الصفحة للتحقق.',
     artistEditUploading: 'يبدو أن محاولة رفع سابقة لم تكتمل. يمكنك إعادة إرسال التعديل؛ ستبقى الملفات غير منشورة حتى الاعتماد.',
-    artistEditCapacity: (works, certificates, interviews, releases, interviewsRoom, releasesRoom) => `في الملف ${works} عمل و${certificates} شهادة و${interviews} ظهور إعلامي و${releases} إصدار. لا يوجد حد عددي ثابت للأعمال والشهادات؛ والمتاح إضافة ${interviewsRoom} ظهور إعلامي و${releasesRoom} إصدار.`,
     artistEditSubmit: 'إرسال التعديلات للمراجعة',
     artistEditSending: 'جارٍ إرسال التعديلات والروابط…',
     artistEditProgress: (completed, total) => `جارٍ إرسال ${completed} من ${total} ملفًا أو رابطًا…`,
@@ -212,7 +210,9 @@ const strings = {
     artistEditSuccessEyebrow: 'وصل اقتراحك',
     artistEditSuccessTitle: 'شكرًا، استلمنا التعديلات',
     artistEditSuccessText: 'لم تتغير بياناتك المنشورة بعد. ستظهر التغييرات بعد مراجعة الإدارة وموافقتها.',
-    artistEditItemLimit: 'تجاوزت السعة المتاحة للظهور الإعلامي أو الإصدارات (حتى 500 من كل نوع). لا يوجد حد عددي ثابت للأعمال والشهادات، مع بقاء حدود حجم الملفات والتخزين الفعلي.',
+    artistEditItemLimit: 'بلغت الحد المسموح للمشاركات الإعلامية أو الإصدارات.',
+    interviewLimitReached: 'بلغت الحد المسموح للمشاركات الإعلامية؛ لا يمكن إضافة المزيد.',
+    releaseLimitReached: 'بلغت الحد المسموح للإصدارات؛ لا يمكن إضافة المزيد.',
     artistEditInterviewsUnavailable: 'لا يدعم رابط التعديل الحالي الحضور الإعلامي بعد. حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا.',
     artistEditReleasesUnavailable: 'لا يدعم رابط التعديل الحالي الإصدارات بعد. حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا.',
     artistEditLinkError: 'تعذر التحقق من رابط الفنان. تأكد من اتصالك ثم أعد المحاولة.',
@@ -265,7 +265,7 @@ const strings = {
     artistDetailsTitle: 'بيانات الفنان',
     artistDetailsHint: 'هذه المعلومات تكوّن مقدمة ملفك العام.',
     artistImageTitle: 'صورة شخصية أو شعار',
-    artistImageHint: 'JPG أو PNG أو WebP · حتى 5 MB — تظهر أول شيء عند مسح البطاقة.',
+    artistImageHint: 'JPG أو PNG أو WebP — تظهر أول شيء عند مسح البطاقة.',
     displayNameAr: 'الاسم الفني بالعربية',
     displayNameArPh: 'اكتب الاسم كما تريد ظهوره بالعربية',
     displayNameEn: 'الاسم الفني بالإنجليزية (اختياري)',
@@ -297,12 +297,12 @@ const strings = {
     email: 'البريد الإلكتروني',
     phone: 'رقم الجوال',
     worksTitle: 'الأعمال الفنية',
-    worksHint: 'أضف أعمالك دون حد عددي ثابت. الصيغ المقبولة: JPG أو PNG أو WebP؛ حتى 5 MB لكل ملف، وقد يستغرق رفع القوائم الكبيرة وقتًا أطول بحسب سعة التخزين المتاحة.',
+    worksHint: 'أضف أعمالك الفنية بصيغة JPG أو PNG أو WebP.',
     addWork: '+ أضف عملًا آخر',
     certificatesTitle: 'الشهادات والمستندات',
-    certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني دون حد عددي ثابت؛ حتى 5 MB لكل ملف، وستراجع الإدارة المستندات قبل النشر.',
+    certificatesHint: 'اختياري — أضف ما يدعم ملفك الفني. ستراجع الإدارة المستندات قبل النشر.',
     addCertificate: '+ أضف شهادة أخرى',
-    certificatesHint2: 'يمكن إرفاق صورة أو PDF، بحد أقصى 5 MB لكل ملف.',
+    certificatesHint2: 'يمكن إرفاق صورة أو ملف PDF.',
     interviewsTitle: 'الحضور الإعلامي',
     interviewsHint: 'اختياري — أضف عنوانًا ورابطًا عامًا يبدأ بـ HTTPS لكل ظهور إعلامي. لن يظهر قبل اعتماد الإدارة.',
     addInterview: '+ أضف ظهورًا إعلاميًا',
@@ -394,8 +394,8 @@ const strings = {
     certificateNumber: (number) => `الشهادة ${number}`,
     workImageTitle: 'صورة العمل',
     certificateFileTitle: 'ملف الشهادة',
-    workImageHint: 'JPG أو PNG أو WebP · حتى 5 MB',
-    certificateFileHint: 'صورة أو PDF · حتى 5 MB',
+    workImageHint: 'JPG أو PNG أو WebP',
+    certificateFileHint: 'صورة أو PDF',
     chooseFile: 'اختيار ملف',
     replaceFile: 'استبدال',
     fileReadFailed: 'تعذرت قراءة هذا الملف. نزّله على جهازك وأعد اختياره، ثم حاول مجددًا. لن تُحذف بيانات النموذج.',
@@ -418,7 +418,7 @@ const strings = {
     interviewLinksOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم روابط الحضور الإعلامي.',
     releaseLinksOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم إصدارات الفنان.',
     publicSocialsOutdated: 'حدّث Code.gs في Apps Script وانشر إصدارًا جديدًا لدعم البريد العام وروابط واتساب. لم يُرسل الطلب بعد.',
-    applicationItemLimit: 'حد الظهور الإعلامي والإصدارات 500 لكل نوع. لا يوجد حد عددي ثابت للأعمال والشهادات؛ وتبقى الملفات خاضعة لحجم الملف وسعة التخزين المتاحة.',
+    applicationItemLimit: 'بلغت الحد المسموح للمشاركات الإعلامية أو الإصدارات.',
     submitError: 'تعذر إرسال الطلب. حاول مرة أخرى.',
     unexpectedError: 'حدث خطأ غير متوقع.'
   },
@@ -446,7 +446,6 @@ const strings = {
     artistEditCancelConfirm: 'Withdraw the previous proposal? It will no longer be reviewed, and published content will not change. You will need to re-enter your changes and attach any new files again when submitting a new proposal.',
     artistEditCancelFailed: 'Could not withdraw the proposal. The admin may have started reviewing it; reload the page to check.',
     artistEditUploading: 'A previous upload may not have finished. You can submit the proposal again; files stay unpublished until approval.',
-    artistEditCapacity: (works, certificates, interviews, releases, interviewsRoom, releasesRoom) => `Your profile has ${works} artworks, ${certificates} certificates, ${interviews} media appearances, and ${releases} releases. Artworks and certificates have no fixed item-count cap; you can add up to ${interviewsRoom} media appearances and ${releasesRoom} releases.`,
     artistEditSubmit: 'Send changes for review',
     artistEditSending: 'Sending your changes and links…',
     artistEditProgress: (completed, total) => `Sending ${completed} of ${total} files or links…`,
@@ -454,7 +453,9 @@ const strings = {
     artistEditSuccessEyebrow: 'Proposal received',
     artistEditSuccessTitle: 'Thank you; we received your changes',
     artistEditSuccessText: 'Your published profile has not changed yet. Updates will appear after admin review and approval.',
-    artistEditItemLimit: 'The available capacity for media appearances or releases was exceeded (up to 500 of each). Artworks and certificates have no fixed item-count cap, but file size and available storage still apply.',
+    artistEditItemLimit: 'You have reached the allowed limit for media appearances or releases.',
+    interviewLimitReached: 'You have reached the allowed limit for media appearances.',
+    releaseLimitReached: 'You have reached the allowed limit for releases.',
     artistEditInterviewsUnavailable: 'This edit service does not support media appearances yet. Update and redeploy Code.gs in Apps Script.',
     artistEditReleasesUnavailable: 'This edit service does not support releases yet. Update and redeploy Code.gs in Apps Script.',
     artistEditLinkError: 'Could not verify the access link. Check your connection and try again.',
@@ -507,7 +508,7 @@ const strings = {
     artistDetailsTitle: 'Artist details',
     artistDetailsHint: 'This information introduces your public profile.',
     artistImageTitle: 'Personal photo or logo',
-    artistImageHint: 'JPG, PNG, or WebP · up to 5 MB — shown first when the card is scanned.',
+    artistImageHint: 'JPG, PNG, or WebP — shown first when the card is scanned.',
     displayNameAr: 'Artist name in Arabic',
     displayNameArPh: 'Enter the artist name as it should appear in Arabic',
     displayNameEn: 'Artist name in English (optional)',
@@ -539,12 +540,12 @@ const strings = {
     email: 'Email address',
     phone: 'Mobile number',
     worksTitle: 'Artworks',
-    worksHint: 'Add artworks without a fixed item-count cap. JPG, PNG, or WebP; up to 5 MB per file. Large submissions may take longer depending on available storage.',
+    worksHint: 'Add your artworks as JPG, PNG, or WebP images.',
     addWork: '+ Add another work',
     certificatesTitle: 'Certificates & documents',
-    certificatesHint: 'Optional — add any number of certificates or documents; up to 5 MB per file. The admin will review them before publication.',
+    certificatesHint: 'Optional — add certificates or documents to support your profile. The admin will review them before publication.',
     addCertificate: '+ Add another certificate',
-    certificatesHint2: 'You can attach an image or PDF, up to 5 MB per file.',
+    certificatesHint2: 'You can attach an image or PDF.',
     interviewsTitle: 'Media presence',
     interviewsHint: 'Optional — add a title and public HTTPS link for each media appearance. Links appear only after admin approval.',
     addInterview: '+ Add media appearance',
@@ -636,8 +637,8 @@ const strings = {
     certificateNumber: (number) => `Certificate ${number}`,
     workImageTitle: 'Work image',
     certificateFileTitle: 'Certificate file',
-    workImageHint: 'JPG, PNG, or WebP · up to 5 MB',
-    certificateFileHint: 'Image or PDF · up to 5 MB',
+    workImageHint: 'JPG, PNG, or WebP',
+    certificateFileHint: 'Image or PDF',
     chooseFile: 'Choose file',
     replaceFile: 'Replace',
     fileReadFailed: 'This file could not be read. Download it to your device, select it again, and retry. Your form entries will remain.',
@@ -660,7 +661,7 @@ const strings = {
     interviewLinksOutdated: 'Update and redeploy Code.gs in Apps Script to support media appearance links.',
     releaseLinksOutdated: 'Update and redeploy Code.gs in Apps Script to support artist releases.',
     publicSocialsOutdated: 'Update and redeploy Code.gs in Apps Script to support public email and WhatsApp links. The application has not been submitted.',
-    applicationItemLimit: 'Media appearances and releases are limited to 500 each. Works and certificates have no fixed item-count cap; file size and available storage still apply.',
+    applicationItemLimit: 'You have reached the allowed limit for media appearances or releases.',
     submitError: 'Could not send the application. Please try again.',
     unexpectedError: 'An unexpected error occurred.'
   }
@@ -1315,12 +1316,14 @@ function updateRepeatControls() {
   const certificateCards = [...certificatesList.querySelectorAll('.certificate-card-form')];
   const interviewCards = [...interviewsList.querySelectorAll('.interview-card-form')];
   const releaseCards = [...releasesList.querySelectorAll('.release-card-form')];
-  const interviewLimit = isArtistEditMode ? artistEditLimits.maxNewInterviews : maxInterviews;
-  const releaseLimit = isArtistEditMode ? artistEditLimits.maxNewReleases : maxReleases;
   addWorkButton.disabled = false;
   addCertificateButton.disabled = false;
-  addInterviewButton.disabled = interviewCards.filter((card) => !card.dataset.artistExisting).length >= interviewLimit;
-  addReleaseButton.disabled = releaseCards.filter((card) => !card.dataset.artistExisting).length >= releaseLimit;
+  // Keep limit buttons operable so the artist gets an explanation only when
+  // attempting to add too many. Unsupported server capabilities stay disabled.
+  addInterviewButton.disabled = isArtistEditMode && !artistEditInterviewsAvailable;
+  addReleaseButton.disabled = isArtistEditMode && !artistEditReleasesAvailable;
+  if (interviewCards.filter((card) => !card.dataset.artistExisting).length < (isArtistEditMode ? artistEditLimits.maxNewInterviews : maxInterviews)) document.querySelector('#interview-limit-message').hidden = true;
+  if (releaseCards.filter((card) => !card.dataset.artistExisting).length < (isArtistEditMode ? artistEditLimits.maxNewReleases : maxReleases)) document.querySelector('#release-limit-message').hidden = true;
   workCards.forEach((card, index) => {
     card.querySelector('.repeat-card-heading strong').textContent = t('workNumber', formatItemNumber(index + 1));
     card.querySelector('[data-remove]').disabled = card.dataset.completionExisting === 'true' || card.dataset.artistExisting === 'true'
@@ -1383,7 +1386,10 @@ addCertificateButton.addEventListener('click', () => {
 });
 addInterviewButton.addEventListener('click', () => {
   const limit = isArtistEditMode ? Math.min(maxInterviews, artistEditLimits.maxNewInterviews) : maxInterviews;
-  if ([...interviewsList.children].filter((card) => !card.dataset.artistExisting).length >= limit) return;
+  if ([...interviewsList.children].filter((card) => !card.dataset.artistExisting).length >= limit) {
+    document.querySelector('#interview-limit-message').hidden = false;
+    return;
+  }
   resetRetryableId();
   const card = createInterviewCard();
   interviewsList.append(card);
@@ -1392,7 +1398,10 @@ addInterviewButton.addEventListener('click', () => {
 });
 addReleaseButton.addEventListener('click', () => {
   const limit = isArtistEditMode ? Math.min(maxReleases, artistEditLimits.maxNewReleases) : maxReleases;
-  if ([...releasesList.children].filter((card) => !card.dataset.artistExisting).length >= limit) return;
+  if ([...releasesList.children].filter((card) => !card.dataset.artistExisting).length >= limit) {
+    document.querySelector('#release-limit-message').hidden = false;
+    return;
+  }
   resetRetryableId();
   const card = createReleaseCard();
   releasesList.append(card);
@@ -2223,7 +2232,6 @@ async function initializeArtistEdit() {
     let capabilities = window.SHEETS_WEB_APP_URL ? null : { artistEditCancelProtocol: 1 };
     try { if (window.SHEETS_WEB_APP_URL) capabilities = await loadSubmissionCapabilities(); } catch { /* Keep the existing add-only editor when capability checking fails. */ }
     if (Number(capabilities?.artistExistingEditProtocol) === 1) populateArtistEditForm(editor, capabilities);
-    const counts = editor.counts || { works: 0, certificates: 0, interviews: 0, releases: 0 };
     const limits = editor.limits || {};
     artistEditInterviewsAvailable = Number.isSafeInteger(Number(limits.maxNewInterviews));
     artistEditReleasesAvailable = Number.isSafeInteger(Number(limits.maxNewReleases));
@@ -2233,9 +2241,6 @@ async function initializeArtistEdit() {
     };
     form.elements.namedItem('exhibitionCount').value = String(artistEditProfile.exhibitionCount ?? 0);
     updateBioCount();
-    editCapacity.textContent = t('artistEditCapacity', counts.works || 0, counts.certificates || 0,
-      counts.interviews || 0, counts.releases || 0,
-      artistEditLimits.maxNewInterviews, artistEditLimits.maxNewReleases);
     updateRepeatControls();
     updateArtistEditCopy();
 

@@ -595,10 +595,11 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .work-editorial-note { font-size: 9px; }
 }
 
-/* Compact section navigation appears only while an archive panel is in view. */
-.archive-quick-nav { position: fixed; z-index: 100; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 3px; max-width: calc(100vw - 24px); padding: 5px; overflow-x: auto; overscroll-behavior-inline: contain; border-radius: 28px; background: #022e24; box-shadow: 0 8px 28px rgba(2, 46, 36, .24); scrollbar-width: thin; }
-.archive-quick-nav[hidden] { display: none; }
-.archive-quick-nav button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 23px; color: #f9fcfa; background: transparent; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.archive-quick-nav button[aria-current="page"] { color: #022e24; background: #e7f1ec; }
-.archive-quick-nav button:hover:not([aria-current]) { background: #1f4d3a; }
-.archive-quick-nav button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+/* Quiet, in-flow links at the end of the selected archive section. */
+.archive-quick-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 4px; margin-block-start: clamp(32px, 5vw, 60px); color: var(--profile-forest); }
+.archive-nav-item { display: inline-flex; align-items: center; gap: 4px; }
+.archive-quick-nav button { min-height: 44px; padding: 0 8px; border: 0; color: var(--profile-forest); background: transparent; font-size: 13px; font-weight: 700; cursor: pointer; }
+.archive-quick-nav button[aria-current="page"] { color: var(--profile-ink); font-weight: 800; }
+.archive-quick-nav button:hover:not([aria-current]) { text-decoration: underline; text-underline-offset: 4px; }
+.archive-quick-nav button:focus-visible { outline: 2px solid var(--profile-forest); outline-offset: 2px; }
+.archive-nav-separator { color: #4f7564; font-size: 13px; }

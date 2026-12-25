@@ -560,13 +560,17 @@ function updateArchiveNavigation() {
   archiveNavFrame = 0;
   const nav = mount.querySelector('[data-archive-quick-nav]');
   if (!nav) return;
+  const expandedTab = activeSection
+    ? mount.querySelector(`[data-profile-tab="${activeSection}"][aria-expanded="true"]`)
+    : null;
   const content = activeCollection
     ? mount.querySelector('.profile-collection-view')
-    : mount.querySelector('.profile-tab-panel:not([hidden])');
+    : expandedTab && mount.querySelector(`#profile-panel-${activeSection}:not([hidden])`);
   const rect = content?.getBoundingClientRect();
-  const visible = rect && rect.bottom > 0 && rect.top < window.innerHeight;
-  nav.hidden = Boolean(mount.querySelector('[data-artwork-dialog][open]'))
-    || (!visible && !nav.contains(document.activeElement));
+  const visible = Boolean(rect && rect.bottom > 0 && rect.top < window.innerHeight);
+  // An open collection counts as open; otherwise the actual folder and its
+  // matching panel must both be open, regardless of focus or prior state.
+  nav.hidden = !visible || Boolean(mount.querySelector('[data-artwork-dialog][open]'));
 }
 function scheduleArchiveNavigation() {
   if (archiveNavFrame) return;

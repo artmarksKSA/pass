@@ -293,6 +293,7 @@ try {
   assert.match(profileScript, /function renderRelease\(release\)/, 'the public artist page should render release details and optional links');
   assert.doesNotMatch(profileScript, /translationReview|هذه ترجمة آلية|This is machine-translated text/, 'the public profile should not display the removed automatic-translation message');
   assert.match(profileStyles, /\.public-work--2, \.public-work--2:nth-child\(even\) \{[^}]*background: var\(--paper\)/, 'the second artwork uses the footer page color');
+  assert.doesNotMatch(profileStyles, /\.public-work\s*\+\s*\.public-work\s*\{[^}]*border/, 'artworks should not have divider borders between them');
   assert.match(homeHtml, /class="home-brand-art-image" src="assets\/brand\/artist-card-art\.png" alt="بطاقتا جواز فني من بصمات فن بتصميم عاجي ونقش بارز"/, 'the homepage should show the attached art-passport card mockup');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-grain|woven-texture\.webp/, 'the rejected woven texture should be removed from every stylesheet');
   assert.doesNotMatch(`${baseStyles}${profileStyles}${applyStyles}${adminStyles}${accessStyles}`, /paper-collage|paper-collage-texture/, 'the updated design must not include torn edges or visible cracks');
@@ -313,14 +314,14 @@ try {
   assert.match(profileHtml, /profile\/archive\.css\?v=20261223o/);
   assert.match(profileHtml, /profile\/archive\.js\?v=20261223g/);
   assert.match(profileHtml, /id="archive-folder-shape-ltr"[\s\S]*?id="archive-folder-shape-rtl"/);
-  assert.match(profileHtml, /profile\.css\?v=20261209de/);
+  assert.match(profileHtml, /profile\.css\?v=20261209df/);
   assert.match(profileHtml, /profile\.js\?v=20261209bz/);
   assert.match(demoHtml, /name="robots" content="noindex, nofollow"/, 'fictional demo profiles should not be indexed as real artists');
   assert.doesNotMatch(demoHtml, /profile-home-link/, 'the standalone demo should not include a home button');
   assert.match(profileHtml, /profile-home-link/, 'the real artist profile keeps its existing home button');
   assert.match(demoHtml, /demo-notice/);
   assert.match(demoHtml, /demo-api\.js\?v=20261209l/);
-  assert.match(demoHtml, /profile\.css\?v=20261209de/);
+  assert.match(demoHtml, /profile\.css\?v=20261209df/);
   assert.match(demoHtml, /demo\.css\?v=20261209c/);
   assert.match(demoApiScript, /profileUrl\.searchParams\.set\('id', demoArtist\.id\)/,
     'the standalone demo URL should work without manually adding a profile ID');

@@ -40,4 +40,22 @@ assert.match(css, /\.profile-bio:dir\(ltr\),\s*\.work-description:dir\(ltr\),\s*
   'only left-to-right paragraphs receive justification');
 assert.match(html, /data-i18n="platformLabel"/);
 assert.match(html, /data-i18n="galleryLabel"/);
+const navStart = source.indexOf('function renderArchiveNavigation(');
+const navEnd = source.indexOf('\nlet archiveNavFrame', navStart);
+assert.ok(navStart >= 0 && navEnd > navStart);
+const renderArchiveNavigation = runInNewContext(`${source.slice(navStart, navEnd)}\nrenderArchiveNavigation;`, {
+  collectionItems: (artist, kind) => (artist[kind] || []).filter((item) => kind !== 'interviews' || /^https:\/\//.test(item.url || '')),
+  t: (key) => key,
+  escapeHtml: (value) => String(value)
+});
+const navArtist = { works: [{}], certificates: [{}], interviews: [{ url: 'https://example.test' }], releases: [{ public: false }] };
+const nav = renderArchiveNavigation(navArtist, 'works');
+assert.match(nav, /data-archive-nav="works" aria-current="page"/);
+assert.match(nav, /data-archive-nav="certificates"/);
+assert.match(nav, /data-archive-nav="interviews"/);
+assert.doesNotMatch(nav, /data-archive-nav="releases"/, 'private-only sections should not appear');
+assert.equal(renderArchiveNavigation({ works: [{}], certificates: [{ public: false }], releases: [null] }, 'works'), '', 'a single public section needs no quick navigation');
+assert.equal(renderArchiveNavigation(navArtist, ''), '', 'navigation is omitted when no section is open');
+assert.match(source, /\[data-artwork-dialog\]\[open\]/, 'quick navigation is hidden while artwork preview is open');
+assert.match(css, /\.archive-quick-nav\[hidden\] \{ display: none; \}/);
 console.log('OK artist profile labels match across languages, Arabic counts agree, and artist text preserves its own direction');

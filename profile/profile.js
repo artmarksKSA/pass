@@ -19,6 +19,7 @@ let artistCache = null;
 let errorCache = null;
 let hasRendered = false;
 let translationSequence = 0;
+let pendingProfileTranslation = null;
 let currentLang = readInitialLanguage();
 let profileStatsObserver = null;
 let profileStatsAnimationFrame = 0;
@@ -96,6 +97,7 @@ const strings = {
     yearCol: 'السنة',
     certificatesCount: (count) => arabicCount(count, { zero: 'لا توجد شهادات', one: 'شهادة واحدة', two: 'شهادتان', few: 'شهادات', many: 'شهادة', other: 'شهادة' }),
     translationLoading: 'جارٍ ترجمة المعلومات الناقصة…',
+    translationPending: 'جارٍ التحميل…',
     translationUnavailable: 'تعذرت الترجمة الآن؛ يُعرض النص المتاح كما هو.',
     share: 'مشاركة مساحة الفنان',
     home: 'الصفحة الرئيسية',
@@ -214,6 +216,7 @@ const strings = {
     yearCol: 'Year',
     certificatesCount: (count) => (count === 1 ? '1 certificate' : `${count} certificates`),
     translationLoading: 'Translating missing information…',
+    translationPending: 'Loading…',
     translationUnavailable: 'Translation is unavailable right now; available text is shown as-is.',
     share: 'Share artist profile',
     home: 'Home',
@@ -392,8 +395,7 @@ function setLanguage(lang) {
   updateLanguageButtons();
   applyStaticTranslations();
   if (artistCache) {
-    renderProfile(artistCache);
-    void translateProfileContent(lang, requestId);
+    renderProfileForLanguage(artistCache, lang, requestId);
   } else if (errorCache) showError(errorCache);
   else if (state && !state.hidden) state.textContent = t('loading');
   updateUrl();
@@ -404,15 +406,42 @@ function setLanguage(lang) {
   }
 }
 
-async function translateProfileContent(lang, requestId) {
-  // Older submissions sometimes saved the Arabic value in both columns.
-  // Translate those copies in this public in-memory view, never in the sheet.
-  const options = { skipKeys: ['displayName'], translateDuplicatedSource: true };
-  if (!artistCache || !countMissingBilingualFields(artistCache, lang, options)) return;
+// Hide only values that are actually eligible for an in-flight translation.
+// Artist names remain as supplied and are deliberately never auto-translated.
+function pickProfileText(value, lang) {
+  if (pendingProfileTranslation?.lang === lang && value && typeof value === 'object' && !Array.isArray(value)) {
+    const sourceLang = lang === 'ar' ? 'en' : 'ar';
+    const source = typeof value[sourceLang] === 'string' ? value[sourceLang].trim() : '';
+    const target = typeof value[lang] === 'string' ? value[lang].trim() : '';
+    const hasSourceScript = sourceLang === 'ar' ? /[\u0600-\u06FF]/u.test(source) : /[A-Za-z\u00C0-\u024F]/u.test(source);
+    if (source && source.length <= 1200 && hasSourceScript && (!target || target === source)) {
+      return t('translationPending');
+    }
+  }
+  return pickText(value, lang);
+}
+
+const publicTranslationOptions = { skipKeys: ['displayName'], translateDuplicatedSource: true };
+function renderProfileForLanguage(artist, lang, requestId) {
+  const needsTranslation = countMissingBilingualFields(artist, lang, publicTranslationOptions) > 0;
+  pendingProfileTranslation = needsTranslation ? { lang, requestId } : null;
+  renderProfile(artist);
+  if (needsTranslation) void translateProfileContent(artist, lang, requestId);
+}
+
+async function translateProfileContent(artist, lang, requestId) {
+  // Translation only changes the in-memory public view, never the sheet.
   showToast(t('translationLoading'));
-  const result = await translateMissingBilingualFields(artistCache, lang, options);
-  if (requestId !== translationSequence || currentLang !== lang) return;
-  if (result.translatedCount) renderProfile(artistCache);
+  let result;
+  try {
+    result = await translateMissingBilingualFields(artist, lang, publicTranslationOptions);
+  } catch {
+    result = { translatedCount: 0, failedCount: 1 };
+  }
+  if (requestId !== translationSequence || currentLang !== lang || artistCache !== artist) return;
+  pendingProfileTranslation = null;
+  // Even complete or partial failure must replace placeholders with available text.
+  renderProfile(artist);
   if (result.failedCount) showToast(t('translationUnavailable'));
   else if (toast.textContent === t('translationLoading')) {
     clearTimeout(toastTimer);
@@ -433,9 +462,9 @@ function renderArtworkDialog() {
 
 function renderWork(work, index) {
   const imageUrl = mediaUrl(work.imageUrl);
-  const title = pickText(work.title, currentLang) || t('defaultWorkTitle');
-  const medium = pickText(work.medium, currentLang) || t('defaultMedium');
-  const description = pickText(work.description, currentLang);
+  const title = pickProfileText(work.title, currentLang) || t('defaultWorkTitle');
+  const medium = pickProfileText(work.medium, currentLang) || t('defaultMedium');
+  const description = pickProfileText(work.description, currentLang);
   const previewCaption = [[title, medium, work.year].filter(Boolean).join(' · '), description].filter(Boolean).join('\n');
   const number = String(index + 1).padStart(2, '0');
   const layout = index % 3;
@@ -457,15 +486,15 @@ function renderWork(work, index) {
 function renderInterview(interview) {
   const url = externalHttpsUrl(interview.url);
   if (!url) return '';
-  const title = pickText(interview.title, currentLang) || t('interviewsTitle');
+  const title = pickProfileText(interview.title, currentLang) || t('interviewsTitle');
   return `<article class="public-interview"><div><span class="section-kicker">${escapeHtml(t('interviewsKicker'))}</span><h3>${escapeHtml(title)}</h3></div><a class="certificate-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('interviewLink'))} <span aria-hidden="true">↗</span></a></article>`;
 }
 
 function renderRelease(release) {
   const url = externalHttpsUrl(release.url);
-  const type = pickText(release.type, currentLang);
-  const title = pickText(release.title, currentLang) || t('releasesTitle');
-  const description = pickText(release.description, currentLang);
+  const type = pickProfileText(release.type, currentLang);
+  const title = pickProfileText(release.title, currentLang) || t('releasesTitle');
+  const description = pickProfileText(release.description, currentLang);
   const link = url
     ? `<a class="certificate-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('releaseLink'))} <span aria-hidden="true">↗</span></a>`
     : '';
@@ -477,8 +506,8 @@ function renderCertificate(certificate) {
   const fileLink = fileUrl
     ? `<a class="certificate-link" href="${escapeHtml(fileUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('viewCertificate'))}</a>`
     : '';
-  const title = pickText(certificate.title, currentLang) || t('defaultCertificateTitle');
-  const issuer = pickText(certificate.issuer, currentLang) || t('unknownIssuer');
+  const title = pickProfileText(certificate.title, currentLang) || t('defaultCertificateTitle');
+  const issuer = pickProfileText(certificate.issuer, currentLang) || t('unknownIssuer');
   return `<div class="certificate-row" role="row"><strong role="cell">${escapeHtml(title)}</strong><span role="cell">${escapeHtml(issuer)}</span><span role="cell" class="certificate-year">${escapeHtml(certificate.year || '')}</span><span role="cell" class="certificate-cell-link">${fileLink}</span></div>`;
 }
 
@@ -719,9 +748,9 @@ function renderProfile(artist) {
   const exhibitionsCount = safeProfileCount(stats.exhibitions, safeProfileCount(artist.exhibitionCount));
   const formatCount = (count) => new Intl.NumberFormat(lang === 'ar' ? 'ar' : 'en').format(count);
   const displayName = pickText(artist.displayName, lang) || t('defaultSpecialty');
-  const specialty = pickText(artist.specialty, lang) || t('defaultSpecialty');
-  const city = pickText(artist.city, lang) || t('unknownLocation');
-  const bio = pickText(artist.bio, lang);
+  const specialty = pickProfileText(artist.specialty, lang) || t('defaultSpecialty');
+  const city = pickProfileText(artist.city, lang) || t('unknownLocation');
+  const bio = pickProfileText(artist.bio, lang);
   const worksShown = works.slice(0, WORKS_PER_PAGE);
   const certificatesShown = certificates.slice(0, CERTIFICATES_PER_PAGE);
   const interviewsShown = interviews.slice(0, INTERVIEWS_PER_PAGE);
@@ -972,8 +1001,7 @@ async function loadProfile() {
     const published = await loadPublishedArtist(requestedId);
     if (published) {
       artistCache = published;
-      renderProfile(published);
-      void translateProfileContent(currentLang, ++translationSequence);
+      renderProfileForLanguage(published, currentLang, ++translationSequence);
       return;
     }
   } catch {
@@ -986,8 +1014,7 @@ async function loadProfile() {
       throw new Error(response.status === 404 ? t('notFound') : (result?.error || t('notFound')));
     }
     artistCache = result.artist;
-    renderProfile(artistCache);
-    void translateProfileContent(currentLang, ++translationSequence);
+    renderProfileForLanguage(artistCache, currentLang, ++translationSequence);
   } catch (error) {
     showError(error instanceof Error ? error.message : t('errorFallback'));
   }

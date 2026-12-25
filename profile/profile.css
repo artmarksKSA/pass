@@ -85,7 +85,6 @@ body.profile-ad-mode a[href*="/apply/"] { display: none; }
 /* Works: numbered plates, alternating sides. */
 .public-work-list { display: grid; }
 .public-work { display: grid; grid-template-areas: "media copy"; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: clamp(20px, 3.4vw, 54px); align-items: end; padding: clamp(22px, 3vw, 38px) 0; }
-.public-work + .public-work { border-top: 1px solid var(--line); }
 .public-work:nth-child(even) { grid-template-areas: "copy media"; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
 .work-media { grid-area: media; display: flex; justify-content: center; margin: 0; }
 .work-preview-trigger { display: inline-flex; justify-content: center; max-width: 100%; padding: 0; border: 0; color: inherit; background: transparent; cursor: zoom-in; text-decoration: none; }

@@ -551,34 +551,9 @@ function renderArchiveNavigation(artist, selected) {
   const kinds = ['works', 'certificates', 'interviews', 'releases'];
   const available = kinds.filter((kind) => collectionItems(artist, kind).some((item) => item && item.public !== false));
   if (available.length < 2 || !available.includes(selected)) return '';
-  const buttons = available.map((kind) => `<button type="button" data-archive-nav="${kind}"${kind === selected ? ' aria-current="page"' : ''}>${escapeHtml(t(`${kind}Tab`))}</button>`).join('');
-  return `<nav class="archive-quick-nav" data-archive-quick-nav aria-label="${escapeHtml(t('archiveNavigation'))}" hidden>${buttons}</nav>`;
+  const buttons = available.map((kind, index) => `<span class="archive-nav-item"><button type="button" data-archive-nav="${kind}"${kind === selected ? ' aria-current="page"' : ''}>${escapeHtml(t(`${kind}Tab`))}</button>${index < available.length - 1 ? '<span class="archive-nav-separator" aria-hidden="true">|</span>' : ''}</span>`).join('');
+  return `<nav class="archive-quick-nav" data-archive-quick-nav aria-label="${escapeHtml(t('archiveNavigation'))}">${buttons}</nav>`;
 }
-
-let archiveNavFrame = 0;
-function updateArchiveNavigation() {
-  archiveNavFrame = 0;
-  const nav = mount.querySelector('[data-archive-quick-nav]');
-  if (!nav) return;
-  const expandedTab = activeSection
-    ? mount.querySelector(`[data-profile-tab="${activeSection}"][aria-expanded="true"]`)
-    : null;
-  const content = activeCollection
-    ? mount.querySelector('.profile-collection-view')
-    : expandedTab && mount.querySelector(`#profile-panel-${activeSection}:not([hidden])`);
-  const rect = content?.getBoundingClientRect();
-  const visible = Boolean(rect && rect.bottom > 0 && rect.top < window.innerHeight);
-  // An open collection counts as open; otherwise the actual folder and its
-  // matching panel must both be open, regardless of focus or prior state.
-  nav.hidden = !visible || Boolean(mount.querySelector('[data-artwork-dialog][open]'));
-}
-function scheduleArchiveNavigation() {
-  if (archiveNavFrame) return;
-  archiveNavFrame = requestAnimationFrame(updateArchiveNavigation);
-}
-window.addEventListener('scroll', scheduleArchiveNavigation, { passive: true });
-window.addEventListener('resize', scheduleArchiveNavigation, { passive: true });
-mount.addEventListener('close', scheduleArchiveNavigation, true);
 
 function renderMoreButton(kind, count, pageSize) {
   if (count <= pageSize) return '';
@@ -717,11 +692,10 @@ function renderCollection(artist, kind) {
   updateCoverValidity(artist);
   document.title = `${heading} | ${artistName} | ${t('profileTitle')}`;
   stopProfileStatsAnimation();
-  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>${kind === 'works' ? renderArtworkDialog() : ''}${renderArchiveNavigation(artist, kind)}`;
+  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}${renderArchiveNavigation(artist, kind)}</section>${kind === 'works' ? renderArtworkDialog() : ''}`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
-  scheduleArchiveNavigation();
 }
 
 function renderProfile(artist) {
@@ -786,7 +760,7 @@ function renderProfile(artist) {
     const panelId = `profile-panel-${section.kind}`;
     return `<div class="profile-folder${selected ? ' is-open' : ''}">
       <button class="profile-tab${selected ? ' is-active' : ''}" type="button" id="profile-tab-${section.kind}" aria-expanded="${selected}" aria-controls="${panelId}" aria-label="${escapeHtml(`${section.title} (${count})`)}" data-profile-tab="${section.kind}"><span class="profile-tab-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><span class="profile-tab-label">${escapeHtml(section.title)}</span><span class="profile-tab-count" aria-hidden="true">${escapeHtml(count)}</span></button>
-      <div class="profile-tab-panel" id="${panelId}" role="region" aria-labelledby="profile-tab-${section.kind}" tabindex="0"${selected ? '' : ' hidden'}>${selected ? section.content : ''}</div>
+      <div class="profile-tab-panel" id="${panelId}" role="region" aria-labelledby="profile-tab-${section.kind}" tabindex="0"${selected ? '' : ' hidden'}>${selected ? `${section.content}${renderArchiveNavigation(artist, section.kind)}` : ''}</div>
     </div>`;
   }).join('');
   const profileArchive = profileSections.length ? `<section class="profile-archive" aria-labelledby="profile-sections-heading">
@@ -820,12 +794,10 @@ function renderProfile(artist) {
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>
-    ${renderArtworkDialog()}
-    ${renderArchiveNavigation(artist, activeSection)}`;
+    ${renderArtworkDialog()}`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
-  scheduleArchiveNavigation();
   animateProfileStats();
   mountBarcode(document.querySelector('[data-profile-barcode]'), artist.cardNumber || '', { height: 44 });
   const cardLabel = document.querySelector('[data-profile-card-number]');
@@ -854,7 +826,6 @@ document.addEventListener('click', (event) => {
       caption.textContent = previewTrigger.dataset.previewCaption || '';
       try {
         dialog.showModal();
-        updateArchiveNavigation();
         event.preventDefault();
       } catch {
         /* Keep the image link's new-tab fallback if native dialogs are unavailable. */
@@ -888,7 +859,6 @@ document.addEventListener('click', (event) => {
       if (!panel) return;
       panel.scrollIntoView({ block: 'start', behavior: 'auto' });
       panel.focus({ preventScroll: true });
-      scheduleArchiveNavigation();
     }));
     return;
   }

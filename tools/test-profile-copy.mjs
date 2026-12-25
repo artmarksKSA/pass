@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { pickText } from '../assets/js/i18n.js';
 
 const source = await readFile(new URL('../profile/profile.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../profile/index.html', import.meta.url), 'utf8');
@@ -40,6 +41,56 @@ assert.match(css, /\.profile-bio:dir\(ltr\),\s*\.work-description:dir\(ltr\),\s*
   'only left-to-right paragraphs receive justification');
 assert.match(html, /data-i18n="platformLabel"/);
 assert.match(html, /data-i18n="galleryLabel"/);
+const pendingStart = source.indexOf('function pickProfileText(');
+const pendingEnd = source.indexOf('\nconst publicTranslationOptions', pendingStart);
+assert.ok(pendingStart >= 0 && pendingEnd > pendingStart);
+const pendingContext = { pendingProfileTranslation: { lang: 'en' }, pickText, t: () => 'Loading…' };
+const pickProfileText = runInNewContext(`${source.slice(pendingStart, pendingEnd)}\npickProfileText;`, pendingContext);
+assert.equal(pickProfileText({ ar: 'نص عربي', en: 'English text' }, 'en'), 'English text', 'available English remains visible');
+assert.equal(pickProfileText({ ar: 'نص عربي', en: '' }, 'en'), 'Loading…', 'missing eligible text shows a placeholder');
+assert.equal(pickProfileText({ ar: 'نص عربي', en: 'نص عربي' }, 'en'), 'Loading…', 'duplicated Arabic is treated as missing');
+assert.equal(pickProfileText({ ar: '2025', en: '' }, 'en'), '2025', 'untranslatable values remain visible');
+assert.equal(pickProfileText({ ar: 'ا'.repeat(1201), en: '' }, 'en').length, 1201, 'over-limit text is not stuck behind a placeholder');
+assert.equal(pickProfileText('نص محفوظ كنص عادي', 'en'), 'نص محفوظ كنص عادي', 'legacy plain strings remain visible');
+pendingContext.pendingProfileTranslation = null;
+assert.equal(pickProfileText({ ar: 'نص عربي', en: '' }, 'en'), 'نص عربي', 'original text returns when pending ends or fails');
+pendingContext.pendingProfileTranslation = { lang: 'ar' };
+assert.equal(pickProfileText({ ar: '', en: 'English' }, 'ar'), 'Loading…', 'reverse translation also waits');
+assert.match(source, /pickText\(artist\.displayName, lang\)/, 'artist names remain unchanged');
+const translateStart = source.indexOf('const publicTranslationOptions =');
+const translateEnd = source.indexOf('\nfunction renderArtworkDialog()', translateStart);
+assert.ok(translateStart >= 0 && translateEnd > translateStart);
+let finishTranslation;
+const translationWait = new Promise((resolve) => { finishTranslation = resolve; });
+const translationFrames = [];
+const fixtureArtist = { bio: { ar: 'سيرة', en: '' } };
+const translationContext = {
+  currentLang: 'en', translationSequence: 1, pendingProfileTranslation: null, artistCache: fixtureArtist,
+  countMissingBilingualFields: () => 1,
+  renderProfile: () => translationFrames.push(translationContext.pendingProfileTranslation?.lang || 'fallback'),
+  translateMissingBilingualFields: () => translationWait,
+  showToast: () => {}, t: (key) => key,
+  toast: { textContent: '', classList: { remove() {} } }, clearTimeout: () => {}, toastTimer: 0
+};
+const renderProfileForLanguage = runInNewContext(`${source.slice(translateStart, translateEnd)}\nrenderProfileForLanguage;`, translationContext);
+renderProfileForLanguage(fixtureArtist, 'en', 1);
+assert.equal(translationFrames[0], 'en', 'pending state exists before the first render');
+finishTranslation({ translatedCount: 0, failedCount: 1 });
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(translationContext.pendingProfileTranslation, null, 'failed translations clear pending state');
+assert.equal(translationFrames.at(-1), 'fallback', 'failed translations re-render available original text');
+let finishOldTranslation;
+const oldTranslation = new Promise((resolve) => { finishOldTranslation = resolve; });
+translationContext.translateMissingBilingualFields = () => oldTranslation;
+translationContext.translationSequence = 2;
+renderProfileForLanguage(fixtureArtist, 'en', 2);
+translationContext.translationSequence = 3;
+translationContext.pendingProfileTranslation = { lang: 'ar', requestId: 3 };
+const framesBeforeOldResult = translationFrames.length;
+finishOldTranslation({ translatedCount: 1, failedCount: 0 });
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(translationContext.pendingProfileTranslation.lang, 'ar', 'an older response cannot clear a newer request');
+assert.equal(translationFrames.length, framesBeforeOldResult, 'an older response cannot re-render the newer language');
 const navStart = source.indexOf('function renderArchiveNavigation(');
 const navEnd = source.indexOf('\nfunction renderMoreButton', navStart);
 assert.ok(navStart >= 0 && navEnd > navStart);

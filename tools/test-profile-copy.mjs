@@ -58,4 +58,27 @@ assert.equal(renderArchiveNavigation({ works: [{}], certificates: [{ public: fal
 assert.equal(renderArchiveNavigation(navArtist, ''), '', 'navigation is omitted when no section is open');
 assert.match(source, /\[data-artwork-dialog\]\[open\]/, 'quick navigation is hidden while artwork preview is open');
 assert.match(css, /\.archive-quick-nav\[hidden\] \{ display: none; \}/);
+const updateStart = source.indexOf('function updateArchiveNavigation()');
+const updateEnd = source.indexOf('\nfunction scheduleArchiveNavigation()', updateStart);
+assert.ok(updateStart >= 0 && updateEnd > updateStart);
+const navState = { nav: { hidden: true }, expanded: false, panelOpen: false, modal: false, collection: false };
+const visiblePanel = { getBoundingClientRect: () => ({ top: 10, bottom: 300 }) };
+const navContext = {
+  activeSection: 'works', activeCollection: '', archiveNavFrame: 0, window: { innerHeight: 800 },
+  mount: { querySelector(selector) {
+    if (selector === '[data-archive-quick-nav]') return navState.nav;
+    if (selector.includes('[data-profile-tab=')) return navState.expanded ? {} : null;
+    if (selector.startsWith('#profile-panel-')) return navState.panelOpen ? visiblePanel : null;
+    if (selector === '.profile-collection-view') return navState.collection ? visiblePanel : null;
+    if (selector === '[data-artwork-dialog][open]') return navState.modal ? {} : null;
+    return null;
+  } }
+};
+const updateNav = runInNewContext(`${source.slice(updateStart, updateEnd)}\nupdateArchiveNavigation;`, navContext);
+updateNav(); assert.equal(navState.nav.hidden, true, 'a closed folder never shows the navigation');
+navState.expanded = true; updateNav(); assert.equal(navState.nav.hidden, true, 'an open folder with a hidden panel does not show navigation');
+navState.panelOpen = true; updateNav(); assert.equal(navState.nav.hidden, false, 'an open visible panel shows navigation');
+navState.modal = true; updateNav(); assert.equal(navState.nav.hidden, true, 'the artwork dialog hides navigation');
+navState.modal = false; navContext.activeCollection = 'works'; navState.collection = true; navState.expanded = false; updateNav(); assert.equal(navState.nav.hidden, false, 'an open collection still shows navigation');
+
 console.log('OK artist profile labels match across languages, Arabic counts agree, and artist text preserves its own direction');

@@ -49,6 +49,7 @@ const strings = {
     profileArchiveKicker: 'الأرشيف الفني',
     profileSections: 'أقسام الملف الفني',
     profileSectionsHint: 'اختر ملفًا لعرض محتواه',
+    archiveNavigation: 'التنقل بين أقسام الملف الفني',
     profileSectionsIntro: 'استكشف أعمال الفنان وحضوره الفني من خلال ملفات الأرشيف.',
     worksTab: 'الأعمال',
     certificatesTab: 'الشهادات',
@@ -167,6 +168,7 @@ const strings = {
     profileSections: 'Inside the portfolio',
     profileSectionsHint: 'Choose a folder to explore',
     profileSectionsIntro: 'Explore the artist’s work and creative presence through the archive.',
+    archiveNavigation: 'Navigate artist profile sections',
     worksTab: 'Artworks',
     certificatesTab: 'Certificates',
     interviewsTab: 'Media',
@@ -543,6 +545,37 @@ function collectionItems(artist, kind) {
   return Array.isArray(artist?.[kind]) ? artist[kind] : [];
 }
 
+// Only offer sections that have public content, just like the archive folders.
+function renderArchiveNavigation(artist, selected) {
+  if (!selected) return '';
+  const kinds = ['works', 'certificates', 'interviews', 'releases'];
+  const available = kinds.filter((kind) => collectionItems(artist, kind).some((item) => item && item.public !== false));
+  if (available.length < 2 || !available.includes(selected)) return '';
+  const buttons = available.map((kind) => `<button type="button" data-archive-nav="${kind}"${kind === selected ? ' aria-current="page"' : ''}>${escapeHtml(t(`${kind}Tab`))}</button>`).join('');
+  return `<nav class="archive-quick-nav" data-archive-quick-nav aria-label="${escapeHtml(t('archiveNavigation'))}" hidden>${buttons}</nav>`;
+}
+
+let archiveNavFrame = 0;
+function updateArchiveNavigation() {
+  archiveNavFrame = 0;
+  const nav = mount.querySelector('[data-archive-quick-nav]');
+  if (!nav) return;
+  const content = activeCollection
+    ? mount.querySelector('.profile-collection-view')
+    : mount.querySelector('.profile-tab-panel:not([hidden])');
+  const rect = content?.getBoundingClientRect();
+  const visible = rect && rect.bottom > 0 && rect.top < window.innerHeight;
+  nav.hidden = Boolean(mount.querySelector('[data-artwork-dialog][open]'))
+    || (!visible && !nav.contains(document.activeElement));
+}
+function scheduleArchiveNavigation() {
+  if (archiveNavFrame) return;
+  archiveNavFrame = requestAnimationFrame(updateArchiveNavigation);
+}
+window.addEventListener('scroll', scheduleArchiveNavigation, { passive: true });
+window.addEventListener('resize', scheduleArchiveNavigation, { passive: true });
+mount.addEventListener('close', scheduleArchiveNavigation, true);
+
 function renderMoreButton(kind, count, pageSize) {
   if (count <= pageSize) return '';
   const key = `showMore${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
@@ -680,10 +713,11 @@ function renderCollection(artist, kind) {
   updateCoverValidity(artist);
   document.title = `${heading} | ${artistName} | ${t('profileTitle')}`;
   stopProfileStatsAnimation();
-  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>${kind === 'works' ? renderArtworkDialog() : ''}`;
+  mount.innerHTML = `<section class="profile-collection-view" aria-labelledby="profile-collection-title"><header class="profile-collection-heading"><span class="section-kicker">${escapeHtml(t(kickerKeys[kind]))}</span><h1 id="profile-collection-title" data-profile-collection-title tabindex="-1">${escapeHtml(heading)}</h1><span class="section-total">${escapeHtml(t(countKeys[kind], items.length))}</span></header>${collectionContent}${renderPagination(kind, items.length, pageSize)}</section>${kind === 'works' ? renderArtworkDialog() : ''}${renderArchiveNavigation(artist, kind)}`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
+  scheduleArchiveNavigation();
 }
 
 function renderProfile(artist) {
@@ -782,10 +816,12 @@ function renderProfile(artist) {
         <section class="profile-thanks" aria-labelledby="thanks-heading"><p>${escapeHtml(t('thanksNote'))}</p><h2 id="thanks-heading">${escapeHtml(t('thanks'))}</h2></section>
       </div>
     </div>
-    ${renderArtworkDialog()}`;
+    ${renderArtworkDialog()}
+    ${renderArchiveNavigation(artist, activeSection)}`;
   mount.hidden = false;
   state.hidden = true;
   hasRendered = true;
+  scheduleArchiveNavigation();
   animateProfileStats();
   mountBarcode(document.querySelector('[data-profile-barcode]'), artist.cardNumber || '', { height: 44 });
   const cardLabel = document.querySelector('[data-profile-card-number]');
@@ -814,6 +850,7 @@ document.addEventListener('click', (event) => {
       caption.textContent = previewTrigger.dataset.previewCaption || '';
       try {
         dialog.showModal();
+        updateArchiveNavigation();
         event.preventDefault();
       } catch {
         /* Keep the image link's new-tab fallback if native dialogs are unavailable. */
@@ -829,6 +866,26 @@ document.addEventListener('click', (event) => {
   const backdrop = event.target.closest('[data-artwork-dialog]');
   if (backdrop && event.target === backdrop) {
     backdrop.close();
+    return;
+  }
+  const quickNav = event.target.closest('[data-archive-nav]');
+  if (quickNav) {
+    if (!artistCache) return;
+    const kind = quickNav.dataset.archiveNav;
+    if (!['works', 'certificates', 'interviews', 'releases'].includes(kind)
+      || !collectionItems(artistCache, kind).some((item) => item && item.public !== false)
+      || kind === (activeCollection || activeSection)) return;
+    activeCollection = '';
+    activeSection = kind;
+    renderProfile(artistCache);
+    // The archive presentation layer rearranges panels on the next frame.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const panel = mount.querySelector(`#profile-panel-${kind}:not([hidden])`);
+      if (!panel) return;
+      panel.scrollIntoView({ block: 'start', behavior: 'auto' });
+      panel.focus({ preventScroll: true });
+      scheduleArchiveNavigation();
+    }));
     return;
   }
   const profileTab = event.target.closest('[data-profile-tab]');

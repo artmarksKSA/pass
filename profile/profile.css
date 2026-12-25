@@ -594,3 +594,11 @@ body.is-collection-view .profile-topbar { padding-block-end: 0; }
   .public-work--1, .public-work--1:nth-child(even), .public-work--3, .public-work--3:nth-child(even) { padding-inline-start: 26px; }
   .work-editorial-note { font-size: 9px; }
 }
+
+/* Compact section navigation appears only while an archive panel is in view. */
+.archive-quick-nav { position: fixed; z-index: 100; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 3px; max-width: calc(100vw - 24px); padding: 5px; overflow-x: auto; overscroll-behavior-inline: contain; border-radius: 28px; background: #022e24; box-shadow: 0 8px 28px rgba(2, 46, 36, .24); scrollbar-width: thin; }
+.archive-quick-nav[hidden] { display: none; }
+.archive-quick-nav button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 23px; color: #f9fcfa; background: transparent; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.archive-quick-nav button[aria-current="page"] { color: #022e24; background: #e7f1ec; }
+.archive-quick-nav button:hover:not([aria-current]) { background: #1f4d3a; }
+.archive-quick-nav button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }

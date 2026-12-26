@@ -629,9 +629,14 @@ html[dir="rtl"] .artist-profile-page .profile-tab[aria-expanded="true"] .profile
     --archive-desktop-width: 780px;
   }
 
-  .artist-profile-page .profile-archive-heading,
-  .artist-profile-page .local-archive-panels .profile-tab-panel {
+  .artist-profile-page .profile-archive-heading {
     width: min(var(--archive-desktop-width), calc(100vw - 64px));
+  }
+
+  /* The covers may be narrow when there are few folders, but their contents
+     need the full desktop canvas regardless of the number of covers. */
+  .artist-profile-page .local-archive-panels .profile-tab-panel {
+    width: min(1200px, calc(100vw - 64px));
   }
 
   .artist-profile-page .profile-tabs {

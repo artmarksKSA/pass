@@ -10,6 +10,18 @@ assert.ok(css.includes(previewCss.slice(previewCss.indexOf('/* Dark archival cov
 assert.doesNotMatch(source, /demoArtist|SHEETS_WEB_APP_URL|window\.fetch|history\.replaceState/,
   'the presentation layer must not inject fictional data or change artist URLs');
 
+const desktopStart = css.indexOf('@media (min-width: 761px) {');
+const desktopEnd = css.indexOf('  /* Sparse stacks need a smaller overlap', desktopStart);
+assert.ok(desktopStart >= 0 && desktopEnd > desktopStart);
+const desktopLayout = css.slice(desktopStart, desktopEnd);
+assert.match(desktopLayout, /\.profile-archive-heading\s*\{\s*width:\s*min\(var\(--archive-desktop-width\)/,
+  'the folder heading may still follow the number of covers');
+assert.match(desktopLayout, /\.local-archive-panels\s+\.profile-tab-panel\s*\{\s*width:\s*min\(1200px,\s*calc\(100vw\s*-\s*64px\)\)/,
+  'desktop panel content must use the full page width even for a single folder');
+assert.match(desktopLayout, /\.profile-tabs\s*\{\s*width:\s*min\(var\(--archive-desktop-width\)/,
+  'the fix must not stretch the folder covers');
+
+
 class Node {
   constructor(className = '') { this.className = className; this.children = []; this.dataset = {}; this.attributes = {}; this.hidden = false; this.textContent = ''; }
   get childNodes() { return [...this.children]; }

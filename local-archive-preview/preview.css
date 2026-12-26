@@ -674,9 +674,14 @@ html[dir="rtl"] .local-archive-preview-page .profile-tab[aria-expanded="true"] .
     --archive-desktop-width: 780px;
   }
 
-  .local-archive-preview-page .profile-archive-heading,
-  .local-archive-preview-page .local-archive-panels .profile-tab-panel {
+  .local-archive-preview-page .profile-archive-heading {
     width: min(var(--archive-desktop-width), calc(100vw - 64px));
+  }
+
+  /* The covers may be narrow when there are few folders, but their contents
+     need the full desktop canvas regardless of the number of covers. */
+  .local-archive-preview-page .local-archive-panels .profile-tab-panel {
+    width: min(1200px, calc(100vw - 64px));
   }
 
   .local-archive-preview-page .profile-tabs {

@@ -231,3 +231,19 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   [data-enter] > *, .line-mask .line { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
+
+/* Canvas texture only: a woven grain over the site as it is. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: .5;
+  mix-blend-mode: multiply;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(2, 46, 36, .055) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(2, 46, 36, .05) 0 1px, transparent 1px 3px);
+  background-size: 180px 180px, 3px 3px, 3px 3px;
+}

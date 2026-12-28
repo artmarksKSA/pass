@@ -416,7 +416,7 @@ export async function submitArtistEditInChunks(url, {
     onProgress?.({ completed: uploadedItems, total: totalItems, kind });
   };
   const context = { token, changeId, action: 'artist-edit-append' };
-  if (profileImage) await uploadItemBatches(url, requestId, 'profile', [{}], [profileImage], 1, onBatchUploaded, postArtistEditAction, context); await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
+  if (profileImage) await uploadItemBatches(url, requestId, 'profile', [{}], [profileImage], 1, onBatchUploaded, postArtistEditAction, context); await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context); await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadInterviewBatches(url, requestId, interviews, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadReleaseBatches(url, requestId, releases, batchSize, onBatchUploaded, postArtistEditAction, context);

@@ -354,7 +354,7 @@ export async function submitArtistEditInChunks(url, {
   token,
   changeId = createArtistEditId(),
   profile,
-  profileChanges, profileImage,
+  profileChanges, profileImage, profileRevision,
   existingItemChanges,
   works: workRecords = [],
   certificates: certificateRecords = [],
@@ -397,7 +397,7 @@ export async function submitArtistEditInChunks(url, {
     if (releases.length && Number(capabilities.releaseProtocol) !== 1) throw new Error('sheets-releases-outdated');
   }
 
-  const effectiveProfileChanges = profileImage ? { ...(profileChanges || {}), fields: { ...(profileChanges?.fields || {}), 'صورة الفنان': '__profile_image_pending__' } } : profileChanges; const start = await postArtistEditAction(url, {
+  const effectiveProfileChanges = profileImage ? { ...(profileChanges || {}), revision: profileChanges?.revision || profileRevision, fields: { ...(profileChanges?.fields || {}), 'صورة الفنان': '__profile_image_pending__' } } : profileChanges; const start = await postArtistEditAction(url, {
     action: 'artist-edit-start', requestId, token, changeId,
     profile,
     ...(effectiveProfileChanges ? { profileChanges: effectiveProfileChanges } : {}),

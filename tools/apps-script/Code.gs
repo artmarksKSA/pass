@@ -1514,7 +1514,7 @@ function planArtistExistingChanges_(kind, rows, changes) {
 const ARTIST_PROFILE_EDIT_FIELDS = {
   'الاسم (عربي)': 100, 'الاسم (إنجليزي)': 100, 'المدينة (عربي)': 70, 'المدينة (إنجليزي)': 70,
   'التخصص (عربي)': 100, 'التخصص (إنجليزي)': 100, 'النبذة (عربي)': 900, 'النبذة (إنجليزي)': 900,
-  'روابط التواصل': 4000
+  'روابط التواصل': 4000, 'صورة الفنان': 500
 };
 function artistProfileRevision_(request) {
   return editTokenHash_(JSON.stringify(Object.keys(ARTIST_PROFILE_EDIT_FIELDS).filter((key) => key !== 'روابط التواصل').map((key) => String(request[key] == null ? '' : request[key]))));
@@ -2164,7 +2164,7 @@ function appendArtistEditItems_(body) {
     const items = Array.isArray(body.items) ? body.items : [];
     const auth = validateArtistEditToken_(requestId, body.token);
     if (!auth.ok) return json_(auth);
-    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId) || !['works', 'certificates', 'interviews', 'releases'].includes(kind)) {
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(changeId) || !['profile', 'works', 'certificates', 'interviews', 'releases'].includes(kind)) {
       return json_({ ok: false, error: 'بيانات دفعة التعديل غير صالحة.' });
     }
     if (!items.length || items.length > MAX_ITEMS_PER_BATCH) return json_({ ok: false, error: 'حجم دفعة الرفع غير صالح.' });
@@ -2176,7 +2176,7 @@ function appendArtistEditItems_(body) {
       || edits.getRange(editRow, 4).getDisplayValue() !== 'جارٍ الرفع') {
       return json_({ ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' });
     }
-    const targetTab = kind === 'works' ? TABS.editWorks : kind === 'certificates' ? TABS.editCertificates
+    if (kind === 'profile') { if (!items[0]?.file) return json_({ ok: false, error: 'الصورة الشخصية مفقودة.' }); const proposal = JSON.parse(edits.getRange(editRow, 5).getDisplayValue() || '{}'); proposal.profileChanges = proposal.profileChanges || {}; proposal.profileChanges.fields = proposal.profileChanges.fields || {}; const previousImage = proposal.profileChanges.fields['صورة الفنان']; proposal.profileChanges.fields['صورة الفنان'] = { before: previousImage?.before || '', after: saveFile_(items[0].file, changeId + '-portrait', folder_(), true) }; edits.getRange(editRow, 5).setValue(JSON.stringify(proposal)); return json_({ ok: true, uploaded: 1 }); } const targetTab = kind === 'works' ? TABS.editWorks : kind === 'certificates' ? TABS.editCertificates
       : kind === 'interviews' ? TABS.editInterviews : TABS.editReleases;
     const targetHeaders = kind === 'works' ? HEADERS.editWorks : kind === 'certificates' ? HEADERS.editCertificates
       : kind === 'interviews' ? HEADERS.editInterviews : HEADERS.editReleases;
@@ -2273,7 +2273,7 @@ function completeArtistEdit_(body) {
       || edits.getRange(row, 4).getDisplayValue() !== 'جارٍ الرفع') {
       return json_({ ok: false, error: 'طلب التعديل ليس في حالة رفع الملفات.' });
     }
-    const expectedWorks = Number(edits.getRange(row, 8).getValue()) || 0;
+    if (edits.getRange(row, 5).getDisplayValue().includes('__profile_image_pending__')) return json_({ ok: false, error: 'لم يكتمل رفع الصورة الشخصية.' }); const expectedWorks = Number(edits.getRange(row, 8).getValue()) || 0;
     const expectedCertificates = Number(edits.getRange(row, 9).getValue()) || 0;
     const expectedInterviews = Number(edits.getRange(row, 13).getValue()) || 0;
     const expectedReleases = Number(edits.getRange(row, 16).getValue()) || 0;

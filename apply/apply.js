@@ -2094,11 +2094,11 @@ async function submitArtistEdit() {
     return;
   }
   const profile = buildArtistEditProfile();
-  if (!profile) return;
+  if (!profile) return; const profileImage = artistImageField.querySelector('input[type=file]')?.files?.[0] || null; if (!profileImage && !(artistEditSnapshot?.profile?.imageAvailable || artistEditProfile?.imageAvailable)) { announce('يرجى إضافة الصورة الشخصية.', true); return; }
   let corrections = {};
   try { if (artistEditSnapshot) corrections = artistEditFormChanges(artistEditSnapshot, collectExistingArtistDraft()); }
   catch { announce(t('artistEditExistingUnavailable'), true); formStatus.focus(); return; }
-  const hasCorrections = Boolean(corrections.profileChanges) || Object.values(corrections.existingItemChanges || {}).some((items) => items.length);
+  const hasCorrections = Boolean(profileImage) || Boolean(corrections.profileChanges) || Object.values(corrections.existingItemChanges || {}).some((items) => items.length);
   if (workCards.length === 0 && certificateCards.length === 0 && interviewCards.length === 0 && releaseCards.length === 0
     && !hasCorrections && Number(profile.exhibitionCount) === Number(artistEditProfile?.exhibitionCount ?? 0)) {
     announce(t('artistEditNoChanges'), true);
@@ -2144,7 +2144,7 @@ async function submitArtistEdit() {
       token: artistEditToken,
       changeId,
       profile,
-      ...corrections,
+      ...corrections, profileImage, profileRevision: artistEditSnapshot?.profileRevision,
       works,
       certificates,
       interviews,
@@ -2188,7 +2188,7 @@ function prepareArtistEditShell() {
   draftTools.hidden = true;
   document.querySelector('.private-fields').hidden = true;
   form.querySelector('.contact-section')?.setAttribute('hidden', '');
-  document.querySelector('#artist-image-upload').hidden = true;
+  document.querySelector('#artist-image-upload').hidden = false;
   document.querySelector('.step-list').hidden = true;
   for (const fieldName of ['displayNameAr', 'displayNameEn']) {
     const field = form.querySelector(`[name="${fieldName}"]`)?.closest('.field');

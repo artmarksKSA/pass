@@ -354,7 +354,7 @@ export async function submitArtistEditInChunks(url, {
   token,
   changeId = createArtistEditId(),
   profile,
-  profileChanges,
+  profileChanges, profileImage,
   existingItemChanges,
   works: workRecords = [],
   certificates: certificateRecords = [],
@@ -397,10 +397,10 @@ export async function submitArtistEditInChunks(url, {
     if (releases.length && Number(capabilities.releaseProtocol) !== 1) throw new Error('sheets-releases-outdated');
   }
 
-  const start = await postArtistEditAction(url, {
+  const effectiveProfileChanges = profileImage ? { ...(profileChanges || {}), fields: { ...(profileChanges?.fields || {}), 'صورة الفنان': '__profile_image_pending__' } } : profileChanges; const start = await postArtistEditAction(url, {
     action: 'artist-edit-start', requestId, token, changeId,
     profile,
-    ...(profileChanges ? { profileChanges } : {}),
+    ...(effectiveProfileChanges ? { profileChanges: effectiveProfileChanges } : {}),
     ...(hasExistingChanges && existingItemChanges ? { existingItemChanges } : {}),
     worksCount: works.length,
     certificatesCount: certificates.length,
@@ -409,14 +409,14 @@ export async function submitArtistEditInChunks(url, {
   });
   if (!start?.ok) throw new Error(start?.error || 'sheets-error');
 
-  const totalItems = works.length + certificates.length + interviews.length + releases.length;
+  const totalItems = works.length + certificates.length + interviews.length + releases.length + (profileImage ? 1 : 0);
   let uploadedItems = 0;
   const onBatchUploaded = (count, kind) => {
     uploadedItems += count;
     onProgress?.({ completed: uploadedItems, total: totalItems, kind });
   };
   const context = { token, changeId, action: 'artist-edit-append' };
-  await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
+  if (profileImage) await uploadItemBatches(url, requestId, 'profile', [{}], [profileImage], 1, onBatchUploaded, postArtistEditAction, context); await uploadItemBatches(url, requestId, 'works', works, workFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadItemBatches(url, requestId, 'certificates', certificates, certificateFiles, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadInterviewBatches(url, requestId, interviews, batchSize, onBatchUploaded, postArtistEditAction, context);
   await uploadReleaseBatches(url, requestId, releases, batchSize, onBatchUploaded, postArtistEditAction, context);

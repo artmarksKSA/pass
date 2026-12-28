@@ -2094,7 +2094,7 @@ async function submitArtistEdit() {
     return;
   }
   const profile = buildArtistEditProfile();
-  if (!profile) return; const profileImage = artistImageField.querySelector('input[type=file]')?.files?.[0] || null; if (!profileImage && !artistEditSnapshot?.imageAvailable) { announce('يرجى إضافة الصورة الشخصية.', true); return; }
+  if (!profile) return; const profileImage = artistImageField.querySelector('input[type=file]')?.files?.[0] || null; if (!profileImage && !(artistEditSnapshot?.profile?.imageAvailable || artistEditProfile?.imageAvailable)) { announce('يرجى إضافة الصورة الشخصية.', true); return; }
   let corrections = {};
   try { if (artistEditSnapshot) corrections = artistEditFormChanges(artistEditSnapshot, collectExistingArtistDraft()); }
   catch { announce(t('artistEditExistingUnavailable'), true); formStatus.focus(); return; }
@@ -2144,7 +2144,7 @@ async function submitArtistEdit() {
       token: artistEditToken,
       changeId,
       profile,
-      ...corrections, profileImage,
+      ...corrections, profileImage, profileRevision: artistEditSnapshot?.profileRevision,
       works,
       certificates,
       interviews,

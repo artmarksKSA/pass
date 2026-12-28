@@ -1,5 +1,5 @@
 import { artistEditFormChanges } from '../assets/js/artist-edit-model.js?v=20261209b';
-import { cancelPendingArtistEdit, createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261209ci';
+import { cancelPendingArtistEdit, createApplicationDraftId, createApplicationDraftToken, createArtistEditId, createRequestId, deleteApplicationDraft, saveApplicationDraftInChunks, submitApplicationInChunks, submitArtistEditInChunks } from '../assets/js/sheets-submit.js?v=20261229a';
 import { loadApplicationCompletion, loadApplicationDraft, loadApplicationDraftFiles, loadApplicationDraftStatus, loadArtistEditor, loadSubmissionCapabilities } from '../assets/js/sheets-public.js?v=20261209ce';
 import { clearTranslationCacheForText, translateTexts } from '../assets/js/translation.js?v=20261209am';
 
